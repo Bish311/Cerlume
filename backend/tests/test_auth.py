@@ -5,10 +5,10 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import Depends, FastAPI
 from httpx import ASGITransport, AsyncClient
-from jwt import PyJWK, PyJWKClient
+from jwt import PyJWK, PyJWKClient, PyJWKClientError
 from jwt.algorithms import ECAlgorithm
 
-from app.core.auth import AuthUser, TokenVerifier, require_admin, require_user
+from app.core.auth import JWKS_TIMEOUT_S, AuthUser, TokenVerifier, require_admin, require_user
 from app.core.config import Settings
 from app.core.error_handlers import register_error_handlers
 from app.core.errors import Forbidden, Unauthorized
@@ -30,6 +30,15 @@ class StubJwkClient(PyJWKClient):
 
     def get_signing_key_from_jwt(self, token: str | bytes) -> PyJWK:
         return self.jwk
+
+
+class FailingJwkClient(PyJWKClient):
+    def __init__(self, error: Exception) -> None:
+        super().__init__("http://localhost:54321/auth/v1/.well-known/jwks.json")
+        self.error = error
+
+    def get_signing_key_from_jwt(self, token: str | bytes) -> PyJWK:
+        raise self.error
 
 
 def claims(role: str | None = "demo", exp: int = FUTURE_EXP) -> dict[str, Any]:
@@ -96,6 +105,20 @@ def test_es256_token_is_checked_against_jwks(settings: Settings) -> None:
     forged = jwt.encode(claims("admin"), other_key, algorithm="ES256", headers={"kid": KEY_ID})
     with pytest.raises(Unauthorized):
         verifier.verify(forged)
+
+
+def test_jwks_failures_are_unauthorized(settings: Settings) -> None:
+    private_key = ec.generate_private_key(ec.SECP256R1())
+    token = jwt.encode(claims("admin"), private_key, algorithm="ES256", headers={"kid": KEY_ID})
+    for error in (PyJWKClientError("jwks unreachable"), ValueError("bad jwks payload")):
+        verifier = TokenVerifier(settings, FailingJwkClient(error))
+        with pytest.raises(Unauthorized):
+            verifier.verify(token)
+
+
+def test_jwks_client_has_a_timeout(settings: Settings) -> None:
+    jwks = TokenVerifier(settings).jwks
+    assert jwks.timeout == JWKS_TIMEOUT_S
 
 
 def build_app(settings: Settings) -> FastAPI:

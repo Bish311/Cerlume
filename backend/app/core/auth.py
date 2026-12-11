@@ -4,7 +4,7 @@ from uuid import UUID
 import jwt
 from fastapi import Request
 from jwt import PyJWK, PyJWKClient
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from app.core.config import Settings
 from app.core.errors import Forbidden, Unauthorized
@@ -13,6 +13,7 @@ Role = Literal["admin", "demo"]
 
 AUDIENCE = "authenticated"
 JWKS_PATH = "/auth/v1/.well-known/jwks.json"
+JWKS_TIMEOUT_S = 5
 SECRET_ALGORITHM = "HS256"
 JWKS_ALGORITHMS = frozenset({"ES256", "RS256"})
 REQUIRED_CLAIMS = ["exp", "sub"]
@@ -41,7 +42,9 @@ class Claims(BaseModel):
 class TokenVerifier:
     def __init__(self, settings: Settings, jwks_client: PyJWKClient | None = None) -> None:
         self._secret = settings.supabase_jwt_secret
-        self._jwks = jwks_client or PyJWKClient(settings.supabase_url.rstrip("/") + JWKS_PATH)
+        self.jwks = jwks_client or PyJWKClient(
+            settings.supabase_url.rstrip("/") + JWKS_PATH, timeout=JWKS_TIMEOUT_S
+        )
 
     def verify(self, token: str) -> AuthUser:
         try:
@@ -54,7 +57,7 @@ class TokenVerifier:
                 options={"require": REQUIRED_CLAIMS},
             )
             claims = Claims.model_validate(payload)
-        except (jwt.PyJWTError, ValidationError) as error:
+        except (jwt.PyJWTError, ValueError) as error:
             raise Unauthorized(INVALID_TOKEN) from error
         role_name = claims.app_metadata.role if claims.app_metadata else None
         role = ROLES.get(role_name or "")
@@ -66,8 +69,8 @@ class TokenVerifier:
         if algorithm == SECRET_ALGORITHM and self._secret:
             return self._secret
         if algorithm in JWKS_ALGORITHMS:
-            return self._jwks.get_signing_key_from_jwt(token)
-        raise jwt.InvalidAlgorithmError(algorithm)
+            return self.jwks.get_signing_key_from_jwt(token)
+        raise Unauthorized(INVALID_TOKEN)
 
 
 def bearer_token(request: Request) -> str:
