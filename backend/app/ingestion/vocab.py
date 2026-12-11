@@ -1,0 +1,128 @@
+from typing import Literal
+
+OTHER = "other"
+
+CATEGORY = (
+    "sofa",
+    "armchair",
+    "side-table",
+    "coffee-table",
+    "dining-table",
+    "dining-chair",
+    "stool",
+    "bench",
+    "rug",
+    "lamp",
+    "bed",
+    "mattress",
+    "shelf",
+    "bookcase",
+    "desk",
+    "office-chair",
+    "cabinet",
+    "dresser",
+    "tv-stand",
+    "mirror",
+    "curtain",
+    "cushion",
+    "vase",
+    "planter",
+    OTHER,
+)
+COLOUR = (
+    "black",
+    "white",
+    "grey",
+    "beige",
+    "brown",
+    "tan",
+    "cream",
+    "red",
+    "orange",
+    "yellow",
+    "green",
+    "blue",
+    "navy",
+    "purple",
+    "pink",
+    "gold",
+    "silver",
+    "multicolour",
+    "clear",
+    OTHER,
+)
+MATERIAL = (
+    "wood",
+    "metal",
+    "fabric",
+    "leather",
+    "velvet",
+    "glass",
+    "marble",
+    "plastic",
+    "rattan",
+    "wicker",
+    "bamboo",
+    "ceramic",
+    "stone",
+    "wool",
+    "cotton",
+    "linen",
+    "faux-leather",
+    "foam",
+    OTHER,
+)
+STYLE = (
+    "modern",
+    "contemporary",
+    "mid-century",
+    "scandinavian",
+    "industrial",
+    "rustic",
+    "traditional",
+    "farmhouse",
+    "bohemian",
+    "minimalist",
+    "coastal",
+    "vintage",
+    "art-deco",
+    "glam",
+    "transitional",
+    OTHER,
+)
+SHAPE = (
+    "rectangular",
+    "square",
+    "round",
+    "oval",
+    "l-shaped",
+    "u-shaped",
+    "curved",
+    "hexagonal",
+    "octagonal",
+    "triangular",
+    "cylindrical",
+    "cube",
+    "tapered",
+    "irregular",
+    OTHER,
+)
+
+VocabField = Literal["category", "colour", "material", "style", "shape"]
+
+VOCAB: dict[VocabField, tuple[str, ...]] = {
+    "category": CATEGORY,
+    "colour": COLOUR,
+    "material": MATERIAL,
+    "style": STYLE,
+    "shape": SHAPE,
+}
+
+
+def map_to_vocab(field: VocabField, value: str | None) -> str:
+    if value is None:
+        return OTHER
+    cleaned = value.strip().lower()
+    if cleaned in VOCAB[field]:
+        return cleaned
+    return OTHER
