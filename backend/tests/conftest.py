@@ -8,7 +8,14 @@ import pytest_asyncio
 from app.core.config import Settings
 from app.core.db import create_pool
 from app.core.logging import trace_id_var
-from tests.db import RedisClient, connect_redis, load_database_env, reset_schema, truncate_tables
+from tests.db import (
+    NO_ENV_FILE,
+    RedisClient,
+    connect_redis,
+    load_database_env,
+    reset_schema,
+    truncate_tables,
+)
 
 TRACE_ID = "trace-bish1"
 
@@ -20,9 +27,16 @@ def trace_id() -> Iterator[str]:
     trace_id_var.reset(token)
 
 
+@pytest.fixture(autouse=True)
+def isolated_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in Settings.model_fields:
+        monkeypatch.delenv(name.upper(), raising=False)
+
+
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     return Settings(
+        **NO_ENV_FILE,
         database_url="postgresql://bish1:secret@localhost:5432/cerlume_test",
         openrouter_api_key="test-key",
         local_storage_dir=tmp_path,

@@ -4,8 +4,9 @@ from typing import Any
 import pytest
 
 from app.core.config import Settings
+from tests.db import NO_ENV_FILE
 
-DEFAULT_LIVE_MODEL = "openai/gpt-6-luna"
+DEFAULT_LIVE_MODEL = Settings.model_fields["live_model"].default
 
 
 def test_empty_env_values_fall_back_to_defaults(
@@ -14,6 +15,7 @@ def test_empty_env_values_fall_back_to_defaults(
     monkeypatch.setenv("LIVE_MODEL", "")
     monkeypatch.setenv("PROVIDER_ORDER", "")
     settings = Settings(
+        **NO_ENV_FILE,
         database_url="postgresql://bish1:secret@localhost:5432/cerlume_test",
         openrouter_api_key="test-key",
         local_storage_dir=tmp_path,
@@ -33,7 +35,7 @@ def build_settings(tmp_path: Path) -> Settings:
         "public_image_base_url": "http://localhost:8000/images",
         "supabase_url": "http://localhost:54321",
     }
-    return Settings(**fields)
+    return Settings(**NO_ENV_FILE, **fields)
 
 
 def test_cors_origins_parse_from_comma_separated_env(

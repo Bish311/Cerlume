@@ -15,7 +15,7 @@ from app.core.cache import (
 from app.core.config import Settings
 from app.core.storage import LocalDiskStorage
 from app.main import create_app
-from tests.db import RedisClient, load_database_env
+from tests.db import NO_ENV_FILE, RedisClient, load_database_env
 
 PROMPT_VERSION = "parser-v1"
 MODELS = ("live-model", "embed-model")
@@ -111,8 +111,8 @@ def test_settings_without_redis_url_disable_the_cache(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.delenv("REDIS_URL", raising=False)
-    monkeypatch.chdir(tmp_path)
     isolated = Settings(
+        **NO_ENV_FILE,
         database_url="postgresql://bish1:secret@localhost:5432/cerlume_test",
         openrouter_api_key="test-key",
         local_storage_dir=tmp_path,

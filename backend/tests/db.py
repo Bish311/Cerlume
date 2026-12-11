@@ -1,6 +1,6 @@
 from collections.abc import Awaitable
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 import asyncpg
@@ -13,6 +13,7 @@ from app.core.config import ENV_ONLY
 
 MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "supabase" / "migrations"
 EMBEDDING_DIM = 1024
+NO_ENV_FILE: dict[str, Any] = {"_env_file": None}
 RESET_SCHEMA_SQL = "drop schema public cascade; create schema public;"
 TRUNCATE_SQL = "truncate products, search_events, llm_calls"
 MISSING_ENV_MESSAGE = (

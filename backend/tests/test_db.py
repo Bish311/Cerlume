@@ -15,7 +15,11 @@ async def test_lifespan_opens_and_closes_pool(
     settings: Settings, database_pool: asyncpg.Pool
 ) -> None:
     env = load_database_env()
-    app = create_app(settings.model_copy(update={"database_url": env.test_database_url}))
+    app = create_app(
+        settings.model_copy(
+            update={"database_url": env.test_database_url, "redis_url": env.test_redis_url}
+        )
+    )
     async with app.router.lifespan_context(app):
         pool: asyncpg.Pool = app.state.pool
         assert await pool.fetchval("select 1") == PING_RESULT
