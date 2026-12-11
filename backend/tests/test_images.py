@@ -2,7 +2,7 @@ import hashlib
 import io
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageOps
 
 from app.core.errors import UnsupportedImage, UploadTooLarge
 from app.ingestion.images import (
@@ -20,6 +20,7 @@ ROTATE_90_CW = 6
 RIFF = b"RIFF"
 WEBP_MARK = b"WEBP"
 PNG = "image/png"
+NEAR_WHITE = 250
 
 
 def encode(image: Image.Image, fmt: str, **options: object) -> bytes:
@@ -88,7 +89,11 @@ def test_compress_applies_exif_orientation() -> None:
 
 def test_compress_handles_cmyk() -> None:
     source = encode(Image.new("CMYK", (300, 200), (0, 0, 0, 0)), "JPEG")
-    assert decode(compress_image(source).full_webp).mode == "RGB"
+    result = decode(compress_image(source).full_webp)
+    assert result.mode == "RGB"
+    pixel = result.convert("RGB").getpixel((5, 5))
+    assert isinstance(pixel, tuple)
+    assert min(pixel) >= NEAR_WHITE
 
 
 def test_compress_keeps_alpha() -> None:
@@ -98,9 +103,38 @@ def test_compress_keeps_alpha() -> None:
     assert result.getchannel("A").getpixel((5, 5)) == 0
 
 
-def test_compress_converts_palette() -> None:
-    source = encode(Image.new("P", (300, 200)), "PNG")
-    assert decode(compress_image(source).full_webp).mode in {"RGB", "RGBA"}
+def test_compress_converts_palette_with_transparency() -> None:
+    image = Image.new("P", (300, 200), 0)
+    image.putpalette([255, 0, 0, 0, 255, 0])
+    source = encode(image, "PNG", transparency=0)
+    result = decode(compress_image(source).full_webp)
+    assert result.mode == "RGBA"
+    assert result.getchannel("A").getpixel((5, 5)) == 0
+
+
+def test_validate_rejects_gif_declared_as_png() -> None:
+    with pytest.raises(UnsupportedImage):
+        validate_upload(encode(Image.new("P", (10, 10)), "GIF"), PNG)
+
+
+def test_validate_rejects_bmp_declared_as_jpeg() -> None:
+    with pytest.raises(UnsupportedImage):
+        validate_upload(encode(Image.new("RGB", (10, 10)), "BMP"), "image/jpeg")
+
+
+def test_compress_rejects_unlisted_format() -> None:
+    with pytest.raises(UnsupportedImage):
+        compress_image(encode(Image.new("RGB", (10, 10)), "BMP"))
+
+
+def raise_value_error(_: Image.Image) -> Image.Image:
+    raise ValueError("bad exif")
+
+
+def test_compress_maps_exif_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ImageOps, "exif_transpose", raise_value_error)
+    with pytest.raises(UnsupportedImage):
+        compress_image(png_bytes((10, 10)))
 
 
 def test_compress_rejects_garbage() -> None:

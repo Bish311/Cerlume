@@ -19,7 +19,8 @@ SYSTEM_PROMPT = (
 
 
 def escape_text(text: str) -> str:
-    return text.replace("<", "&lt;").replace(">", "&gt;")
+    flat = text.replace("\r", " ").replace("\n", " ")
+    return flat.replace("<", "&lt;").replace(">", "&gt;")
 
 
 def build_product_block(title: str, brand: str | None, known: dict[str, str]) -> str:

@@ -1,6 +1,8 @@
+import re
 from typing import Literal
 
 OTHER = "other"
+SEPARATORS = re.compile(r"[\s_]+")
 
 CATEGORY = (
     "sofa",
@@ -122,7 +124,7 @@ VOCAB: dict[VocabField, tuple[str, ...]] = {
 def map_to_vocab(field: VocabField, value: str | None) -> str:
     if value is None:
         return OTHER
-    cleaned = value.strip().lower()
+    cleaned = SEPARATORS.sub("-", value.strip().lower())
     if cleaned in VOCAB[field]:
         return cleaned
     return OTHER

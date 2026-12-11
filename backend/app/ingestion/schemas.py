@@ -1,10 +1,9 @@
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from app.ingestion.vocab import VOCAB, VocabField
+from app.ingestion.vocab import VOCAB
 
 MAX_DETAILS_CHARS = 300
 MAX_DESCRIPTION_CHARS = 600
-VOCAB_FIELDS: tuple[VocabField, ...] = ("category", "colour", "material", "style", "shape")
 
 
 class Enrichment(BaseModel):
@@ -37,6 +36,6 @@ class Enrichment(BaseModel):
 def enrichment_json_schema() -> dict[str, object]:
     schema = Enrichment.model_json_schema()
     properties = schema["properties"]
-    for field in VOCAB_FIELDS:
+    for field in VOCAB:
         properties[field]["enum"] = list(VOCAB[field])
     return schema

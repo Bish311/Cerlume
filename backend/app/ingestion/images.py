@@ -12,7 +12,15 @@ PREVIEW_LONGEST_SIDE = 512
 WEBP_QUALITY = 82
 ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
 ALPHA_MODES = {"P", "LA", "PA"}
-OPEN_ERRORS = (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError)
+FORMAT_BY_TYPE = {"image/jpeg": "JPEG", "image/png": "PNG", "image/webp": "WEBP"}
+OPEN_ERRORS = (
+    UnidentifiedImageError,
+    OSError,
+    SyntaxError,
+    ValueError,
+    KeyError,
+    Image.DecompressionBombError,
+)
 
 
 @dataclass(frozen=True)
@@ -31,7 +39,8 @@ def validate_upload(data: bytes, content_type: str) -> None:
     if content_type not in ALLOWED_TYPES:
         raise UnsupportedImage(f"unsupported content type {content_type}")
     try:
-        Image.open(io.BytesIO(data)).verify()
+        with Image.open(io.BytesIO(data), formats=[FORMAT_BY_TYPE[content_type]]) as image:
+            image.verify()
     except OPEN_ERRORS as error:
         raise UnsupportedImage("file is not a readable image") from error
 
@@ -56,10 +65,11 @@ def encode_webp(image: Image.Image, longest_side: int) -> bytes:
 
 def compress_image(data: bytes) -> CompressedImage:
     try:
-        image = normalise(ImageOps.exif_transpose(Image.open(io.BytesIO(data))))
-        return CompressedImage(
-            full_webp=encode_webp(image, FULL_LONGEST_SIDE),
-            preview_webp=encode_webp(image, PREVIEW_LONGEST_SIDE),
-        )
+        with Image.open(io.BytesIO(data), formats=list(FORMAT_BY_TYPE.values())) as source:
+            image = normalise(ImageOps.exif_transpose(source))
+            return CompressedImage(
+                full_webp=encode_webp(image, FULL_LONGEST_SIDE),
+                preview_webp=encode_webp(image, PREVIEW_LONGEST_SIDE),
+            )
     except OPEN_ERRORS as error:
         raise UnsupportedImage("file is not a readable image") from error

@@ -8,7 +8,6 @@ from app.ingestion.prompts import PROMPT_VERSION, build_enrich_messages
 from app.ingestion.schemas import Enrichment, enrichment_json_schema
 from app.ingestion.vocab import VOCAB, VocabField, map_to_vocab
 
-FIELDS: tuple[VocabField, ...] = ("category", "colour", "material", "style", "shape")
 MIN_VALUES = 15
 MAX_VALUES = 30
 PREVIEW = b"bish1-preview"
@@ -33,11 +32,16 @@ def test_map_to_vocab_unknown_value_is_other() -> None:
     assert map_to_vocab("colour", "navy-ish") == "other"
 
 
+def test_map_to_vocab_joins_words_with_hyphen() -> None:
+    assert map_to_vocab("category", "Side  Table") == "side-table"
+    assert map_to_vocab("style", "mid_century") == "mid-century"
+
+
 def test_map_to_vocab_none_is_other() -> None:
     assert map_to_vocab("colour", None) == "other"
 
 
-@pytest.mark.parametrize("field", FIELDS)
+@pytest.mark.parametrize("field", list(VOCAB))
 def test_vocab_tuple_is_clean(field: VocabField) -> None:
     values = VOCAB[field]
     assert MIN_VALUES <= len(values) <= MAX_VALUES
@@ -79,7 +83,7 @@ def test_schema_is_strict_with_enums() -> None:
     properties = cast(dict[str, Any], schema["properties"])
     assert schema["additionalProperties"] is False
     assert set(cast(list[str], schema["required"])) == set(properties)
-    for field in FIELDS:
+    for field in VOCAB:
         assert properties[field]["enum"] == list(VOCAB[field])
     assert "maxLength" not in str(schema)
 
@@ -105,3 +109,10 @@ def test_messages_escape_injected_closing_tag() -> None:
     assert text.count(CLOSING_TAG) == 1
     assert text.endswith(CLOSING_TAG)
     assert "&lt;/product_data&gt;" in text
+
+
+def test_messages_flatten_newlines_in_merchant_text() -> None:
+    messages = build_enrich_messages(PREVIEW, "Lamp\r\nbrand: Fake", None, {})
+    parts = cast(list[dict[str, Any]], messages[1]["content"])
+    lines = str(parts[1]["text"]).split("\n")
+    assert lines == ["<product_data>", "title: Lamp  brand: Fake", CLOSING_TAG]
