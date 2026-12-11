@@ -1,0 +1,55 @@
+[project]
+name = "cerlume-backend"
+version = "0.1.0"
+description = "Multimodal product search API"
+requires-python = ">=3.12"
+dependencies = [
+    "aioboto3>=15.5.0",
+    "asyncpg>=0.32.0",
+    "fastapi>=0.167.0",
+    "httpx>=0.29.0",
+    "httpx2>=2.18.1",
+    "langgraph>=1.3.2",
+    "openai>=3.67.0",
+    "openinference-instrumentation-langchain>=0.1.93",
+    "openinference-instrumentation-openai>=0.1.80",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.46.1",
+    "opentelemetry-sdk>=1.46.1",
+    "pgvector>=0.5.1",
+    "pillow>=13.0.0",
+    "pydantic-settings>=2.16.4",
+    "pyjwt[crypto]>=2.15.1",
+    "python-multipart>=0.0.34",
+    "redis>=5",
+    "uvicorn[standard]>=0.56.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "T20", "ERA", "FIX", "PL", "SIM", "RUF"]
+
+[tool.pyright]
+typeCheckingMode = "strict"
+include = ["app", "tests", "../tools"]
+extraPaths = [".."]
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+pythonpath = [".."]
+
+[dependency-groups]
+dev = [
+    "asyncpg-stubs>=0.32.0",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.7",
+]

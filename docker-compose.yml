@@ -1,0 +1,43 @@
+services:
+  api:
+    build:
+      context: backend
+      target: dev
+    command: uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8080 --reload
+    env_file: backend/.env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      OTEL_ENDPOINT: http://phoenix:4317
+      LOCAL_STORAGE_DIR: /tmp/cerlume-images
+    ports:
+      - "${API_PORT:-8080}:8080"
+    volumes:
+      - ./backend/app:/app/app
+      - images:/tmp/cerlume-images
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+
+  phoenix:
+    image: arizephoenix/phoenix:22.3.0
+    ports:
+      - "6006:6006"
+      - "4317:4317"
+
+  test-db:
+    image: pgvector/pgvector:pg17
+    profiles:
+      - test
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "54329:5432"
+
+volumes:
+  images:
