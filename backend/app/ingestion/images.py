@@ -14,6 +14,7 @@ WEBP_QUALITY = 82
 ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
 ALPHA_MODES = {"P", "LA", "PA"}
 NEAREST_MODES = {"1", "P", "PA"}
+EARLY_SHRINK_FACTOR = 4
 FORMAT_BY_TYPE = {"image/jpeg": "JPEG", "image/png": "PNG", "image/webp": "WEBP"}
 OPEN_ERRORS = (
     UnidentifiedImageError,
@@ -44,7 +45,10 @@ def ensure_pixel_budget(image: Image.Image) -> None:
 
 
 def shrink(image: Image.Image) -> Image.Image:
-    if image.mode not in NEAREST_MODES:
+    if image.mode in NEAREST_MODES:
+        side = FULL_LONGEST_SIDE * EARLY_SHRINK_FACTOR
+        image.thumbnail((side, side), resample=Image.Resampling.NEAREST)
+    else:
         image.thumbnail((FULL_LONGEST_SIDE, FULL_LONGEST_SIDE))
     return image
 

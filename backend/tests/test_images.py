@@ -5,6 +5,7 @@ import pytest
 from PIL import Image, ImageOps
 
 from app.core.errors import UnsupportedImage, UploadTooLarge
+from app.ingestion import images
 from app.ingestion.images import (
     ALLOWED_TYPES,
     FULL_LONGEST_SIDE,
@@ -164,3 +165,23 @@ def test_photo_sized_image_still_passes() -> None:
     source = png_bytes((4000, 3000))
     validate_upload(source, PNG)
     assert decode(compress_image(source).full_webp).size == (FULL_LONGEST_SIDE, 600)
+
+
+@pytest.mark.parametrize(("mode", "output_modes"), [("P", ("RGB", "RGBA")), ("1", ("RGB",))])
+def test_compress_shrinks_palette_and_bilevel_before_converting(
+    mode: str, output_modes: tuple[str, ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[tuple[int, int]] = []
+
+    def record(image: Image.Image) -> Image.Image:
+        seen.append(image.size)
+        return original_normalise(image)
+
+    original_normalise = images.normalise
+    monkeypatch.setattr(images, "normalise", record)
+    source = encode(Image.new(mode, (7000, 7000)), "PNG")
+    result = compress_image(source)
+    assert seen
+    assert max(seen[0]) <= FULL_LONGEST_SIDE * images.EARLY_SHRINK_FACTOR
+    assert decode(result.full_webp).size == (FULL_LONGEST_SIDE, FULL_LONGEST_SIDE)
+    assert decode(result.full_webp).mode in output_modes
