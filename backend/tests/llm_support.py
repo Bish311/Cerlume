@@ -1,9 +1,13 @@
+import asyncio
 import json
+from collections.abc import Callable
+from datetime import date
 
 import asyncpg
 import httpx2
 from pydantic import BaseModel, ConfigDict
 
+from app.core.clock import utc_today
 from app.core.config import Settings
 from app.core.llm import OpenRouterLlm
 from app.core.llm_types import JsonRequest, ToolRequest
@@ -40,6 +44,16 @@ class ScriptedTransport:
         if isinstance(scripted, Exception):
             raise scripted
         return scripted
+
+
+class HangingTransport:
+    def __init__(self) -> None:
+        self.started = asyncio.Event()
+
+    async def handle(self, request: httpx2.Request) -> httpx2.Response:
+        self.started.set()
+        await asyncio.Event().wait()
+        return error_response(500)
 
 
 class SleepRecorder:
@@ -149,9 +163,22 @@ def tool_request(settings: Settings) -> ToolRequest:
 def build_llm(
     settings: Settings,
     pool: asyncpg.Pool,
-    transport: ScriptedTransport,
+    transport: ScriptedTransport | HangingTransport,
+    today: Callable[[], date] = utc_today,
 ) -> tuple[OpenRouterLlm, SleepRecorder]:
     recorder = SleepRecorder()
     client = httpx2.AsyncClient(transport=httpx2.MockTransport(transport.handle))
-    llm = OpenRouterLlm(settings, pool, http_client=client, sleep=recorder)
+    llm = OpenRouterLlm(settings, pool, http_client=client, sleep=recorder, today=today)
     return llm, recorder
+
+
+class BrokenPool:
+    async def fetchval(self, query: str, *args: object) -> int:
+        raise RuntimeError("database down")
+
+    async def execute(self, query: str, *args: object) -> str:
+        raise ConnectionError("insert failed")
+
+
+def fail_today() -> date:
+    raise RuntimeError("clock failure")

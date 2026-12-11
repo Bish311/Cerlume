@@ -1,4 +1,6 @@
+import asyncio
 import json
+from typing import cast
 
 import asyncpg
 import httpx2
@@ -14,12 +16,15 @@ from tests.llm_support import (
     FIXED_TOKENS_OUT,
     LIVE_TASK,
     PROMPT_VERSION,
+    BrokenPool,
     Colour,
+    HangingTransport,
     ScriptedTransport,
     build_llm,
     chat_response,
     embedding_response,
     error_response,
+    fail_today,
     json_request,
     tool_call_response,
     tool_request,
@@ -213,3 +218,35 @@ async def test_embed_with_image_sends_joint_input(settings: Settings, pool: asyn
     assert '"text": "walnut side table"' in sent
     assert '"type": "image_url"' in sent
     assert "data:image/webp;base64," in sent
+
+
+async def test_unexpected_error_logs_one_failed_row(settings: Settings, pool: asyncpg.Pool) -> None:
+    transport = ScriptedTransport([])
+    llm, _ = build_llm(settings, pool, transport, today=fail_today)
+    with pytest.raises(RuntimeError, match="clock failure"):
+        await llm.complete_json(json_request(settings))
+    rows = await pool.fetch("select ok, error from llm_calls")
+    assert len(rows) == 1
+    assert rows[0]["ok"] is False
+    assert "clock failure" in rows[0]["error"]
+
+
+async def test_cancelled_call_logs_one_failed_row(settings: Settings, pool: asyncpg.Pool) -> None:
+    transport = HangingTransport()
+    llm, _ = build_llm(settings, pool, transport)
+    task = asyncio.create_task(llm.complete_json(json_request(settings)))
+    await transport.started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    rows = await pool.fetch("select ok, error from llm_calls")
+    assert len(rows) == 1
+    assert rows[0]["ok"] is False
+    assert rows[0]["error"]
+
+
+async def test_failing_log_insert_does_not_mask_original_error(settings: Settings) -> None:
+    transport = ScriptedTransport([])
+    llm, _ = build_llm(settings, cast(asyncpg.Pool, BrokenPool()), transport)
+    with pytest.raises(RuntimeError, match="database down"):
+        await llm.complete_json(json_request(settings))

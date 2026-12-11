@@ -4,15 +4,18 @@ from datetime import date
 
 import asyncpg
 
-from app.core.errors import BudgetExceeded, CerlumeError
+from app.core.errors import BudgetExceeded
 from app.core.llm_retry import Send
 from app.core.llm_types import CallSpec
 from app.core.llm_wire import ResponseMeta
-from app.core.logging import trace_id_var
+from app.core.logging import get_logger, trace_id_var
 from app.core.repo import LlmCallRow, insert_llm_call, spend_today_microusd
 
 MICROUSD_PER_USD = 1_000_000
 MS_PER_S = 1000
+INTERRUPTED_ERROR = "interrupted"
+
+logger = get_logger(__name__)
 
 
 def build_call_row(
@@ -49,19 +52,28 @@ class CallLog:
     ) -> R:
         started = time.monotonic()
         meta = ResponseMeta()
-        error: str | None = None
+        error: str | None = INTERRUPTED_ERROR
         try:
             await self._check_budget()
             payload = (await send()).model_dump()
             meta = ResponseMeta.model_validate(payload)
-            return parse(payload)
-        except CerlumeError as failure:
-            error = str(failure)
+            result = parse(payload)
+            error = None
+            return result
+        except Exception as failure:
+            error = f"{type(failure).__name__}: {failure}"
             raise
         finally:
             latency_ms = round((time.monotonic() - started) * MS_PER_S)
-            row = build_call_row(spec, meta, latency_ms, error)
+            await self._record(build_call_row(spec, meta, latency_ms, error))
+
+    async def _record(self, row: LlmCallRow) -> None:
+        try:
             await insert_llm_call(self._pool, row)
+        except Exception:
+            if row.ok:
+                raise
+            logger.exception("could not record failed llm call")
 
     async def _check_budget(self) -> None:
         spent = await spend_today_microusd(self._pool, self._today())
