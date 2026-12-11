@@ -1,5 +1,7 @@
+import asyncio
 from collections.abc import AsyncGenerator
 
+import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
@@ -10,6 +12,7 @@ from app.ingestion.schemas import StepEvent
 from tests.api_support import BASE_URL, event_names, parse_sse
 
 TRACE_ID = "trace-bish1"
+CANCEL_HANG_S = 30
 
 
 async def failing_domain() -> AsyncGenerator[str]:
@@ -32,6 +35,38 @@ async def watched(probe: Probe) -> AsyncGenerator[str]:
         yield sse_event("status", {"text": "more"})
     finally:
         probe.closed = True
+
+
+async def failing_on_close(error: Exception) -> AsyncGenerator[str]:
+    try:
+        yield sse_event("status", {"text": "start"})
+        yield sse_event("status", {"text": "more"})
+    finally:
+        raise error
+
+
+@pytest.mark.parametrize("error", [NotFound("bish1 closing"), RuntimeError("bish1 closing")])
+async def test_guard_never_yields_after_close(error: Exception) -> None:
+    guarded = guard_stream(failing_on_close(error), TRACE_ID)
+    await anext(guarded)
+    await guarded.aclose()
+
+
+async def test_guard_lets_cancellation_through() -> None:
+    async def hang() -> AsyncGenerator[str]:
+        yield sse_event("status", {"text": "start"})
+        await asyncio.sleep(CANCEL_HANG_S)
+
+    async def drain() -> None:
+        async for _ in guard_stream(hang(), TRACE_ID):
+            pass
+
+    task = asyncio.create_task(drain())
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
 
 
 async def test_closing_guard_closes_inner_stream() -> None:

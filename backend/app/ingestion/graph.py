@@ -8,6 +8,7 @@ from langgraph.constants import END
 from langgraph.graph.state import StateGraph
 
 from app.core.deps import AppDeps
+from app.core.detached import run_detached
 from app.core.logging import trace_id_var
 from app.ingestion.nodes import compress, dedupe, validate
 from app.ingestion.nodes_enrich import enrich
@@ -76,7 +77,7 @@ async def run_ingest(
             yield StepEvent(step=step, status="skipped", detail=SKIPPED_DETAIL)
     state = IngestState(data=data, mode=mode)
     stream = build_graph().astream(state, context=deps, stream_mode="custom")
-    async with aclosing(stream) as items:
+    async with aclosing(run_detached(stream)) as items:
         async for item in items:
             if isinstance(item, StepEvent | UUID):
                 yield item

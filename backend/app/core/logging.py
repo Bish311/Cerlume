@@ -4,9 +4,9 @@ import sys
 from contextvars import ContextVar
 from uuid import uuid4
 
-from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
-from starlette.requests import Request
-from starlette.responses import JSONResponse, Response
+from starlette.datastructures import MutableHeaders
+from starlette.responses import JSONResponse
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 TRACE_ID_HEADER = "X-Trace-Id"
 
@@ -41,17 +41,33 @@ def get_logger(name: str) -> logging.Logger:
 logger = get_logger(__name__)
 
 
-class TraceIdMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+class TraceIdMiddleware:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
         trace_id = uuid4().hex
         token = trace_id_var.set(trace_id)
+        started = False
+
+        async def send_traced(message: Message) -> None:
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+                MutableHeaders(scope=message)[TRACE_ID_HEADER] = trace_id
+            await send(message)
+
         try:
-            response = await call_next(request)
+            await self.app(scope, receive, send_traced)
         except Exception:
-            logger.exception("unhandled error on %s %s", request.method, request.url.path)
+            logger.exception("unhandled error on %s %s", scope["method"], scope["path"])
+            if started:
+                raise
             body = {"error": "internal_error", "message": "internal error", "trace_id": trace_id}
-            response = JSONResponse(status_code=500, content=body)
+            headers = {TRACE_ID_HEADER: trace_id}
+            await JSONResponse(status_code=500, content=body, headers=headers)(scope, receive, send)
         finally:
             trace_id_var.reset(token)
-        response.headers[TRACE_ID_HEADER] = trace_id
-        return response

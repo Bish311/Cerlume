@@ -86,8 +86,9 @@ async def patch_stream(
     deps: AppDeps, id: UUID, patch: ProductPatch, data: IngestInput | None
 ) -> AsyncGenerator[str]:
     if data is not None:
-        async for chunk in edit_steps(deps, data):
-            yield chunk
+        async with aclosing(edit_steps(deps, data)) as steps:
+            async for chunk in steps:
+                yield chunk
     if patch.price_cents is not None or patch.inventory_count is not None:
         await update_price_stock(deps.pool, id, patch.price_cents, patch.inventory_count)
     yield sse_event("done", {"product_id": str(id)})
