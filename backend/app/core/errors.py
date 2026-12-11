@@ -71,3 +71,13 @@ class LlmUnavailable(CerlumeError):
 class InvalidKey(CerlumeError):
     status_code = 400
     code = "invalid_key"
+
+
+class DuplicateSource(CerlumeError):
+    status_code = 409
+    code = "duplicate_source"
+
+
+class InvalidProductData(CerlumeError):
+    status_code = 422
+    code = "invalid_product_data"
