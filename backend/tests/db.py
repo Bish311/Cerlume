@@ -14,6 +14,8 @@ from app.core.config import ENV_ONLY
 MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "supabase" / "migrations"
 EMBEDDING_DIM = 1024
 NO_ENV_FILE: dict[str, Any] = {"_env_file": None}
+SUPABASE_PROBE_SQL = "select exists(select 1 from pg_namespace where nspname = 'auth')"
+REFUSE_SUPABASE_MESSAGE = "refusing to reset a Supabase database"
 RESET_SCHEMA_SQL = "drop schema public cascade; create schema public;"
 TRUNCATE_SQL = "truncate products, search_events, llm_calls"
 MISSING_ENV_MESSAGE = (
@@ -88,6 +90,8 @@ def load_database_env() -> DatabaseEnv:
 async def reset_schema(dsn: str) -> None:
     connection = await asyncpg.connect(dsn)
     try:
+        if await connection.fetchval(SUPABASE_PROBE_SQL):
+            pytest.fail(REFUSE_SUPABASE_MESSAGE, pytrace=False)
         await connection.execute(RESET_SCHEMA_SQL)
         for migration in sorted(MIGRATIONS_DIR.glob("*.sql")):
             await connection.execute(migration.read_text(encoding="utf-8"))
@@ -116,7 +120,7 @@ async def insert_fixture_product(pool: asyncpg.Pool, **overrides: object) -> UUI
     values = product_defaults()
     for key, value in overrides.items():
         if key not in PRODUCT_COLUMNS:
-            raise ValueError(f"unknown product column: {key}")
+            pytest.fail(f"unknown product column: {key}", pytrace=False)
         values[key] = value
     arguments: list[object] = []
     for column in PRODUCT_COLUMNS:
