@@ -1,3 +1,4 @@
+import asyncio
 import io
 import time
 from uuid import UUID
@@ -20,6 +21,7 @@ from tests.fakes import FakeLlm
 
 ENRICH_TASK = "enrich"
 CACHE_TTL_S = 60
+SLOW_EMBED_S = 30.0
 IMAGE_SIZE = (96, 64)
 Scripted = dict[str, list[BaseModel | CerlumeError]]
 STEP_ORDER = ("validate", "compress", "dedupe", "enrich", "embed", "upsert")
@@ -42,6 +44,23 @@ class EmbedDownLlm(FakeLlm):
     async def embed(self, text: str, image_webp: bytes | None) -> list[float]:
         self.calls.append("embed")
         raise LlmUnavailable("embedding backend down")
+
+
+class SlowEmbedLlm(FakeLlm):
+    def __init__(self, json_responses: Scripted | None = None) -> None:
+        super().__init__(json_responses)
+        self.started = asyncio.Event()
+        self.cancelled = False
+
+    async def embed(self, text: str, image_webp: bytes | None) -> list[float]:
+        self.calls.append("embed")
+        self.started.set()
+        try:
+            await asyncio.sleep(SLOW_EMBED_S)
+        except asyncio.CancelledError:
+            self.cancelled = True
+            raise
+        return await super().embed(text, image_webp)
 
 
 def make_image(colour: tuple[int, int, int]) -> bytes:

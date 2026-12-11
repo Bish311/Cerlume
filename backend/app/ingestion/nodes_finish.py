@@ -5,7 +5,7 @@ from app.catalog.schemas import NewProduct, TextUpdate
 from app.core.deps import AppDeps
 from app.core.errors import InvalidProductData
 from app.ingestion.embed_text import build_embed_text
-from app.ingestion.nodes_shared import NodeUpdate, emit
+from app.ingestion.nodes_shared import NodeUpdate, current_deps, emit
 from app.ingestion.schemas import Attributes, IngestInput, IngestState
 from app.ingestion.vocab import OTHER
 
@@ -37,8 +37,9 @@ async def load_stored(deps: AppDeps, data: IngestInput) -> tuple[Attributes, byt
     return attributes, image
 
 
-async def embed(deps: AppDeps, state: IngestState) -> NodeUpdate:
+async def embed(state: IngestState) -> NodeUpdate:
     emit("embed", "running")
+    deps = current_deps()
     attributes, image = state.attributes, state.full_webp
     if state.mode == "edit_text":
         attributes, image = await load_stored(deps, state.data)

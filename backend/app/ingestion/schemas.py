@@ -12,6 +12,10 @@ IngestMode = Literal["create", "edit_text"]
 
 MAX_DETAILS_CHARS = 300
 MAX_DESCRIPTION_CHARS = 600
+MAX_KNOWN_ENTRIES = 20
+MAX_KNOWN_KEY_CHARS = 64
+MAX_KNOWN_VALUE_CHARS = 600
+KNOWN_LIMITS = {"details": MAX_DETAILS_CHARS, "description": MAX_DESCRIPTION_CHARS}
 
 
 class Enrichment(BaseModel):
@@ -71,6 +75,18 @@ class IngestInput(BaseModel):
     created_by: UUID | None = None
     known: dict[str, str] = {}
     product_id: UUID | None = None
+
+    @field_validator("known")
+    @classmethod
+    def check_known(cls, value: dict[str, str]) -> dict[str, str]:
+        if len(value) > MAX_KNOWN_ENTRIES:
+            raise ValueError(f"known exceeds {MAX_KNOWN_ENTRIES} entries")
+        for key, text in value.items():
+            if len(key) > MAX_KNOWN_KEY_CHARS:
+                raise ValueError(f"known key exceeds {MAX_KNOWN_KEY_CHARS} characters")
+            if len(text) > KNOWN_LIMITS.get(key, MAX_KNOWN_VALUE_CHARS):
+                raise ValueError(f"known value for {key} is too long")
+        return value
 
 
 class StepEvent(BaseModel):

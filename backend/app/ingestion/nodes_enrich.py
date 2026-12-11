@@ -1,10 +1,10 @@
 from app.core.deps import AppDeps
 from app.core.errors import LlmOutputInvalid, LlmTimeout, NotAProduct
 from app.core.llm_types import JsonRequest
-from app.ingestion.nodes_shared import NodeUpdate, emit
+from app.ingestion.nodes_shared import NodeUpdate, current_deps, emit
 from app.ingestion.prompts import PROMPT_VERSION, build_enrich_messages
 from app.ingestion.schemas import Attributes, Enrichment, IngestState, enrichment_json_schema
-from app.ingestion.vocab import VOCAB, VocabField, map_to_vocab
+from app.ingestion.vocab import OTHER, VOCAB, VocabField, map_to_vocab
 
 ENRICH_TASK = "enrich"
 ENRICH_MAX_TOKENS = 700
@@ -41,14 +41,18 @@ def merge(enrichment: Enrichment, known: dict[str, str]) -> Attributes:
     values: dict[str, str] = {}
     fields: list[VocabField] = list(VOCAB)
     for field in fields:
-        values[field] = map_to_vocab(field, known.get(field, getattr(enrichment, field)))
+        supplied = map_to_vocab(field, known.get(field))
+        values[field] = (
+            supplied if supplied != OTHER else map_to_vocab(field, getattr(enrichment, field))
+        )
     values["details"] = known.get("details", enrichment.details)
     values["description"] = known.get("description", enrichment.description)
     return Attributes.model_validate(values)
 
 
-async def enrich(deps: AppDeps, state: IngestState) -> NodeUpdate:
+async def enrich(state: IngestState) -> NodeUpdate:
     emit("enrich", "running")
+    deps = current_deps()
     try:
         enrichment = await deps.llm.complete_json(build_request(deps, state))
     except (LlmOutputInvalid, LlmTimeout):

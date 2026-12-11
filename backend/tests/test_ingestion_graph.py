@@ -1,3 +1,4 @@
+import asyncio
 from uuid import UUID, uuid4
 
 import asyncpg
@@ -6,6 +7,7 @@ import pytest
 from app.catalog.repo import get_product
 from app.core.config import Settings
 from app.core.errors import (
+    BudgetExceeded,
     DuplicateImage,
     InvalidProductData,
     LlmOutputInvalid,
@@ -16,6 +18,8 @@ from app.core.errors import (
     UnsupportedImage,
 )
 from app.core.logging import trace_id_var
+from app.ingestion import nodes
+from app.ingestion.graph import run_ingest
 from app.ingestion.images import sha256_hex
 from app.ingestion.schemas import StepEvent
 from tests.fakes import FakeLlm
@@ -24,6 +28,7 @@ from tests.ingest_support import (
     STEP_ORDER,
     EmbedDownLlm,
     RecordingLlm,
+    SlowEmbedLlm,
     build_deps,
     collect,
     enrich_script,
@@ -233,3 +238,72 @@ async def test_trace_id_set_when_empty_and_kept_when_present(
     finally:
         trace_id_var.reset(token)
     assert kept.trace_ids == [PRESET_TRACE]
+
+
+async def test_known_vocab_value_outside_vocab_keeps_model_value(
+    settings: Settings, pool: asyncpg.Pool
+) -> None:
+    llm = FakeLlm(enrich_script(enrichment(colour="blue")))
+    deps = build_deps(settings, pool, llm)
+    data = ingest_input(make_image(RED), known={"colour": "Navy Blue", "material": "Oak"})
+    items = await collect(deps, data)
+    product = await get_product(pool, UUID(str(items[-1])))
+    assert product.colour == "blue"
+    assert product.material == "wood"
+
+
+@pytest.mark.parametrize("failure", [LlmUnavailable("down"), BudgetExceeded("spent")])
+async def test_enrich_hard_failures_propagate(
+    settings: Settings, pool: asyncpg.Pool, failure: LlmUnavailable | BudgetExceeded
+) -> None:
+    llm = FakeLlm(enrich_script(failure))
+    deps = build_deps(settings, pool, llm)
+    with pytest.raises(type(failure)):
+        await collect(deps, ingest_input(make_image(RED)))
+    assert await pool.fetchval(COUNT_SQL) == 0
+    assert "embed" not in llm.calls
+
+
+async def test_insert_time_duplicate_image_raises(
+    settings: Settings, pool: asyncpg.Pool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    image = make_image(RED)
+    deps = build_deps(settings, pool, FakeLlm(enrich_script(enrichment(), enrichment())))
+    await collect(deps, ingest_input(image))
+
+    async def find_nothing(conn: object, sha: str) -> None:
+        return None
+
+    monkeypatch.setattr(nodes, "find_id_by_sha", find_nothing)
+    with pytest.raises(DuplicateImage):
+        await collect(deps, ingest_input(image))
+    assert await pool.fetchval(COUNT_SQL) == 1
+
+
+async def test_closing_iterator_cancels_running_node(
+    settings: Settings, pool: asyncpg.Pool
+) -> None:
+    llm = SlowEmbedLlm(enrich_script(enrichment()))
+    deps = build_deps(settings, pool, llm)
+    stream = run_ingest(deps, ingest_input(make_image(RED)), "create")
+    async for item in stream:
+        if isinstance(item, StepEvent) and (item.step, item.status) == ("embed", "running"):
+            break
+    await asyncio.wait_for(llm.started.wait(), timeout=5)
+    await stream.aclose()
+    assert llm.cancelled is True
+    assert await pool.fetchval(COUNT_SQL) == 0
+
+
+async def test_cancelling_consumer_cancels_running_node(
+    settings: Settings, pool: asyncpg.Pool
+) -> None:
+    llm = SlowEmbedLlm(enrich_script(enrichment()))
+    deps = build_deps(settings, pool, llm)
+    task = asyncio.create_task(collect(deps, ingest_input(make_image(RED))))
+    await asyncio.wait_for(llm.started.wait(), timeout=5)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert llm.cancelled is True
+    assert await pool.fetchval(COUNT_SQL) == 0

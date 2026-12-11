@@ -1,5 +1,6 @@
-from collections.abc import AsyncIterator, Awaitable, Callable
-from functools import partial
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import aclosing
+from functools import cache
 from typing import Protocol, cast
 from uuid import UUID, uuid4
 
@@ -21,7 +22,9 @@ EDIT_MODE: IngestMode = "edit_text"
 
 
 class CompiledGraph(Protocol):
-    def astream(self, state: IngestState, *, stream_mode: str) -> AsyncIterator[object]: ...
+    def astream(
+        self, state: IngestState, *, context: AppDeps, stream_mode: str
+    ) -> AsyncGenerator[object]: ...
 
 
 class GraphBuilder(Protocol):
@@ -42,14 +45,15 @@ def route_entry(state: IngestState) -> StepName:
     return "embed" if state.mode == EDIT_MODE else "validate"
 
 
-def build_graph(deps: AppDeps) -> CompiledGraph:
-    graph = cast(GraphBuilder, StateGraph(IngestState))
+@cache
+def build_graph() -> CompiledGraph:
+    graph = cast(GraphBuilder, StateGraph(IngestState, context_schema=AppDeps))
     graph.add_node("validate", validate)
     graph.add_node("compress", compress)
-    graph.add_node("dedupe", partial(dedupe, deps))
-    graph.add_node("enrich", partial(enrich, deps))
-    graph.add_node("embed", partial(embed, deps))
-    graph.add_node("upsert", partial(upsert, deps))
+    graph.add_node("dedupe", dedupe)
+    graph.add_node("enrich", enrich)
+    graph.add_node("embed", embed)
+    graph.add_node("upsert", upsert)
     graph.set_conditional_entry_point(route_entry, ["validate", "embed"])
     graph.add_edge("validate", "compress")
     graph.add_edge("compress", "dedupe")
@@ -62,7 +66,7 @@ def build_graph(deps: AppDeps) -> CompiledGraph:
 
 async def run_ingest(
     deps: AppDeps, data: IngestInput, mode: IngestMode
-) -> AsyncIterator[StepEvent | UUID]:
+) -> AsyncGenerator[StepEvent | UUID]:
     if mode == EDIT_MODE:
         require_product_id(data)
     if not trace_id_var.get():
@@ -71,6 +75,8 @@ async def run_ingest(
         for step in EDIT_SKIPPED_STEPS:
             yield StepEvent(step=step, status="skipped", detail=SKIPPED_DETAIL)
     state = IngestState(data=data, mode=mode)
-    async for item in build_graph(deps).astream(state, stream_mode="custom"):
-        if isinstance(item, StepEvent | UUID):
-            yield item
+    stream = build_graph().astream(state, context=deps, stream_mode="custom")
+    async with aclosing(stream) as items:
+        async for item in items:
+            if isinstance(item, StepEvent | UUID):
+                yield item
