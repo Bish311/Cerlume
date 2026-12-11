@@ -1,9 +1,12 @@
+from pathlib import Path
+
 import asyncpg
 import pytest
 from pydantic import ValidationError
 
 from app.core.cache import (
     CachedQuery,
+    DisabledClient,
     QueryCache,
     create_redis,
     normalize_query,
@@ -22,7 +25,7 @@ CACHED = CachedQuery(parsed={"colour": "black", "max_price_cents": 5000}, embedd
 
 
 def text_key(text: str, prompt_version: str = PROMPT_VERSION) -> str:
-    return query_cache_key("text", normalize_query(text), prompt_version, MODELS)
+    return query_cache_key("text", text, prompt_version, MODELS)
 
 
 def test_normalize_query_lowercases_and_collapses_whitespace() -> None:
@@ -32,6 +35,11 @@ def test_normalize_query_lowercases_and_collapses_whitespace() -> None:
 def test_key_ignores_case_and_spacing() -> None:
     assert text_key("Black  Lamp ") == text_key("black lamp")
     assert text_key("black lamp").startswith("qc:")
+
+
+def test_image_key_subject_is_not_normalized() -> None:
+    upper = query_cache_key("image", "ABC", PROMPT_VERSION, MODELS)
+    assert upper != query_cache_key("image", "abc", PROMPT_VERSION, MODELS)
 
 
 def test_key_changes_with_prompt_version_kind_and_models() -> None:
@@ -80,6 +88,15 @@ async def test_corrupt_entry_is_a_miss(redis: RedisClient) -> None:
         await client.aclose()
 
 
+async def test_non_utf8_entry_is_a_miss(redis: RedisClient) -> None:
+    await redis.set("qc:bish1", b"\xff\xfe\x00")
+    client = create_redis(load_database_env().test_redis_url)
+    try:
+        assert await QueryCache(client, TTL_S).get("qc:bish1") is None
+    finally:
+        await client.aclose()
+
+
 async def test_unreachable_redis_is_a_miss_not_an_error() -> None:
     client = create_redis(UNREACHABLE_URL)
     try:
@@ -90,13 +107,30 @@ async def test_unreachable_redis_is_a_miss_not_an_error() -> None:
         await client.aclose()
 
 
+def test_settings_without_redis_url_disable_the_cache(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    monkeypatch.chdir(tmp_path)
+    isolated = Settings(
+        database_url="postgresql://bish1:secret@localhost:5432/cerlume_test",
+        openrouter_api_key="test-key",
+        local_storage_dir=tmp_path,
+        public_image_base_url="http://localhost:8000/images",
+        supabase_url="http://localhost:54321",
+        cors_origins=["http://localhost:5173"],
+    )
+    assert isolated.redis_url == ""
+    assert isinstance(create_redis(isolated.redis_url), DisabledClient)
+
+
 def test_cached_query_rejects_wrong_shape() -> None:
     with pytest.raises(ValidationError):
         CachedQuery.model_validate_json('{"parsed": 3, "embedding": []}')
 
 
 async def test_lifespan_wires_storage_and_cache(
-    settings: Settings, database_pool: asyncpg.Pool
+    settings: Settings, database_pool: asyncpg.Pool, redis: RedisClient
 ) -> None:
     env = load_database_env()
     app = create_app(

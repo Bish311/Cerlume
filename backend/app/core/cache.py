@@ -42,6 +42,7 @@ def create_redis(url: str) -> CacheClient:
     return aioredis.from_url(
         url,
         decode_responses=True,
+        encoding_errors="replace",
         socket_timeout=CACHE_TIMEOUT_S,
         socket_connect_timeout=CACHE_TIMEOUT_S,
         retry=Retry(NoBackoff(), 0),
@@ -58,7 +59,8 @@ def query_cache_key(
     prompt_version: str,
     model_ids: tuple[str, ...],
 ) -> str:
-    material = json.dumps([kind, subject, prompt_version, list(model_ids)])
+    normalized = normalize_query(subject) if kind == "text" else subject
+    material = json.dumps([kind, normalized, prompt_version, list(model_ids)])
     return KEY_PREFIX + hashlib.sha256(material.encode("utf-8")).hexdigest()
 
 

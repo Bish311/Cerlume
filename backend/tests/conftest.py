@@ -52,4 +52,5 @@ async def redis() -> AsyncIterator[RedisClient]:
     client = connect_redis(load_database_env().test_redis_url)
     await client.flushdb()
     yield client
+    await client.flushdb()
     await client.aclose()

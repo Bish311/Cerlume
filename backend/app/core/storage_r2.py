@@ -6,6 +6,7 @@ from typing import Any, Protocol, cast
 
 from app.core.config import Settings
 from app.core.errors import NotFound
+from app.core.storage_key import validate_key
 
 REGION = "auto"
 MISSING_CODES = frozenset({"NoSuchKey", "404"})
@@ -63,13 +64,15 @@ class R2Storage:
 
     async def put(self, key: str, data: bytes, content_type: str) -> str:
         client = await self._s3()
-        await client.put_object(Bucket=self._bucket, Key=key, Body=data, ContentType=content_type)
+        await client.put_object(
+            Bucket=self._bucket, Key=validate_key(key), Body=data, ContentType=content_type
+        )
         return f"{self._base_url}/{key}"
 
     async def get(self, key: str) -> bytes:
         client = await self._s3()
         try:
-            response = await client.get_object(Bucket=self._bucket, Key=key)
+            response = await client.get_object(Bucket=self._bucket, Key=validate_key(key))
         except S3_ERROR as error:
             details = getattr(error, "response", {}).get("Error", {})
             if details.get("Code") in MISSING_CODES:
@@ -79,7 +82,7 @@ class R2Storage:
 
     async def delete(self, key: str) -> None:
         client = await self._s3()
-        await client.delete_object(Bucket=self._bucket, Key=key)
+        await client.delete_object(Bucket=self._bucket, Key=validate_key(key))
 
     async def list_keys(self, prefix: str) -> list[str]:
         client = await self._s3()

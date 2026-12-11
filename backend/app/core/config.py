@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     demo_password: str = ""
     reset_secret: str = ""
     cors_origins: list[str]
-    redis_url: str = "redis://localhost:6379/0"
+    redis_url: str = ""
     query_cache_ttl_s: int = 86_400
     otel_endpoint: str = ""
 

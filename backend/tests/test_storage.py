@@ -110,15 +110,44 @@ async def test_local_delete_missing_is_silent(tmp_path: Path) -> None:
     await build_local(tmp_path).delete("catalog/missing.webp")
 
 
-@pytest.mark.parametrize("key", ["../escape.webp", "catalog/../../escape.webp", "/abs.webp", ""])
-async def test_local_rejects_keys_outside_root(tmp_path: Path, key: str) -> None:
-    storage = LocalDiskStorage(tmp_path / "root", BASE_URL)
-    with pytest.raises(InvalidKey):
-        await storage.put(key, PAYLOAD, WEBP)
-    with pytest.raises(InvalidKey):
-        await storage.get(key)
-    with pytest.raises(InvalidKey):
-        await storage.delete(key)
+BAD_KEYS = [
+    "",
+    ".",
+    "../escape.webp",
+    "catalog/../../escape.webp",
+    "catalog/../uploads/a.webp",
+    "/abs.webp",
+    "//server/share/a.webp",
+    "\\\\server\\share\\a.webp",
+    "catalog\\a.webp",
+    "C:foo.webp",
+    "C:/foo.webp",
+    "./a.webp",
+    "catalog//a.webp",
+    "catalog/",
+]
+
+
+@pytest.mark.parametrize("key", BAD_KEYS)
+async def test_rejects_non_canonical_keys(settings: Settings, tmp_path: Path, key: str) -> None:
+    drivers: list[LocalDiskStorage | R2Storage] = [
+        LocalDiskStorage(tmp_path / "root", BASE_URL),
+        build_r2(settings, FakeS3()),
+    ]
+    for storage in drivers:
+        with pytest.raises(InvalidKey):
+            await storage.put(key, PAYLOAD, WEBP)
+        with pytest.raises(InvalidKey):
+            await storage.get(key)
+        with pytest.raises(InvalidKey):
+            await storage.delete(key)
+
+
+async def test_local_delete_directory_is_a_no_op(tmp_path: Path) -> None:
+    storage = build_local(tmp_path)
+    await storage.put("catalog/a.webp", PAYLOAD, WEBP)
+    await storage.delete("catalog")
+    assert await storage.get("catalog/a.webp") == PAYLOAD
 
 
 async def test_local_files_are_served_under_images(settings: Settings) -> None:

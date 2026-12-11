@@ -5,6 +5,8 @@ services:
       target: dev
     command: uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8080 --reload
     env_file: backend/.env
+    environment:
+      REDIS_URL: redis://redis:6379/0
     ports:
       - "${API_PORT:-8080}:8080"
     volumes:
