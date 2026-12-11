@@ -8,6 +8,7 @@ import pytest
 
 from app.core.config import Settings
 from app.core.errors import BudgetExceeded, LlmOutputInvalid, LlmTimeout, LlmUnavailable
+from app.core.llm import OpenRouterLlm
 from app.core.repo import LlmCallRow, insert_llm_call, spend_today_microusd
 from tests.llm_support import (
     CHAT_TASK,
@@ -39,6 +40,10 @@ BACKOFF_SECOND_S = 1.0
 TOTAL_ATTEMPTS = 3
 SPENT_MICROUSD = 150_000
 IMAGE_BYTES = b"bish1-image"
+OVERRIDE_SCHEMA: dict[str, object] = {
+    "type": "object",
+    "properties": {"colour": {"type": "string", "enum": ["black", "other"]}},
+}
 
 
 async def test_complete_json_parses_and_logs_cost(
@@ -80,6 +85,26 @@ async def test_request_body_carries_schema_reasoning_and_provider(
     response_format = body["response_format"]
     assert isinstance(response_format, dict)
     assert response_format["type"] == "json_schema"
+
+
+async def test_request_body_uses_schema_override(settings: Settings, pool: asyncpg.Pool) -> None:
+    transport = ScriptedTransport([chat_response('{"colour": "walnut"}')])
+    llm, _ = build_llm(settings, pool, transport)
+    request = json_request(settings).model_copy(update={"json_schema": OVERRIDE_SCHEMA})
+    await llm.complete_json(request)
+    response_format = transport.bodies[0]["response_format"]
+    assert isinstance(response_format, dict)
+    wrapper = cast(dict[str, object], response_format["json_schema"])
+    assert wrapper["schema"] == OVERRIDE_SCHEMA
+    assert wrapper["name"] == "Colour"
+    assert wrapper["strict"] is True
+
+
+async def test_aclose_closes_http_client(settings: Settings, pool: asyncpg.Pool) -> None:
+    client = httpx2.AsyncClient(transport=httpx2.MockTransport(ScriptedTransport([]).handle))
+    llm = OpenRouterLlm(settings, pool, http_client=client)
+    await llm.aclose()
+    assert client.is_closed
 
 
 async def test_provider_omitted_when_order_empty(settings: Settings, pool: asyncpg.Pool) -> None:
