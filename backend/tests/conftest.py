@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
 import asyncpg
@@ -7,7 +7,17 @@ import pytest_asyncio
 
 from app.core.config import Settings
 from app.core.db import create_pool
+from app.core.logging import trace_id_var
 from tests.db import RedisClient, connect_redis, load_database_env, reset_schema, truncate_tables
+
+TRACE_ID = "trace-bish1"
+
+
+@pytest.fixture
+def trace_id() -> Iterator[str]:
+    token = trace_id_var.set(TRACE_ID)
+    yield TRACE_ID
+    trace_id_var.reset(token)
 
 
 @pytest.fixture

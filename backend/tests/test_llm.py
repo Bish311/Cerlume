@@ -1,0 +1,215 @@
+import json
+
+import asyncpg
+import httpx2
+import pytest
+
+from app.core.config import Settings
+from app.core.errors import BudgetExceeded, LlmOutputInvalid, LlmTimeout, LlmUnavailable
+from app.core.repo import LlmCallRow, insert_llm_call, spend_today_microusd
+from tests.llm_support import (
+    CHAT_TASK,
+    EMBED_DIM,
+    FIXED_TOKENS_IN,
+    FIXED_TOKENS_OUT,
+    LIVE_TASK,
+    PROMPT_VERSION,
+    Colour,
+    ScriptedTransport,
+    build_llm,
+    chat_response,
+    embedding_response,
+    error_response,
+    json_request,
+    tool_call_response,
+    tool_request,
+)
+
+MAX_TOKENS = 64
+SEEDED_COST_MICROUSD = 7
+SEEDED_TRACE = "trace-seeded"
+EXPECTED_COST_MICROUSD = 123
+BACKOFF_FIRST_S = 0.5
+BACKOFF_SECOND_S = 1.0
+TOTAL_ATTEMPTS = 3
+SPENT_MICROUSD = 150_000
+IMAGE_BYTES = b"bish1-image"
+
+
+async def test_complete_json_parses_and_logs_cost(
+    settings: Settings, pool: asyncpg.Pool, trace_id: str
+) -> None:
+    transport = ScriptedTransport([chat_response('{"colour": "walnut"}')])
+    llm, _ = build_llm(settings, pool, transport)
+    result = await llm.complete_json(json_request(settings))
+    assert result == Colour(colour="walnut")
+    rows = await pool.fetch("select * from llm_calls")
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["cost_microusd"] == EXPECTED_COST_MICROUSD
+    assert row["ok"] is True
+    assert row["error"] is None
+    assert row["prompt_version"] == PROMPT_VERSION
+    assert row["task"] == LIVE_TASK
+    assert row["model"] == settings.live_model
+    assert row["provider"] == "TestProvider"
+    assert row["tokens_in"] == FIXED_TOKENS_IN
+    assert row["tokens_out"] == FIXED_TOKENS_OUT
+    assert row["trace_id"] == trace_id
+    assert row["latency_ms"] >= 0
+
+
+async def test_request_body_carries_schema_reasoning_and_provider(
+    settings: Settings, pool: asyncpg.Pool
+) -> None:
+    configured = settings.model_copy(update={"provider_order": ["TestProvider"]})
+    transport = ScriptedTransport([chat_response('{"colour": "walnut"}')])
+    llm, _ = build_llm(configured, pool, transport)
+    await llm.complete_json(json_request(configured))
+    body = transport.bodies[0]
+    assert body["model"] == configured.live_model
+    assert body["max_tokens"] == MAX_TOKENS
+    assert body["usage"] == {"include": True}
+    assert body["reasoning"] == {"effort": "low"}
+    assert body["provider"] == {"order": ["TestProvider"], "allow_fallbacks": False}
+    response_format = body["response_format"]
+    assert isinstance(response_format, dict)
+    assert response_format["type"] == "json_schema"
+
+
+async def test_provider_omitted_when_order_empty(settings: Settings, pool: asyncpg.Pool) -> None:
+    transport = ScriptedTransport([chat_response('{"colour": "walnut"}')])
+    llm, _ = build_llm(settings, pool, transport)
+    await llm.complete_json(json_request(settings))
+    assert "provider" not in transport.bodies[0]
+
+
+async def test_retries_once_on_429_then_succeeds(settings: Settings, pool: asyncpg.Pool) -> None:
+    transport = ScriptedTransport([error_response(429), chat_response('{"colour": "oak"}')])
+    llm, sleeper = build_llm(settings, pool, transport)
+    result = await llm.complete_json(json_request(settings))
+    assert result.colour == "oak"
+    assert sleeper.delays == [BACKOFF_FIRST_S]
+    assert await pool.fetchval("select count(*) from llm_calls") == 1
+
+
+async def test_retries_exhausted_raise_unavailable_and_log_one_error_row(
+    settings: Settings, pool: asyncpg.Pool
+) -> None:
+    transport = ScriptedTransport([error_response(503), error_response(503), error_response(503)])
+    llm, sleeper = build_llm(settings, pool, transport)
+    with pytest.raises(LlmUnavailable):
+        await llm.complete_json(json_request(settings))
+    assert transport.hits == TOTAL_ATTEMPTS
+    assert sleeper.delays == [BACKOFF_FIRST_S, BACKOFF_SECOND_S]
+    rows = await pool.fetch("select ok, error from llm_calls")
+    assert len(rows) == 1
+    assert rows[0]["ok"] is False
+    assert rows[0]["error"]
+
+
+async def test_timeouts_exhausted_raise_llm_timeout(settings: Settings, pool: asyncpg.Pool) -> None:
+    scripted = [httpx2.ReadTimeout("slow")] * TOTAL_ATTEMPTS
+    transport = ScriptedTransport(list(scripted))
+    llm, _ = build_llm(settings, pool, transport)
+    with pytest.raises(LlmTimeout):
+        await llm.complete_json(json_request(settings))
+    assert transport.hits == TOTAL_ATTEMPTS
+    assert await pool.fetchval("select count(*) from llm_calls where ok = false") == 1
+
+
+async def test_client_error_is_not_retried(settings: Settings, pool: asyncpg.Pool) -> None:
+    transport = ScriptedTransport([error_response(400)])
+    llm, sleeper = build_llm(settings, pool, transport)
+    with pytest.raises(LlmUnavailable):
+        await llm.complete_json(json_request(settings))
+    assert transport.hits == 1
+    assert sleeper.delays == []
+    assert await pool.fetchval("select count(*) from llm_calls where ok = false") == 1
+
+
+async def test_invalid_output_raises_and_logs_error_row(
+    settings: Settings, pool: asyncpg.Pool
+) -> None:
+    transport = ScriptedTransport([chat_response('{"colour": 5}')])
+    llm, _ = build_llm(settings, pool, transport)
+    with pytest.raises(LlmOutputInvalid):
+        await llm.complete_json(json_request(settings))
+    rows = await pool.fetch("select ok, error, cost_microusd from llm_calls")
+    assert len(rows) == 1
+    assert rows[0]["ok"] is False
+    assert rows[0]["error"]
+    assert rows[0]["cost_microusd"] == EXPECTED_COST_MICROUSD
+
+
+async def test_budget_exceeded_blocks_before_http(settings: Settings, pool: asyncpg.Pool) -> None:
+    await insert_llm_call(
+        pool,
+        LlmCallRow(
+            trace_id=SEEDED_TRACE,
+            task=LIVE_TASK,
+            model=settings.live_model,
+            cost_microusd=SPENT_MICROUSD,
+            ok=True,
+        ),
+    )
+    transport = ScriptedTransport([])
+    llm, _ = build_llm(settings, pool, transport)
+    with pytest.raises(BudgetExceeded):
+        await llm.complete_json(json_request(settings))
+    assert transport.hits == 0
+    assert await pool.fetchval("select count(*) from llm_calls where ok = false") == 1
+
+
+async def test_spend_today_ignores_other_days(settings: Settings, pool: asyncpg.Pool) -> None:
+    await insert_llm_call(
+        pool,
+        LlmCallRow(
+            trace_id=SEEDED_TRACE,
+            task=LIVE_TASK,
+            model=settings.live_model,
+            cost_microusd=SEEDED_COST_MICROUSD,
+            ok=True,
+        ),
+    )
+    created_today = await pool.fetchval(
+        "select (created_at at time zone 'utc')::date from llm_calls"
+    )
+    assert await spend_today_microusd(pool, created_today) == SEEDED_COST_MICROUSD
+    assert await spend_today_microusd(pool, created_today.replace(year=2001)) == 0
+
+
+async def test_chat_with_tools_parses_tool_calls(settings: Settings, pool: asyncpg.Pool) -> None:
+    transport = ScriptedTransport([tool_call_response()])
+    llm, _ = build_llm(settings, pool, transport)
+    turn = await llm.chat_with_tools(tool_request(settings))
+    assert turn.content is None
+    assert len(turn.tool_calls) == 1
+    assert turn.tool_calls[0].id == "call-1"
+    assert turn.tool_calls[0].name == "search_products"
+    assert json.loads(turn.tool_calls[0].arguments_json) == {"q": "walnut table"}
+    assert await pool.fetchval("select task from llm_calls") == CHAT_TASK
+
+
+async def test_embed_returns_configured_dim(settings: Settings, pool: asyncpg.Pool) -> None:
+    transport = ScriptedTransport([embedding_response()])
+    llm, _ = build_llm(settings, pool, transport)
+    vector = await llm.embed("walnut side table", None)
+    assert len(vector) == EMBED_DIM
+    body = transport.bodies[0]
+    assert body["model"] == settings.embed_model
+    assert body["dimensions"] == settings.embed_dim
+    assert body["input"] == "walnut side table"
+    rows = await pool.fetch("select task, cost_microusd from llm_calls")
+    assert len(rows) == 1
+    assert rows[0]["task"] == "embed"
+
+
+async def test_embed_with_image_sends_joint_input(settings: Settings, pool: asyncpg.Pool) -> None:
+    transport = ScriptedTransport([embedding_response()])
+    llm, _ = build_llm(settings, pool, transport)
+    await llm.embed("walnut side table", IMAGE_BYTES)
+    sent = json.dumps(transport.bodies[0]["input"])
+    assert '"text": "walnut side table"' in sent
+    assert '"type": "image_url"' in sent
+    assert "data:image/webp;base64," in sent
