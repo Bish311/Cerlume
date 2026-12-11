@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -22,3 +23,37 @@ def test_empty_env_values_fall_back_to_defaults(
     )
     assert settings.live_model == DEFAULT_LIVE_MODEL
     assert settings.provider_order == []
+
+
+def build_settings(tmp_path: Path) -> Settings:
+    fields: dict[str, Any] = {
+        "database_url": "postgresql://bish1:secret@localhost:5432/cerlume_test",
+        "openrouter_api_key": "test-key",
+        "local_storage_dir": tmp_path,
+        "public_image_base_url": "http://localhost:8000/images",
+        "supabase_url": "http://localhost:54321",
+    }
+    return Settings(**fields)
+
+
+def test_cors_origins_parse_from_comma_separated_env(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("CORS_ORIGINS", "http://a, http://b")
+    assert build_settings(tmp_path).cors_origins == ["http://a", "http://b"]
+
+
+def test_provider_order_empty_env_is_empty_list(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("CORS_ORIGINS", "http://a")
+    monkeypatch.setenv("PROVIDER_ORDER", "")
+    assert build_settings(tmp_path).provider_order == []
+
+
+def test_provider_order_parses_comma_separated_env(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("CORS_ORIGINS", "http://a")
+    monkeypatch.setenv("PROVIDER_ORDER", "x,y")
+    assert build_settings(tmp_path).provider_order == ["x", "y"]
