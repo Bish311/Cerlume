@@ -15,6 +15,7 @@ WORKDIR /app
 FROM base AS dev
 COPY --from=dev-builder /app/.venv /app/.venv
 COPY app ./app
+RUN mkdir /tmp/cerlume-images && chown cerlume /tmp/cerlume-images
 USER cerlume
 CMD ["sh", "-c", "exec uvicorn app.main:create_app --factory --host 0.0.0.0 --port ${PORT:-8080} --reload"]
 
