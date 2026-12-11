@@ -5,7 +5,7 @@ from fastapi.staticfiles import StaticFiles
 from app.core.config import Settings, get_settings
 from app.core.db import build_lifespan
 from app.core.error_handlers import register_error_handlers
-from app.core.logging import TraceIdMiddleware
+from app.core.logging import TRACE_ID_HEADER, TraceIdMiddleware
 
 IMAGES_MOUNT = "/images"
 
@@ -13,14 +13,14 @@ IMAGES_MOUNT = "/images"
 def create_app(settings: Settings | None = None) -> FastAPI:
     resolved = settings or get_settings()
     app = FastAPI(title="Cerlume", lifespan=build_lifespan(resolved))
+    app.add_middleware(TraceIdMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=resolved.cors_origins,
         allow_methods=["*"],
         allow_headers=["*"],
-        expose_headers=["X-Trace-Id"],
+        expose_headers=[TRACE_ID_HEADER],
     )
-    app.add_middleware(TraceIdMiddleware)
     register_error_handlers(app)
 
     if resolved.storage_driver == "local":

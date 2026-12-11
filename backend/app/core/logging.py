@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 
 TRACE_ID_HEADER = "X-Trace-Id"
 
@@ -38,12 +38,19 @@ def get_logger(name: str) -> logging.Logger:
     return logger
 
 
+logger = get_logger(__name__)
+
+
 class TraceIdMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         trace_id = uuid4().hex
         token = trace_id_var.set(trace_id)
         try:
             response = await call_next(request)
+        except Exception:
+            logger.exception("unhandled error on %s %s", request.method, request.url.path)
+            body = {"error": "internal_error", "message": "internal error", "trace_id": trace_id}
+            response = JSONResponse(status_code=500, content=body)
         finally:
             trace_id_var.reset(token)
         response.headers[TRACE_ID_HEADER] = trace_id
