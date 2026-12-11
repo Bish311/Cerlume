@@ -9,7 +9,7 @@ from app.catalog.repo import get_product
 from app.catalog.schemas import MAX_INT4
 from app.catalog.service import DEMO_PRODUCT_CAP
 from app.core.config import Settings
-from app.core.errors import NotFound
+from app.core.errors import NotFound, StorageFailure
 from app.ingestion.images import MAX_UPLOAD_BYTES
 from app.ingestion.schemas import StepName
 from tests.api_support import (
@@ -42,6 +42,7 @@ UNAUTHORIZED = 401
 FORBIDDEN = 403
 NOT_FOUND = 404
 CONFLICT = 409
+INTERNAL = 500
 UNSUPPORTED = 415
 TOO_LARGE = 413
 OVERLONG_TITLE = "x" * 250
@@ -279,6 +280,7 @@ async def test_admin_can_patch_anything(
         {"inventory_count": -1},
         {"price_cents": MAX_INT4 + 1},
         {"inventory_count": MAX_INT4 + 1},
+        {"brand": ""},
     ],
 )
 async def test_invalid_patch_is_422(
@@ -316,6 +318,35 @@ async def test_delete_removes_row_and_stored_file(
             await get_product(pool, product_id)
         with pytest.raises(NotFound):
             await api.deps.storage.get(STORED_KEY)
+
+
+async def test_delete_survives_storage_failure(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def refuse(_: str) -> None:
+        raise StorageFailure("bish1 bucket unreachable")
+
+    async with api_client(settings, pool, FakeLlm()) as api:
+        product_id = await seed_stored(api, DEMO_ID, pool)
+        monkeypatch.setattr(api.deps.storage, "delete", refuse)
+        response = await api.client.delete(f"/api/products/{product_id}", headers=demo_headers())
+    assert response.status_code == NO_CONTENT
+    with pytest.raises(NotFound):
+        await get_product(pool, product_id)
+
+
+async def test_delete_does_not_hide_unexpected_storage_bugs(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def explode(_: str) -> None:
+        raise RuntimeError("bish1 bug")
+
+    async with api_client(settings, pool, FakeLlm()) as api:
+        product_id = await seed_stored(api, DEMO_ID, pool)
+        monkeypatch.setattr(api.deps.storage, "delete", explode)
+        response = await api.client.delete(f"/api/products/{product_id}", headers=demo_headers())
+    assert response.status_code == INTERNAL
+    assert response.json()["error"] == "internal_error"
 
 
 async def test_delete_rules(settings: Settings, pool: asyncpg.Pool, redis: RedisClient) -> None:

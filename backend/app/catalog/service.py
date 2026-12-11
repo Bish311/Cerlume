@@ -7,13 +7,20 @@ from pydantic import ValidationError
 from app.catalog.repo import (
     count_by_creator,
     get_product,
+    list_products,
     update_price_stock,
 )
 from app.catalog.repo import delete_product as delete_row
-from app.catalog.schemas import Product, ProductPatch, ProductSource
+from app.catalog.schemas import Product, ProductPage, ProductPatch, ProductSource
 from app.core.auth import AuthUser
 from app.core.deps import AppDeps
-from app.core.errors import DemoLimitReached, Forbidden, InvalidProductData
+from app.core.errors import (
+    DemoLimitReached,
+    Forbidden,
+    InvalidKey,
+    InvalidProductData,
+    StorageFailure,
+)
 from app.core.logging import get_logger
 from app.core.sse import sse_event
 from app.ingestion.graph import run_ingest
@@ -39,12 +46,20 @@ async def ensure_demo_capacity(deps: AppDeps, user: AuthUser) -> None:
         raise DemoLimitReached(CAP_MESSAGE)
 
 
+async def list_page(deps: AppDeps, limit: int, offset: int) -> ProductPage:
+    return await list_products(deps.pool, limit, offset)
+
+
+async def read_product(deps: AppDeps, id: UUID) -> Product:
+    return await get_product(deps.pool, id)
+
+
 async def delete_product(deps: AppDeps, user: AuthUser, id: UUID) -> None:
     ensure_can_modify(user, await get_product(deps.pool, id))
     key = await delete_row(deps.pool, id)
     try:
         await deps.storage.delete(key)
-    except Exception:
+    except (StorageFailure, InvalidKey):
         logger.exception("stored image %s left for the orphan sweep", key)
 
 

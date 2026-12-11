@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 ProductSource = Literal["abo", "upload"]
 
@@ -76,6 +76,11 @@ class ProductPatch(BaseModel):
     description: str | None = Field(default=None, max_length=MAX_DESCRIPTION_CHARS)
     price_cents: int | None = Field(default=None, ge=0, le=MAX_INT4)
     inventory_count: int | None = Field(default=None, ge=0, le=MAX_INT4)
+
+    @field_validator("brand")
+    @classmethod
+    def blank_brand_is_not_given(cls, value: str | None) -> str | None:
+        return value or None
 
     @model_validator(mode="after")
     def require_a_field(self) -> Self:

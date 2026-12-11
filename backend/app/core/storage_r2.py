@@ -5,12 +5,13 @@ from importlib import import_module
 from typing import Any, Protocol, cast
 
 from app.core.config import Settings
-from app.core.errors import NotFound
+from app.core.errors import NotFound, StorageFailure
 from app.core.storage_key import validate_key
 
 REGION = "auto"
 MISSING_CODES = frozenset({"NoSuchKey", "404"})
 S3_ERROR: type[Exception] = import_module("botocore.exceptions").ClientError
+BOTO_ERROR: type[Exception] = import_module("botocore.exceptions").BotoCoreError
 
 
 class S3Body(Protocol):
@@ -82,7 +83,10 @@ class R2Storage:
 
     async def delete(self, key: str) -> None:
         client = await self._s3()
-        await client.delete_object(Bucket=self._bucket, Key=validate_key(key))
+        try:
+            await client.delete_object(Bucket=self._bucket, Key=validate_key(key))
+        except (S3_ERROR, BOTO_ERROR) as error:
+            raise StorageFailure(key) from error
 
     async def list_keys(self, prefix: str) -> list[str]:
         client = await self._s3()

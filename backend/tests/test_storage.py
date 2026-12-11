@@ -6,7 +6,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.core.config import Settings
-from app.core.errors import InvalidKey, NotFound
+from app.core.errors import InvalidKey, NotFound, StorageFailure
 from app.core.storage import LocalDiskStorage, R2Storage, build_storage
 from app.core.storage_r2 import S3_ERROR
 from app.main import create_app
@@ -71,6 +71,11 @@ class FakeS3:
 class ForbiddenS3(FakeS3):
     async def get_object(self, *, Bucket: str, Key: str) -> Mapping[str, Any]:
         raise S3_ERROR({"Error": {"Code": "AccessDenied", "Message": Key}}, "GetObject")
+
+
+class FailingDeleteS3(FakeS3):
+    async def delete_object(self, *, Bucket: str, Key: str) -> object:
+        raise S3_ERROR({"Error": {"Code": "InternalError", "Message": Key}}, "DeleteObject")
 
 
 def build_r2(settings: Settings, client: FakeS3) -> R2Storage:
@@ -211,6 +216,26 @@ async def test_r2_list_keys_follows_pages(settings: Settings) -> None:
     await storage.put("uploads/z.webp", PAYLOAD, WEBP)
     expected = ["catalog/a.webp", "catalog/b.webp", "catalog/c.webp"]
     assert await storage.list_keys("catalog/") == expected
+
+
+async def test_r2_delete_failure_is_storage_failure(settings: Settings) -> None:
+    storage = build_r2(settings, FailingDeleteS3())
+    with pytest.raises(StorageFailure):
+        await storage.delete("catalog/a.webp")
+
+
+async def test_local_delete_failure_is_storage_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    storage = build_local(tmp_path)
+    await storage.put("catalog/a.webp", PAYLOAD, WEBP)
+
+    def refuse(_: Path) -> None:
+        raise PermissionError("bish1 locked")
+
+    monkeypatch.setattr(Path, "unlink", refuse)
+    with pytest.raises(StorageFailure):
+        await storage.delete("catalog/a.webp")
 
 
 async def test_r2_delete_removes_object(settings: Settings) -> None:

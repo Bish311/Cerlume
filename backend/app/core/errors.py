@@ -88,3 +88,8 @@ class DuplicateSource(CerlumeError):
 class InvalidProductData(CerlumeError):
     status_code = 422
     code = "invalid_product_data"
+
+
+class StorageFailure(CerlumeError):
+    status_code = 502
+    code = "storage_failure"
