@@ -11,7 +11,7 @@ from app.core.ratelimit import rate_limit
 from app.core.sse import sse_response
 from app.ingestion.images import MAX_UPLOAD_BYTES, validate_upload
 from app.ingestion.schemas import IngestInput, UploadFields
-from app.ingestion.service import ingest_events
+from app.ingestion.service import ensure_new_image, ingest_events
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -39,6 +39,7 @@ async def upload_product(
     content_type = image.content_type or ""
     data = await image.read(MAX_UPLOAD_BYTES + 1)
     validate_upload(data, content_type)
+    await ensure_new_image(deps, data)
     ingest = IngestInput(
         image=data,
         content_type=content_type,

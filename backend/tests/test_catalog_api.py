@@ -38,6 +38,7 @@ NO_CONTENT = 204
 UNAUTHORIZED = 401
 FORBIDDEN = 403
 NOT_FOUND = 404
+CONFLICT = 409
 UNSUPPORTED = 415
 TOO_LARGE = 413
 OVERLONG_TITLE = "x" * 250
@@ -142,6 +143,20 @@ async def test_bad_upload_is_json_before_stream(
     assert response.status_code == UNSUPPORTED
     assert response.json()["error"] == "unsupported_image"
     assert wrong_type.status_code == UNSUPPORTED
+
+
+async def test_second_identical_upload_is_json_409(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    llm = FakeLlm(enrich_script(enrichment(), enrichment()))
+    async with api_client(settings, pool, llm) as api:
+        first = await post_upload(api, colour_image(1), demo_headers())
+        second = await post_upload(api, colour_image(1), demo_headers())
+    assert parse_sse(first.text)[-1].event == "done"
+    assert second.status_code == CONFLICT
+    assert second.headers["content-type"].startswith("application/json")
+    assert second.json()["error"] == "duplicate_image"
+    assert llm.calls == ["enrich", "embed"]
 
 
 async def test_pixel_flood_upload_is_json_415(

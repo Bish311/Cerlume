@@ -1,10 +1,19 @@
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
 
+from app.catalog.repo import find_id_by_sha
 from app.core.deps import AppDeps
+from app.core.errors import DuplicateImage
 from app.core.sse import sse_event
 from app.ingestion.graph import run_ingest
+from app.ingestion.images import sha256_hex
+from app.ingestion.nodes import DUPLICATE_MESSAGE
 from app.ingestion.schemas import IngestInput, IngestMode, StepEvent
+
+
+async def ensure_new_image(deps: AppDeps, image: bytes) -> None:
+    if await find_id_by_sha(deps.pool, sha256_hex(image)) is not None:
+        raise DuplicateImage(DUPLICATE_MESSAGE)
 
 
 async def ingest_events(deps: AppDeps, data: IngestInput, mode: IngestMode) -> AsyncGenerator[str]:
