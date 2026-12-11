@@ -1,0 +1,59 @@
+from app.core.deps import AppDeps
+from app.core.errors import LlmOutputInvalid, LlmTimeout, NotAProduct
+from app.core.llm_types import JsonRequest
+from app.ingestion.nodes_shared import NodeUpdate, emit
+from app.ingestion.prompts import PROMPT_VERSION, build_enrich_messages
+from app.ingestion.schemas import Attributes, Enrichment, IngestState, enrichment_json_schema
+from app.ingestion.vocab import VOCAB, VocabField, map_to_vocab
+
+ENRICH_TASK = "enrich"
+ENRICH_MAX_TOKENS = 700
+ENRICH_TIMEOUT_S = 60.0
+NOT_A_PRODUCT_MESSAGE = "the image does not show a purchasable product"
+FALLBACK = Enrichment(
+    is_product=True,
+    category="other",
+    colour="other",
+    material="other",
+    style="other",
+    shape="other",
+    details="",
+    description="",
+)
+
+
+def build_request(deps: AppDeps, state: IngestState) -> JsonRequest[Enrichment]:
+    data = state.data
+    return JsonRequest(
+        task=ENRICH_TASK,
+        prompt_version=PROMPT_VERSION,
+        model=deps.settings.live_model,
+        reasoning=deps.settings.enrich_reasoning,
+        messages=build_enrich_messages(state.preview_webp, data.title, data.brand, data.known),
+        output_model=Enrichment,
+        max_tokens=ENRICH_MAX_TOKENS,
+        timeout_s=ENRICH_TIMEOUT_S,
+        json_schema=enrichment_json_schema(),
+    )
+
+
+def merge(enrichment: Enrichment, known: dict[str, str]) -> Attributes:
+    values: dict[str, str] = {}
+    fields: list[VocabField] = list(VOCAB)
+    for field in fields:
+        values[field] = map_to_vocab(field, known.get(field, getattr(enrichment, field)))
+    values["details"] = known.get("details", enrichment.details)
+    values["description"] = known.get("description", enrichment.description)
+    return Attributes.model_validate(values)
+
+
+async def enrich(deps: AppDeps, state: IngestState) -> NodeUpdate:
+    emit("enrich", "running")
+    try:
+        enrichment = await deps.llm.complete_json(build_request(deps, state))
+    except (LlmOutputInvalid, LlmTimeout):
+        enrichment = FALLBACK
+    if not enrichment.is_product:
+        raise NotAProduct(NOT_A_PRODUCT_MESSAGE)
+    emit("enrich", "done")
+    return {"attributes": merge(enrichment, state.data.known)}
