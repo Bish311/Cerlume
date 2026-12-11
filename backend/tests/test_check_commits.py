@@ -32,7 +32,7 @@ def test_accepts_subject_of_exactly_72_chars() -> None:
 
 
 def test_rejects_co_author_trailer() -> None:
-    assert check_message("fix: x\n\nCo-Authored-By: Bot <a@b.c>") != []
+    assert check_message("fix: x\n\nCo-Authored-By: Release Bot <release@example.com>") != []
 
 
 def test_rejects_banned_words_in_body_case_insensitively() -> None:

@@ -22,8 +22,8 @@ CHAT_WINDOW_S = 3600
 UPLOAD_LIMIT = 5
 TOO_MANY_REQUESTS = 429
 OK_STATUS = 200
-FORWARDED = "1.1.1.1, 2.2.2.2"
-CLIENT_HOST = "9.9.9.9"
+FORWARDED = "198.51.100.4, 198.51.100.9"
+CLIENT_HOST = "203.0.113.21"
 
 
 class FakeClock:
@@ -88,7 +88,7 @@ async def test_redis_down_fails_closed_for_chat_and_upload_open_for_search(url: 
 
 
 def test_client_ip_prefers_last_forwarded_entry() -> None:
-    assert client_ip(build_request(FORWARDED, (CLIENT_HOST, 1))) == "2.2.2.2"
+    assert client_ip(build_request(FORWARDED, (CLIENT_HOST, 1))) == "198.51.100.9"
 
 
 def test_client_ip_falls_back_to_peer_then_unknown() -> None:
