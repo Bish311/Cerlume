@@ -2,13 +2,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import Settings, get_settings
+from app.core.db import build_lifespan
 from app.core.error_handlers import register_error_handlers
 from app.core.logging import TraceIdMiddleware
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     resolved = settings or get_settings()
-    app = FastAPI(title="Cerlume")
+    app = FastAPI(title="Cerlume", lifespan=build_lifespan(resolved))
     app.add_middleware(
         CORSMiddleware,
         allow_origins=resolved.cors_origins,
