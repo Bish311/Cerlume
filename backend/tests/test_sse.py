@@ -1,25 +1,45 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from app.core.errors import NotFound
 from app.core.logging import trace_id_var
-from app.core.sse import sse_event, sse_response
+from app.core.sse import guard_stream, sse_event, sse_response
 from app.ingestion.schemas import StepEvent
 from tests.api_support import BASE_URL, event_names, parse_sse
 
 TRACE_ID = "trace-bish1"
 
 
-async def failing_domain() -> AsyncIterator[str]:
+async def failing_domain() -> AsyncGenerator[str]:
     yield sse_event("status", {"text": "start"})
     raise NotFound("bish1 table missing")
 
 
-async def failing_unknown() -> AsyncIterator[str]:
+async def failing_unknown() -> AsyncGenerator[str]:
     raise RuntimeError("bish1 secret detail")
     yield ""
+
+
+class Probe:
+    closed = False
+
+
+async def watched(probe: Probe) -> AsyncGenerator[str]:
+    try:
+        yield sse_event("status", {"text": "start"})
+        yield sse_event("status", {"text": "more"})
+    finally:
+        probe.closed = True
+
+
+async def test_closing_guard_closes_inner_stream() -> None:
+    probe = Probe()
+    guarded = guard_stream(watched(probe), TRACE_ID)
+    await anext(guarded)
+    await guarded.aclose()
+    assert probe.closed
 
 
 def test_sse_event_formats_model_and_dict() -> None:
@@ -30,7 +50,7 @@ def test_sse_event_formats_model_and_dict() -> None:
     assert sse_event("status", {"text": "hi"}) == 'event: status\ndata: {"text": "hi"}\n\n'
 
 
-async def fetch(stream: AsyncIterator[str], trace_id: str) -> tuple[str, str]:
+async def fetch(stream: AsyncGenerator[str], trace_id: str) -> tuple[str, str]:
     app = FastAPI()
     token = trace_id_var.set(trace_id)
 

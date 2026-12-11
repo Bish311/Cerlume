@@ -3,15 +3,18 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.catalog.schemas import ProductSource
+from app.catalog.schemas import (
+    MAX_DESCRIPTION_CHARS,
+    MAX_DETAILS_CHARS,
+    MAX_TITLE_CHARS,
+    ProductSource,
+)
 from app.ingestion.vocab import OTHER, VOCAB
 
 StepName = Literal["validate", "compress", "dedupe", "enrich", "embed", "upsert"]
 StepStatus = Literal["running", "done", "skipped"]
 IngestMode = Literal["create", "edit_text"]
 
-MAX_DETAILS_CHARS = 300
-MAX_DESCRIPTION_CHARS = 600
 MAX_KNOWN_ENTRIES = 20
 MAX_KNOWN_KEY_CHARS = 64
 MAX_KNOWN_VALUE_CHARS = 600
@@ -66,7 +69,7 @@ class Attributes(BaseModel):
 class IngestInput(BaseModel):
     image: bytes | None = None
     content_type: str | None = None
-    title: str = Field(min_length=1, max_length=200)
+    title: str = Field(min_length=1, max_length=MAX_TITLE_CHARS)
     brand: str | None = None
     price_cents: int = Field(ge=0)
     inventory_count: int = Field(ge=0)
@@ -87,6 +90,13 @@ class IngestInput(BaseModel):
             if len(text) > KNOWN_LIMITS.get(key, MAX_KNOWN_VALUE_CHARS):
                 raise ValueError(f"known value for {key} is too long")
         return value
+
+
+class UploadFields(BaseModel):
+    title: str
+    brand: str | None
+    price_cents: int
+    inventory_count: int
 
 
 class StepEvent(BaseModel):

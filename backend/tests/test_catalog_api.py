@@ -7,6 +7,7 @@ from app.catalog.repo import get_product
 from app.catalog.service import DEMO_PRODUCT_CAP
 from app.core.config import Settings
 from app.core.errors import NotFound
+from app.ingestion.images import MAX_UPLOAD_BYTES
 from app.ingestion.schemas import StepName
 from tests.api_support import (
     ADMIN_ID,
@@ -24,6 +25,7 @@ from tests.fakes import FakeLlm
 from tests.ingest_support import (
     EDIT_SKIPPED,
     STEP_ORDER,
+    EmbedDownLlm,
     enrich_script,
     enrichment,
     make_image,
@@ -35,6 +37,8 @@ UNAUTHORIZED = 401
 FORBIDDEN = 403
 NOT_FOUND = 404
 UNSUPPORTED = 415
+TOO_LARGE = 413
+OVERLONG_TITLE = "x" * 250
 UNPROCESSABLE = 422
 TOO_MANY = 429
 UPLOAD_LIMIT = 5
@@ -68,12 +72,15 @@ async def test_demo_upload_streams_steps_then_done(
     assert response.headers["cache-control"] == "no-cache"
     assert response.headers["x-accel-buffering"] == "no"
     assert frames[-1].event == "done"
-    steps: list[StepName] = []
+    pairs: list[tuple[StepName, str]] = []
     for frame in frames[:-1]:
         assert frame.event == "step"
-        if frame.data["status"] == "done":
-            steps.append(frame.data["step"])
-    assert steps == list(STEP_ORDER)
+        pairs.append((frame.data["step"], frame.data["status"]))
+    expected: list[tuple[StepName, str]] = []
+    for step in STEP_ORDER:
+        expected.append((step, "running"))
+        expected.append((step, "done"))
+    assert pairs == expected
     product = await get_product(pool, UUID(frames[-1].data["product_id"]))
     assert product.created_by == DEMO_ID
     assert product.source == "upload"
@@ -278,3 +285,53 @@ async def test_public_list_and_get(
     assert missing.status_code == NOT_FOUND
     assert too_big.status_code == UNPROCESSABLE
     assert negative.status_code == UNPROCESSABLE
+
+
+async def test_oversized_upload_is_json_413(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await post_upload(api, b"\0" * (MAX_UPLOAD_BYTES + 1), demo_headers())
+    assert response.status_code == TOO_LARGE
+    assert response.json()["error"] == "upload_too_large"
+
+
+async def test_demo_delete_of_abo_row_is_403(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    product_id = await insert_fixture_product(pool, created_by=None, source="abo")
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await api.client.delete(f"/api/products/{product_id}", headers=demo_headers())
+    assert response.status_code == FORBIDDEN
+    assert (await get_product(pool, product_id)).id == product_id
+
+
+async def test_failed_edit_leaves_price_unchanged(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    async with api_client(settings, pool, EmbedDownLlm()) as api:
+        product_id = await seed_stored(api, DEMO_ID, pool)
+        before = await get_product(pool, product_id)
+        response = await api.client.patch(
+            f"/api/products/{product_id}",
+            json={"title": NEW_TITLE, "price_cents": NEW_PRICE},
+            headers=demo_headers(),
+        )
+    frames = parse_sse(response.text)
+    after = await get_product(pool, product_id)
+    assert frames[-1].event == "error"
+    assert frames[-1].data["error"] == "llm_unavailable"
+    assert after.price_cents == before.price_cents
+    assert after.title == before.title
+
+
+async def test_text_edit_of_overlong_stored_title_is_422(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    product_id = await insert_fixture_product(pool, created_by=DEMO_ID, title=OVERLONG_TITLE)
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await api.client.patch(
+            f"/api/products/{product_id}", json={"details": NEW_DETAILS}, headers=demo_headers()
+        )
+    assert response.status_code == UNPROCESSABLE
+    assert response.json()["error"] == "invalid_product_data"

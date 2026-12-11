@@ -1,5 +1,6 @@
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
+from contextlib import aclosing
 
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
@@ -24,11 +25,12 @@ def error_event(code: str, message: str, trace_id: str) -> str:
     return sse_event("error", {"error": code, "message": message, "trace_id": trace_id})
 
 
-async def guard_stream(events: AsyncIterator[str], trace_id: str) -> AsyncIterator[str]:
+async def guard_stream(events: AsyncGenerator[str], trace_id: str) -> AsyncGenerator[str]:
     trace_id_var.set(trace_id)
     try:
-        async for chunk in events:
-            yield chunk
+        async with aclosing(events) as items:
+            async for chunk in items:
+                yield chunk
     except CerlumeError as error:
         logger.warning("domain error in stream %s: %s", error.code, error)
         yield error_event(error.code, str(error), trace_id)
@@ -37,6 +39,6 @@ async def guard_stream(events: AsyncIterator[str], trace_id: str) -> AsyncIterat
         yield error_event(INTERNAL_CODE, INTERNAL_MESSAGE, trace_id)
 
 
-def sse_response(events: AsyncIterator[str]) -> StreamingResponse:
+def sse_response(events: AsyncGenerator[str]) -> StreamingResponse:
     guarded = guard_stream(events, trace_id_var.get())
     return StreamingResponse(guarded, media_type=SSE_MEDIA_TYPE, headers=SSE_HEADERS)

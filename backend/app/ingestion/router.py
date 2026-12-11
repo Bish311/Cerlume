@@ -2,7 +2,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
 
 from app.catalog.schemas import MAX_BRAND_CHARS, MAX_TITLE_CHARS
 from app.catalog.service import ensure_demo_capacity
@@ -11,17 +10,10 @@ from app.core.deps import AppDeps, get_deps
 from app.core.ratelimit import rate_limit
 from app.core.sse import sse_response
 from app.ingestion.images import MAX_UPLOAD_BYTES, validate_upload
-from app.ingestion.schemas import IngestInput
+from app.ingestion.schemas import IngestInput, UploadFields
 from app.ingestion.service import ingest_events
 
 router = APIRouter(prefix="/products", tags=["products"])
-
-
-class UploadFields(BaseModel):
-    title: str
-    brand: str | None
-    price_cents: int
-    inventory_count: int
 
 
 def read_fields(
