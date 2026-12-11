@@ -7,20 +7,32 @@ import redis.asyncio as aioredis
 from pydantic import BaseModel, ValidationError
 from redis.asyncio.retry import Retry
 from redis.backoff import NoBackoff
+from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import RedisError
 
 from app.core.logging import get_logger
 
 CACHE_TIMEOUT_S = 0.2
 KEY_PREFIX = "qc:"
+DISABLED_MESSAGE = "redis is disabled"
 
 logger = get_logger(__name__)
+
+
+class CounterPipeline(Protocol):
+    def incr(self, name: str) -> object: ...
+
+    def expire(self, name: str, time: int, nx: bool = False) -> object: ...
+
+    def execute(self) -> Awaitable[list[object]]: ...
 
 
 class CacheClient(Protocol):
     def get(self, name: str) -> Awaitable[object]: ...
 
     def set(self, name: str, value: str, ex: int) -> Awaitable[object]: ...
+
+    def pipeline(self, transaction: bool = True) -> CounterPipeline: ...
 
     def aclose(self) -> Awaitable[None]: ...
 
@@ -31,6 +43,9 @@ class DisabledClient:
 
     async def set(self, name: str, value: str, ex: int) -> object:
         return None
+
+    def pipeline(self, transaction: bool = True) -> CounterPipeline:
+        raise RedisConnectionError(DISABLED_MESSAGE)
 
     async def aclose(self) -> None:
         return None

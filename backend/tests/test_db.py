@@ -1,8 +1,10 @@
 import asyncpg
 from fastapi import Request
 
+from app.core.auth import TokenVerifier
 from app.core.config import Settings
 from app.core.db import get_pool
+from app.core.ratelimit import RateLimiter
 from app.main import create_app
 from tests.db import RedisClient, load_database_env
 
@@ -17,6 +19,8 @@ async def test_lifespan_opens_and_closes_pool(
     async with app.router.lifespan_context(app):
         pool: asyncpg.Pool = app.state.pool
         assert await pool.fetchval("select 1") == PING_RESULT
+        assert isinstance(app.state.rate_limiter, RateLimiter)
+        assert isinstance(app.state.token_verifier, TokenVerifier)
     assert pool.is_closing()
 
 

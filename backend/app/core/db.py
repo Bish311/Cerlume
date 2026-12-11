@@ -1,3 +1,4 @@
+import time
 from collections.abc import AsyncGenerator, Callable
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
 
@@ -5,8 +6,10 @@ import asyncpg
 from fastapi import FastAPI, Request
 from pgvector.asyncpg import register_vector
 
+from app.core.auth import TokenVerifier
 from app.core.cache import QueryCache, create_redis
 from app.core.config import Settings
+from app.core.ratelimit import RateLimiter
 from app.core.storage import build_storage
 from app.core.tracing import setup_tracing, teardown_tracing
 
@@ -39,6 +42,8 @@ def build_lifespan(
                 app.state.redis = create_redis(settings.redis_url)
                 stack.push_async_callback(app.state.redis.aclose)
                 app.state.query_cache = QueryCache(app.state.redis, settings.query_cache_ttl_s)
+                app.state.rate_limiter = RateLimiter(app.state.redis, time.time)
+                app.state.token_verifier = TokenVerifier(settings)
                 yield
         finally:
             teardown_tracing(provider)
