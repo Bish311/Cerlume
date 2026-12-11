@@ -1,10 +1,13 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.core.config import Settings, get_settings
 from app.core.db import build_lifespan
 from app.core.error_handlers import register_error_handlers
 from app.core.logging import TraceIdMiddleware
+
+IMAGES_MOUNT = "/images"
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -19,6 +22,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.add_middleware(TraceIdMiddleware)
     register_error_handlers(app)
+
+    if resolved.storage_driver == "local":
+        resolved.local_storage_dir.mkdir(parents=True, exist_ok=True)
+        app.mount(IMAGES_MOUNT, StaticFiles(directory=resolved.local_storage_dir), name="images")
 
     @app.get("/api/health")
     async def health() -> dict[str, str]:

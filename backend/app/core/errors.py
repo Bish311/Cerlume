@@ -66,3 +66,8 @@ class LlmOutputInvalid(CerlumeError):
 class LlmUnavailable(CerlumeError):
     status_code = 502
     code = "llm_unavailable"
+
+
+class InvalidKey(CerlumeError):
+    status_code = 400
+    code = "invalid_key"
