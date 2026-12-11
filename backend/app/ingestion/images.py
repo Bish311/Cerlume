@@ -7,11 +7,13 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from app.core.errors import UnsupportedImage, UploadTooLarge
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_SOURCE_PIXELS = 50_000_000
 FULL_LONGEST_SIDE = 800
 PREVIEW_LONGEST_SIDE = 512
 WEBP_QUALITY = 82
 ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
 ALPHA_MODES = {"P", "LA", "PA"}
+NEAREST_MODES = {"1", "P", "PA"}
 FORMAT_BY_TYPE = {"image/jpeg": "JPEG", "image/png": "PNG", "image/webp": "WEBP"}
 OPEN_ERRORS = (
     UnidentifiedImageError,
@@ -21,6 +23,8 @@ OPEN_ERRORS = (
     KeyError,
     Image.DecompressionBombError,
 )
+
+Image.MAX_IMAGE_PIXELS = None
 
 
 @dataclass(frozen=True)
@@ -33,6 +37,18 @@ def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def ensure_pixel_budget(image: Image.Image) -> None:
+    width, height = image.size
+    if width * height > MAX_SOURCE_PIXELS:
+        raise UnsupportedImage(f"image exceeds {MAX_SOURCE_PIXELS} pixels")
+
+
+def shrink(image: Image.Image) -> Image.Image:
+    if image.mode not in NEAREST_MODES:
+        image.thumbnail((FULL_LONGEST_SIDE, FULL_LONGEST_SIDE))
+    return image
+
+
 def validate_upload(data: bytes, content_type: str) -> None:
     if len(data) > MAX_UPLOAD_BYTES:
         raise UploadTooLarge(f"upload exceeds {MAX_UPLOAD_BYTES} bytes")
@@ -40,6 +56,7 @@ def validate_upload(data: bytes, content_type: str) -> None:
         raise UnsupportedImage(f"unsupported content type {content_type}")
     try:
         with Image.open(io.BytesIO(data), formats=[FORMAT_BY_TYPE[content_type]]) as image:
+            ensure_pixel_budget(image)
             image.verify()
     except OPEN_ERRORS as error:
         raise UnsupportedImage("file is not a readable image") from error
@@ -66,7 +83,8 @@ def encode_webp(image: Image.Image, longest_side: int) -> bytes:
 def compress_image(data: bytes) -> CompressedImage:
     try:
         with Image.open(io.BytesIO(data), formats=list(FORMAT_BY_TYPE.values())) as source:
-            image = normalise(ImageOps.exif_transpose(source))
+            ensure_pixel_budget(source)
+            image = normalise(ImageOps.exif_transpose(shrink(source)))
             return CompressedImage(
                 full_webp=encode_webp(image, FULL_LONGEST_SIDE),
                 preview_webp=encode_webp(image, PREVIEW_LONGEST_SIDE),

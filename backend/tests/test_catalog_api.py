@@ -1,7 +1,9 @@
+import io
 from uuid import UUID, uuid4
 
 import asyncpg
 import pytest
+from PIL import Image
 
 from app.catalog.repo import get_product
 from app.catalog.service import DEMO_PRODUCT_CAP
@@ -49,6 +51,13 @@ NEW_TITLE = "Bishwayan2 Oak Side Table"
 NEW_DETAILS = "Two drawers"
 TOO_LONG_TITLE = "x" * 201
 OVER_PAGE_SIZE = 101
+FLOOD_SIZE = (13000, 13000)
+
+
+def encode_flat_png(size: tuple[int, int]) -> bytes:
+    buffer = io.BytesIO()
+    Image.new("1", size).save(buffer, format="PNG")
+    return buffer.getvalue()
 
 
 def colour_image(index: int) -> bytes:
@@ -133,6 +142,16 @@ async def test_bad_upload_is_json_before_stream(
     assert response.status_code == UNSUPPORTED
     assert response.json()["error"] == "unsupported_image"
     assert wrong_type.status_code == UNSUPPORTED
+
+
+async def test_pixel_flood_upload_is_json_415(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    flood = encode_flat_png(FLOOD_SIZE)
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await post_upload(api, flood, demo_headers())
+    assert response.status_code == UNSUPPORTED
+    assert response.json()["error"] == "unsupported_image"
 
 
 async def test_pipeline_failure_becomes_error_event(

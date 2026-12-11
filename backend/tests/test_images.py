@@ -8,6 +8,7 @@ from app.core.errors import UnsupportedImage, UploadTooLarge
 from app.ingestion.images import (
     ALLOWED_TYPES,
     FULL_LONGEST_SIDE,
+    MAX_SOURCE_PIXELS,
     MAX_UPLOAD_BYTES,
     PREVIEW_LONGEST_SIDE,
     compress_image,
@@ -140,3 +141,26 @@ def test_compress_maps_exif_failure(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_compress_rejects_garbage() -> None:
     with pytest.raises(UnsupportedImage):
         compress_image(b"not an image")
+
+
+def flat_png(size: tuple[int, int]) -> bytes:
+    return encode(Image.new("1", size), "PNG")
+
+
+@pytest.mark.parametrize("size", [(8000, 8000), (13000, 13000)])
+def test_validate_rejects_pixel_flood(size: tuple[int, int]) -> None:
+    assert size[0] * size[1] > MAX_SOURCE_PIXELS
+    with pytest.raises(UnsupportedImage):
+        validate_upload(flat_png(size), PNG)
+
+
+@pytest.mark.parametrize("size", [(8000, 8000), (13000, 13000)])
+def test_compress_rejects_pixel_flood(size: tuple[int, int]) -> None:
+    with pytest.raises(UnsupportedImage):
+        compress_image(flat_png(size))
+
+
+def test_photo_sized_image_still_passes() -> None:
+    source = png_bytes((4000, 3000))
+    validate_upload(source, PNG)
+    assert decode(compress_image(source).full_webp).size == (FULL_LONGEST_SIDE, 600)
