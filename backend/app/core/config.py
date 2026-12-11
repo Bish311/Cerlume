@@ -9,7 +9,7 @@ ENV_ONLY: dict[str, Any] = {}
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
 
     database_url: str
     openrouter_api_key: str
