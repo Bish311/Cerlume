@@ -1,3 +1,4 @@
+from app.catalog.repo_insert import insert_product
 from app.catalog.repo_read import (
     MAX_PAGE_SIZE,
     count_by_creator,
@@ -12,7 +13,6 @@ from app.catalog.repo_read import (
 from app.catalog.repo_write import (
     delete_by_creator,
     delete_product,
-    insert_product,
     update_price_stock,
     update_text,
 )

@@ -34,6 +34,7 @@ NEW_PRICE_CENTS = 4500
 NEW_STOCK = 9
 OVERSIZED_COUNT = MAX_PAGE_SIZE + 5
 PAGE_SIZE = 2
+CREATOR_ONE_COUNT = 2
 PRODUCT_TOTAL = 5
 
 
@@ -60,6 +61,8 @@ def new_product(**overrides: object) -> NewProduct:
         category="table",
         colour="brown",
         material="wood",
+        style="mid-century",
+        shape="rectangular",
         details="Four tapered legs",
         description="A small walnut side table",
         embedding=embedding(),
@@ -81,12 +84,44 @@ async def test_insert_get_round_trip(pool: asyncpg.Pool) -> None:
     assert fetched.category == "table"
     assert fetched.colour == "brown"
     assert fetched.material == "wood"
-    assert fetched.style is None
+    assert fetched.style == "mid-century"
+    assert fetched.shape == "rectangular"
     assert fetched.details == source.details
     assert fetched.description == source.description
     assert fetched.created_by == CREATOR_ONE
     assert fetched.source == "upload"
     assert fetched.created_at == fetched.updated_at
+
+
+async def test_insert_binds_every_text_column_by_name(pool: asyncpg.Pool) -> None:
+    source = new_product(
+        brand="brand-value",
+        category="category-value",
+        colour="colour-value",
+        material="material-value",
+        style="style-value",
+        shape="shape-value",
+        details="details-value",
+        description="description-value",
+        source_id="source-id-value",
+        image_key="image-key-value.webp",
+        image_url="http://localhost:8000/images/image-url-value.webp",
+        image_sha256=SHA_TWO,
+    )
+    product_id = await insert_product(pool, source)
+    fetched = await get_product(pool, product_id)
+    assert fetched.brand == "brand-value"
+    assert fetched.category == "category-value"
+    assert fetched.colour == "colour-value"
+    assert fetched.material == "material-value"
+    assert fetched.style == "style-value"
+    assert fetched.shape == "shape-value"
+    assert fetched.details == "details-value"
+    assert fetched.description == "description-value"
+    assert fetched.image_url == "http://localhost:8000/images/image-url-value.webp"
+    assert await get_image_key(pool, product_id) == "image-key-value.webp"
+    assert await find_id_by_sha(pool, SHA_TWO) == product_id
+    assert await find_id_by_source(pool, "upload", "source-id-value") == product_id
 
 
 async def test_get_missing_raises_not_found(pool: asyncpg.Pool) -> None:
@@ -156,6 +191,21 @@ async def test_duplicate_source_pair_raises_duplicate_source(pool: asyncpg.Pool)
 async def test_negative_price_insert_raises_invalid_data(pool: asyncpg.Pool) -> None:
     with pytest.raises(InvalidProductData):
         await insert_product(pool, new_product(price_cents=NEGATIVE))
+
+
+async def test_insert_other_check_violation_is_not_remapped(pool: asyncpg.Pool) -> None:
+    with pytest.raises(asyncpg.CheckViolationError):
+        await insert_product(pool, new_product(source="bogus"))
+
+
+async def test_list_products_clamps_negative_limit_and_offset(pool: asyncpg.Pool) -> None:
+    await insert_product(pool, new_product(image_key="one.webp"))
+    await insert_product(pool, new_product(image_key="two.webp"))
+    empty = await list_products(pool, NEGATIVE, 0)
+    assert empty.items == []
+    assert empty.total == PAGE_SIZE
+    shifted = await list_products(pool, PAGE_SIZE, NEGATIVE)
+    assert len(shifted.items) == PAGE_SIZE
 
 
 async def test_find_by_sha_and_source(pool: asyncpg.Pool) -> None:
@@ -245,7 +295,7 @@ async def test_creator_count_and_delete_only_touch_that_creator(pool: asyncpg.Po
     await insert_product(pool, new_product(image_key="a1.webp", created_by=CREATOR_ONE))
     await insert_product(pool, new_product(image_key="a2.webp", created_by=CREATOR_ONE))
     survivor = await insert_product(pool, new_product(image_key="b1.webp", created_by=CREATOR_TWO))
-    assert await count_by_creator(pool, CREATOR_ONE) == PAGE_SIZE
+    assert await count_by_creator(pool, CREATOR_ONE) == CREATOR_ONE_COUNT
     keys = await delete_by_creator(pool, CREATOR_ONE)
     assert sorted(keys) == ["a1.webp", "a2.webp"]
     assert await count_by_creator(pool, CREATOR_ONE) == 0

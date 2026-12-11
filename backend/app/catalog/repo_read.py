@@ -49,6 +49,10 @@ def to_product(record: asyncpg.Record) -> Product:
     return Product.model_validate(values)
 
 
+def clamp_limit(limit: int) -> int:
+    return max(0, min(limit, MAX_PAGE_SIZE))
+
+
 async def get_product(conn: Executor, id: UUID) -> Product:
     record = await conn.fetchrow(GET_PRODUCT_SQL, id)
     if record is None:
@@ -70,7 +74,7 @@ async def get_products_by_ids(conn: Executor, ids: list[UUID]) -> list[Product]:
 async def list_products(conn: Executor, limit: int, offset: int) -> ProductPage:
     total = await conn.fetchval(COUNT_PRODUCTS_SQL)
     items: list[Product] = []
-    for record in await conn.fetch(LIST_PRODUCTS_SQL, min(limit, MAX_PAGE_SIZE), offset):
+    for record in await conn.fetch(LIST_PRODUCTS_SQL, clamp_limit(limit), max(offset, 0)):
         items.append(to_product(record))
     return ProductPage(items=items, total=total)
 
