@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.catalog.schemas import (
     MAX_DESCRIPTION_CHARS,
     MAX_DETAILS_CHARS,
+    MAX_INT4,
     MAX_TITLE_CHARS,
     ProductSource,
 )
@@ -71,8 +72,8 @@ class IngestInput(BaseModel):
     content_type: str | None = None
     title: str = Field(min_length=1, max_length=MAX_TITLE_CHARS)
     brand: str | None = None
-    price_cents: int = Field(ge=0)
-    inventory_count: int = Field(ge=0)
+    price_cents: int = Field(ge=0, le=MAX_INT4)
+    inventory_count: int = Field(ge=0, le=MAX_INT4)
     source: ProductSource
     source_id: str | None = None
     created_by: UUID | None = None

@@ -6,6 +6,7 @@ import pytest
 from PIL import Image
 
 from app.catalog.repo import get_product
+from app.catalog.schemas import MAX_INT4
 from app.catalog.service import DEMO_PRODUCT_CAP
 from app.core.config import Settings
 from app.core.errors import NotFound
@@ -14,6 +15,7 @@ from app.ingestion.schemas import StepName
 from tests.api_support import (
     ADMIN_ID,
     DEMO_ID,
+    UPLOAD_PATH,
     Api,
     admin_headers,
     api_client,
@@ -21,6 +23,7 @@ from tests.api_support import (
     event_names,
     parse_sse,
     post_upload,
+    upload_form,
 )
 from tests.db import RedisClient, insert_fixture_product
 from tests.fakes import FakeLlm
@@ -159,6 +162,21 @@ async def test_second_identical_upload_is_json_409(
     assert llm.calls == ["enrich", "embed"]
 
 
+@pytest.mark.parametrize("field", ["price_cents", "inventory_count"])
+async def test_over_bound_upload_is_422_before_stream(
+    field: str, settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    form = upload_form()
+    form[field] = str(MAX_INT4 + 1)
+    files = {"image": ("table.png", colour_image(1), "image/png")}
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await api.client.post(
+            UPLOAD_PATH, files=files, data=form, headers=demo_headers()
+        )
+    assert response.status_code == UNPROCESSABLE
+    assert response.json()["error"] == "invalid_request"
+
+
 async def test_pixel_flood_upload_is_json_415(
     settings: Settings, pool: asyncpg.Pool, redis: RedisClient
 ) -> None:
@@ -253,7 +271,15 @@ async def test_admin_can_patch_anything(
 
 @pytest.mark.parametrize(
     "body",
-    [{}, {"title": ""}, {"title": TOO_LONG_TITLE}, {"price_cents": -1}, {"inventory_count": -1}],
+    [
+        {},
+        {"title": ""},
+        {"title": TOO_LONG_TITLE},
+        {"price_cents": -1},
+        {"inventory_count": -1},
+        {"price_cents": MAX_INT4 + 1},
+        {"inventory_count": MAX_INT4 + 1},
+    ],
 )
 async def test_invalid_patch_is_422(
     body: dict[str, object], settings: Settings, pool: asyncpg.Pool, redis: RedisClient

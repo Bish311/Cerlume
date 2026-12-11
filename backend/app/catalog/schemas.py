@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, model_validator
 
 ProductSource = Literal["abo", "upload"]
 
+MAX_INT4 = 2_147_483_647
 MAX_TITLE_CHARS = 200
 MAX_BRAND_CHARS = 200
 MAX_DETAILS_CHARS = 300
@@ -73,8 +74,8 @@ class ProductPatch(BaseModel):
     brand: str | None = Field(default=None, max_length=MAX_BRAND_CHARS)
     details: str | None = Field(default=None, max_length=MAX_DETAILS_CHARS)
     description: str | None = Field(default=None, max_length=MAX_DESCRIPTION_CHARS)
-    price_cents: int | None = Field(default=None, ge=0)
-    inventory_count: int | None = Field(default=None, ge=0)
+    price_cents: int | None = Field(default=None, ge=0, le=MAX_INT4)
+    inventory_count: int | None = Field(default=None, ge=0, le=MAX_INT4)
 
     @model_validator(mode="after")
     def require_a_field(self) -> Self:

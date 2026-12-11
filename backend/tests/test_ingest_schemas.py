@@ -1,6 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
+from app.catalog.schemas import MAX_INT4
 from app.ingestion.schemas import (
     MAX_DESCRIPTION_CHARS,
     MAX_DETAILS_CHARS,
@@ -52,3 +53,16 @@ def test_known_long_key_rejected() -> None:
 def test_known_long_value_rejected() -> None:
     with pytest.raises(ValidationError, match="value"):
         build({"brand_note": "v" * (MAX_KNOWN_VALUE_CHARS + 1)})
+
+
+@pytest.mark.parametrize("field", ["price_cents", "inventory_count"])
+def test_money_and_stock_are_bounded_to_int4(field: str) -> None:
+    values: dict[str, object] = {
+        "title": "Bish1 Lamp",
+        "source": "upload",
+        "price_cents": 100,
+        "inventory_count": 1,
+    }
+    values[field] = MAX_INT4 + 1
+    with pytest.raises(ValidationError, match=field):
+        IngestInput.model_validate(values)
