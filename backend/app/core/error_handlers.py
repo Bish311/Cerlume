@@ -12,7 +12,7 @@ async def handle_cerlume_error(_: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, CerlumeError):
         raise exc
     logger.warning("domain error %s: %s", exc.code, exc)
-    body = {"error": exc.code, "message": str(exc), "trace_id": trace_id_var.get()}
+    body = {"error": exc.code, "message": exc.client_message(), "trace_id": trace_id_var.get()}
     return JSONResponse(status_code=exc.status_code, content=body)
 
 

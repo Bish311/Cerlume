@@ -35,7 +35,7 @@ def report(error: Exception) -> None:
 
 def failure_frame(error: Exception, trace_id: str) -> str:
     if isinstance(error, CerlumeError):
-        return error_event(error.code, str(error), trace_id)
+        return error_event(error.code, error.client_message(), trace_id)
     return error_event(INTERNAL_CODE, INTERNAL_MESSAGE, trace_id)
 
 

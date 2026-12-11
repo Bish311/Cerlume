@@ -5,7 +5,7 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from app.core.errors import NotFound
+from app.core.errors import LlmOutputInvalid, LlmTimeout, LlmUnavailable, NotFound
 from app.core.logging import trace_id_var
 from app.core.sse import guard_stream, sse_event, sse_response
 from app.ingestion.schemas import StepEvent
@@ -122,3 +122,25 @@ async def test_unknown_error_never_leaks_text() -> None:
         "trace_id": TRACE_ID,
     }
     assert "secret" not in body
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (LlmUnavailable("502: upstream bish2 provider text"), "the language model is unavailable"),
+        (LlmTimeout("upstream bish2 timed out at 30s"), "the language model took too long"),
+        (
+            LlmOutputInvalid("model said bish2 secret"),
+            "the language model returned unusable output",
+        ),
+    ],
+)
+async def test_llm_error_frame_carries_fixed_message(error: Exception, message: str) -> None:
+    async def failing_llm() -> AsyncGenerator[str]:
+        raise error
+        yield ""
+
+    _, body = await fetch(failing_llm(), TRACE_ID)
+    frame = parse_sse(body)[0]
+    assert frame.data["message"] == message
+    assert "bish2" not in body

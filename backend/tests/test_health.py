@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from app.core.config import Settings
-from app.core.errors import DuplicateImage
+from app.core.errors import DuplicateImage, LlmUnavailable
 from app.core.logging import TRACE_ID_HEADER
 from app.main import create_app
 
@@ -10,6 +10,7 @@ TRACE_ID_LENGTH = 32
 OK_STATUS = 200
 CONFLICT_STATUS = 409
 INTERNAL_STATUS = 500
+BAD_GATEWAY_STATUS = 502
 UNPROCESSABLE_STATUS = 422
 
 
@@ -39,6 +40,21 @@ async def test_domain_error_maps_to_json(settings: Settings) -> None:
     assert body["error"] == "duplicate_image"
     assert body["message"] == "x"
     assert body["trace_id"] == response.headers["X-Trace-Id"]
+
+
+async def test_llm_error_envelope_hides_provider_text(settings: Settings) -> None:
+    app = create_app(settings)
+
+    @app.get("/api/llm")
+    async def llm() -> None:
+        raise LlmUnavailable("502: bish1 provider text")
+
+    async with build_client(app) as client:
+        response = await client.get("/api/llm")
+    body = response.json()
+    assert response.status_code == BAD_GATEWAY_STATUS
+    assert body["error"] == "llm_unavailable"
+    assert body["message"] == "the language model is unavailable"
 
 
 async def test_unhandled_error_returns_envelope_with_cors_and_trace(settings: Settings) -> None:

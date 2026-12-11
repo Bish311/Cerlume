@@ -1,6 +1,10 @@
 class CerlumeError(Exception):
     status_code: int = 500
     code: str = "internal_error"
+    fixed_message: str | None = None
+
+    def client_message(self) -> str:
+        return self.fixed_message or str(self)
 
 
 class NotFound(CerlumeError):
@@ -56,16 +60,19 @@ class DuplicateImage(CerlumeError):
 class LlmTimeout(CerlumeError):
     status_code = 504
     code = "llm_timeout"
+    fixed_message = "the language model took too long"
 
 
 class LlmOutputInvalid(CerlumeError):
     status_code = 502
     code = "llm_output_invalid"
+    fixed_message = "the language model returned unusable output"
 
 
 class LlmUnavailable(CerlumeError):
     status_code = 502
     code = "llm_unavailable"
+    fixed_message = "the language model is unavailable"
 
 
 class InvalidKey(CerlumeError):
