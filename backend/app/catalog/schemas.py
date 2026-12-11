@@ -1,10 +1,17 @@
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, model_validator
 
 ProductSource = Literal["abo", "upload"]
+
+MAX_TITLE_CHARS = 200
+MAX_BRAND_CHARS = 200
+MAX_DETAILS_CHARS = 300
+MAX_DESCRIPTION_CHARS = 600
+PATCH_FIELDS = ("title", "brand", "details", "description", "price_cents", "inventory_count")
+EMPTY_PATCH_MESSAGE = "at least one field is required"
 
 
 class Product(BaseModel):
@@ -59,3 +66,19 @@ class TextUpdate(BaseModel):
     details: str
     description: str
     embedding: list[float]
+
+
+class ProductPatch(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=MAX_TITLE_CHARS)
+    brand: str | None = Field(default=None, max_length=MAX_BRAND_CHARS)
+    details: str | None = Field(default=None, max_length=MAX_DETAILS_CHARS)
+    description: str | None = Field(default=None, max_length=MAX_DESCRIPTION_CHARS)
+    price_cents: int | None = Field(default=None, ge=0)
+    inventory_count: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def require_a_field(self) -> Self:
+        for name in PATCH_FIELDS:
+            if getattr(self, name) is not None:
+                return self
+        raise ValueError(EMPTY_PATCH_MESSAGE)

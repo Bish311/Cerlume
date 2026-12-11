@@ -1,0 +1,280 @@
+from uuid import UUID, uuid4
+
+import asyncpg
+import pytest
+
+from app.catalog.repo import get_product
+from app.catalog.service import DEMO_PRODUCT_CAP
+from app.core.config import Settings
+from app.core.errors import NotFound
+from app.ingestion.schemas import StepName
+from tests.api_support import (
+    ADMIN_ID,
+    DEMO_ID,
+    Api,
+    admin_headers,
+    api_client,
+    demo_headers,
+    event_names,
+    parse_sse,
+    post_upload,
+)
+from tests.db import RedisClient, insert_fixture_product
+from tests.fakes import FakeLlm
+from tests.ingest_support import (
+    EDIT_SKIPPED,
+    STEP_ORDER,
+    enrich_script,
+    enrichment,
+    make_image,
+)
+
+OK_STATUS = 200
+NO_CONTENT = 204
+UNAUTHORIZED = 401
+FORBIDDEN = 403
+NOT_FOUND = 404
+UNSUPPORTED = 415
+UNPROCESSABLE = 422
+TOO_MANY = 429
+UPLOAD_LIMIT = 5
+STORED_KEY = "catalog/bish1-table.webp"
+NEW_PRICE = 4500
+NEW_STOCK = 9
+NEW_TITLE = "Bishwayan2 Oak Side Table"
+NEW_DETAILS = "Two drawers"
+TOO_LONG_TITLE = "x" * 201
+OVER_PAGE_SIZE = 101
+
+
+def colour_image(index: int) -> bytes:
+    return make_image((index * 30, 10, 10))
+
+
+async def seed_stored(api: Api, created_by: UUID | None, pool: asyncpg.Pool) -> UUID:
+    await api.deps.storage.put(STORED_KEY, make_image((9, 9, 9)), "image/webp")
+    return await insert_fixture_product(pool, created_by=created_by, image_key=STORED_KEY)
+
+
+async def test_demo_upload_streams_steps_then_done(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    llm = FakeLlm(enrich_script(enrichment()))
+    async with api_client(settings, pool, llm) as api:
+        response = await post_upload(api, colour_image(1), demo_headers())
+    frames = parse_sse(response.text)
+    assert response.status_code == OK_STATUS
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert response.headers["cache-control"] == "no-cache"
+    assert response.headers["x-accel-buffering"] == "no"
+    assert frames[-1].event == "done"
+    steps: list[StepName] = []
+    for frame in frames[:-1]:
+        assert frame.event == "step"
+        if frame.data["status"] == "done":
+            steps.append(frame.data["step"])
+    assert steps == list(STEP_ORDER)
+    product = await get_product(pool, UUID(frames[-1].data["product_id"]))
+    assert product.created_by == DEMO_ID
+    assert product.source == "upload"
+
+
+async def test_upload_without_token_is_json_401(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await post_upload(api, colour_image(1), {})
+    assert response.status_code == UNAUTHORIZED
+    assert response.headers["content-type"].startswith("application/json")
+    assert response.json()["error"] == "unauthorized"
+
+
+async def test_sixth_upload_in_an_hour_is_429(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    responses = [enrichment()] * UPLOAD_LIMIT
+    async with api_client(settings, pool, FakeLlm(enrich_script(*responses))) as api:
+        for index in range(UPLOAD_LIMIT):
+            first = await post_upload(api, colour_image(index + 1), demo_headers())
+            assert parse_sse(first.text)[-1].event == "done"
+        response = await post_upload(api, colour_image(UPLOAD_LIMIT + 1), demo_headers())
+    assert response.status_code == TOO_MANY
+    assert response.json()["error"] == "rate_limited"
+
+
+async def test_demo_at_cap_gets_demo_limit_reached(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    for _ in range(DEMO_PRODUCT_CAP):
+        await insert_fixture_product(pool, created_by=DEMO_ID)
+    llm = FakeLlm(enrich_script(enrichment()))
+    async with api_client(settings, pool, llm) as api:
+        response = await post_upload(api, colour_image(1), demo_headers())
+        admin = await post_upload(api, colour_image(2), admin_headers())
+    assert response.status_code == TOO_MANY
+    assert response.json()["error"] == "demo_limit_reached"
+    assert response.headers["content-type"].startswith("application/json")
+    assert parse_sse(admin.text)[-1].event == "done"
+
+
+async def test_bad_upload_is_json_before_stream(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await post_upload(api, b"not an image", demo_headers())
+        wrong_type = await post_upload(api, colour_image(1), demo_headers(), "image/gif")
+    assert response.status_code == UNSUPPORTED
+    assert response.json()["error"] == "unsupported_image"
+    assert wrong_type.status_code == UNSUPPORTED
+
+
+async def test_pipeline_failure_becomes_error_event(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await post_upload(api, colour_image(1), demo_headers())
+    frames = parse_sse(response.text)
+    assert response.status_code == OK_STATUS
+    assert frames[-1].event == "error"
+    assert frames[-1].data["error"] == "llm_unavailable"
+    assert frames[-1].data["trace_id"] == response.headers["x-trace-id"]
+
+
+@pytest.mark.parametrize("owner", [ADMIN_ID, None])
+async def test_demo_patch_on_foreign_product_is_403(
+    owner: UUID | None, settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    product_id = await insert_fixture_product(pool, created_by=owner)
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await api.client.patch(
+            f"/api/products/{product_id}", json={"price_cents": NEW_PRICE}, headers=demo_headers()
+        )
+    assert response.status_code == FORBIDDEN
+    assert response.json()["error"] == "forbidden"
+
+
+async def test_price_only_patch_is_single_done_without_llm(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    product_id = await insert_fixture_product(pool, created_by=DEMO_ID)
+    llm = FakeLlm()
+    async with api_client(settings, pool, llm) as api:
+        response = await api.client.patch(
+            f"/api/products/{product_id}",
+            json={"price_cents": NEW_PRICE, "inventory_count": NEW_STOCK},
+            headers=demo_headers(),
+        )
+    frames = parse_sse(response.text)
+    assert event_names(frames) == ["done"]
+    assert frames[0].data == {"product_id": str(product_id)}
+    assert llm.calls == []
+    product = await get_product(pool, product_id)
+    assert (product.price_cents, product.inventory_count) == (NEW_PRICE, NEW_STOCK)
+
+
+async def test_text_patch_streams_edit_and_updates_row(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    llm = FakeLlm()
+    async with api_client(settings, pool, llm) as api:
+        product_id = await seed_stored(api, DEMO_ID, pool)
+        response = await api.client.patch(
+            f"/api/products/{product_id}",
+            json={"title": NEW_TITLE, "details": NEW_DETAILS, "price_cents": NEW_PRICE},
+            headers=demo_headers(),
+        )
+    frames = parse_sse(response.text)
+    skipped: list[str] = []
+    for frame in frames:
+        if frame.event == "step" and frame.data["status"] == "skipped":
+            skipped.append(frame.data["step"])
+    assert skipped == list(EDIT_SKIPPED)
+    assert frames[-1].event == "done"
+    assert llm.calls == ["embed"]
+    product = await get_product(pool, product_id)
+    assert (product.title, product.details, product.price_cents) == (
+        NEW_TITLE,
+        NEW_DETAILS,
+        NEW_PRICE,
+    )
+
+
+async def test_admin_can_patch_anything(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    product_id = await insert_fixture_product(pool, created_by=DEMO_ID)
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await api.client.patch(
+            f"/api/products/{product_id}", json={"price_cents": NEW_PRICE}, headers=admin_headers()
+        )
+    assert parse_sse(response.text)[-1].event == "done"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{}, {"title": ""}, {"title": TOO_LONG_TITLE}, {"price_cents": -1}, {"inventory_count": -1}],
+)
+async def test_invalid_patch_is_422(
+    body: dict[str, object], settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    product_id = await insert_fixture_product(pool, created_by=DEMO_ID)
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await api.client.patch(
+            f"/api/products/{product_id}", json=body, headers=demo_headers()
+        )
+    assert response.status_code == UNPROCESSABLE
+    assert response.json()["error"] == "invalid_request"
+
+
+async def test_patch_missing_product_is_json_404(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await api.client.patch(
+            f"/api/products/{uuid4()}", json={"price_cents": NEW_PRICE}, headers=admin_headers()
+        )
+    assert response.status_code == NOT_FOUND
+    assert response.headers["content-type"].startswith("application/json")
+
+
+async def test_delete_removes_row_and_stored_file(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    async with api_client(settings, pool, FakeLlm()) as api:
+        product_id = await seed_stored(api, DEMO_ID, pool)
+        response = await api.client.delete(f"/api/products/{product_id}", headers=demo_headers())
+        assert response.status_code == NO_CONTENT
+        assert response.content == b""
+        with pytest.raises(NotFound):
+            await get_product(pool, product_id)
+        with pytest.raises(NotFound):
+            await api.deps.storage.get(STORED_KEY)
+
+
+async def test_delete_rules(settings: Settings, pool: asyncpg.Pool, redis: RedisClient) -> None:
+    product_id = await insert_fixture_product(pool, created_by=ADMIN_ID)
+    async with api_client(settings, pool, FakeLlm()) as api:
+        anonymous = await api.client.delete(f"/api/products/{product_id}")
+        forbidden = await api.client.delete(f"/api/products/{product_id}", headers=demo_headers())
+        missing = await api.client.delete(f"/api/products/{uuid4()}", headers=admin_headers())
+    assert (anonymous.status_code, forbidden.status_code) == (UNAUTHORIZED, FORBIDDEN)
+    assert missing.status_code == NOT_FOUND
+    assert (await get_product(pool, product_id)).id == product_id
+
+
+async def test_public_list_and_get(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    product_id = await insert_fixture_product(pool, created_by=ADMIN_ID)
+    async with api_client(settings, pool, FakeLlm()) as api:
+        listed = await api.client.get("/api/products", params={"limit": 1})
+        single = await api.client.get(f"/api/products/{product_id}")
+        missing = await api.client.get(f"/api/products/{uuid4()}")
+        too_big = await api.client.get("/api/products", params={"limit": OVER_PAGE_SIZE})
+        negative = await api.client.get("/api/products", params={"offset": -1})
+    assert listed.json()["total"] == 1
+    assert listed.json()["items"][0]["id"] == str(product_id)
+    assert single.json()["id"] == str(product_id)
+    assert missing.status_code == NOT_FOUND
+    assert too_big.status_code == UNPROCESSABLE
+    assert negative.status_code == UNPROCESSABLE
