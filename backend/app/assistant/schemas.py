@@ -1,9 +1,10 @@
-from typing import Annotated, Literal
+from typing import Annotated, Literal, TypedDict
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.catalog.schemas import MAX_INT4
+from app.core.llm_types import ToolCall
 from app.search.schemas import MAX_QUERY_CHARS
 
 MAX_MESSAGE_CHARS = 1000
@@ -73,3 +74,33 @@ class ToolResult(BaseModel):
     ids: set[UUID]
     prices_cents: set[int]
     status: ToolStatus
+
+
+MAX_TOOL_CALLS = 4
+CHAT_MAX_TOKENS = 600
+CHAT_TIMEOUT_S = 20.0
+SAFE_FALLBACK_REPLY = (
+    "I couldn't find a reliable answer in this catalogue. Try searching for the product directly."
+)
+
+ChatEvent = tuple[Literal["status", "answer"], dict[str, object]]
+
+
+class ChatState(BaseModel):
+    messages: list[dict[str, object]]
+    ctx: GroundingContext = GroundingContext()
+    pending: list[ToolCall] = []
+    executed: int = 0
+    candidate: str = ""
+    retried: bool = False
+    done: bool = False
+
+
+class ChatUpdate(TypedDict, total=False):
+    messages: list[dict[str, object]]
+    ctx: GroundingContext
+    pending: list[ToolCall]
+    executed: int
+    candidate: str
+    retried: bool
+    done: bool
