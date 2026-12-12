@@ -1,0 +1,90 @@
+from datetime import datetime
+from typing import Literal, Self
+from uuid import UUID
+
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+ProductSource = Literal["abo", "upload"]
+
+MAX_INT4 = 2_147_483_647
+MAX_TITLE_CHARS = 200
+MAX_BRAND_CHARS = 200
+MAX_DETAILS_CHARS = 300
+MAX_DESCRIPTION_CHARS = 600
+PATCH_FIELDS = ("title", "brand", "details", "description", "price_cents", "inventory_count")
+EMPTY_PATCH_MESSAGE = "at least one field is required"
+
+
+class Product(BaseModel):
+    id: UUID
+    source: ProductSource | None
+    title: str
+    brand: str | None
+    price_cents: int
+    inventory_count: int
+    image_url: str
+    category: str | None
+    colour: str | None
+    material: str | None
+    style: str | None
+    shape: str | None
+    details: str | None
+    description: str | None
+    created_by: UUID | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class ProductPage(BaseModel):
+    items: list[Product]
+    total: int
+
+
+class NewProduct(BaseModel):
+    source: ProductSource
+    source_id: str | None = None
+    title: str
+    brand: str | None = None
+    price_cents: int
+    inventory_count: int = 0
+    image_key: str
+    image_url: str
+    image_sha256: str | None = None
+    category: str | None = None
+    colour: str | None = None
+    material: str | None = None
+    style: str | None = None
+    shape: str | None = None
+    details: str | None = None
+    description: str | None = None
+    embedding: list[float]
+    created_by: UUID | None = None
+
+
+class TextUpdate(BaseModel):
+    title: str
+    brand: str | None
+    details: str
+    description: str
+    embedding: list[float]
+
+
+class ProductPatch(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=MAX_TITLE_CHARS)
+    brand: str | None = Field(default=None, max_length=MAX_BRAND_CHARS)
+    details: str | None = Field(default=None, max_length=MAX_DETAILS_CHARS)
+    description: str | None = Field(default=None, max_length=MAX_DESCRIPTION_CHARS)
+    price_cents: int | None = Field(default=None, ge=0, le=MAX_INT4)
+    inventory_count: int | None = Field(default=None, ge=0, le=MAX_INT4)
+
+    @field_validator("brand")
+    @classmethod
+    def blank_brand_is_not_given(cls, value: str | None) -> str | None:
+        return value or None
+
+    @model_validator(mode="after")
+    def require_a_field(self) -> Self:
+        for name in PATCH_FIELDS:
+            if getattr(self, name) is not None:
+                return self
+        raise ValueError(EMPTY_PATCH_MESSAGE)

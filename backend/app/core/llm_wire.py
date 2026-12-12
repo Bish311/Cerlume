@@ -57,8 +57,10 @@ def build_extra_body(reasoning: str, provider_order: list[str]) -> dict[str, obj
     return body
 
 
-def json_schema_format(output_model: type[BaseModel]) -> dict[str, object]:
-    schema = output_model.model_json_schema()
+def json_schema_format(
+    output_model: type[BaseModel], override: dict[str, object] | None = None
+) -> dict[str, object]:
+    schema = output_model.model_json_schema() if override is None else override
     return {
         "type": "json_schema",
         "json_schema": {"name": output_model.__name__, "schema": schema, "strict": True},

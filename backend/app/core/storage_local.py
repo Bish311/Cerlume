@@ -1,7 +1,7 @@
 import asyncio
 from pathlib import Path
 
-from app.core.errors import InvalidKey, NotFound
+from app.core.errors import InvalidKey, NotFound, StorageFailure
 from app.core.storage_key import validate_key
 
 
@@ -36,8 +36,11 @@ class LocalDiskStorage:
 
     async def delete(self, key: str) -> None:
         path = self._path(key)
-        if path.is_file():
-            path.unlink()
+        try:
+            if path.is_file():
+                path.unlink()
+        except OSError as error:
+            raise StorageFailure(key) from error
 
     async def list_keys(self, prefix: str) -> list[str]:
         return await asyncio.to_thread(self._scan, prefix)

@@ -9,6 +9,8 @@ from pgvector.asyncpg import register_vector
 from app.core.auth import TokenVerifier
 from app.core.cache import QueryCache, create_redis
 from app.core.config import Settings
+from app.core.deps import AppDeps
+from app.core.llm import OpenRouterLlm
 from app.core.ratelimit import RateLimiter
 from app.core.storage import build_storage
 from app.core.tracing import setup_tracing, teardown_tracing
@@ -44,6 +46,16 @@ def build_lifespan(
                 app.state.query_cache = QueryCache(app.state.redis, settings.query_cache_ttl_s)
                 app.state.rate_limiter = RateLimiter(app.state.redis, time.time)
                 app.state.token_verifier = TokenVerifier(settings)
+                app.state.llm = OpenRouterLlm(settings, app.state.pool)
+                stack.push_async_callback(app.state.llm.aclose)
+                app.state.deps = AppDeps(
+                    pool=app.state.pool,
+                    llm=app.state.llm,
+                    storage=app.state.storage,
+                    settings=settings,
+                    limiter=app.state.rate_limiter,
+                    cache=app.state.query_cache,
+                )
                 yield
         finally:
             teardown_tracing(provider)

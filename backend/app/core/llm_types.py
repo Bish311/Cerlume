@@ -15,6 +15,7 @@ class JsonRequest[T: BaseModel](CallSpec):
     output_model: type[T]
     max_tokens: int
     timeout_s: float
+    json_schema: dict[str, object] | None = None
 
 
 class ToolCall(BaseModel):

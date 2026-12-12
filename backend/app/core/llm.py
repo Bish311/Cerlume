@@ -56,8 +56,12 @@ class OpenRouterLlm:
             max_retries=0,
         )
 
+    async def aclose(self) -> None:
+        await self._client.close()
+
     async def complete_json[T: BaseModel](self, req: JsonRequest[T]) -> T:
-        schema = cast(ResponseFormatJSONSchema, wire.json_schema_format(req.output_model))
+        fmt = wire.json_schema_format(req.output_model, req.json_schema)
+        schema = cast(ResponseFormatJSONSchema, fmt)
 
         async def send() -> BaseModel:
             return await self._chat(req, response_format=schema)
