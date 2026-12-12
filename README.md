@@ -1,1 +1,240 @@
 # Cerlume
+
+Cerlume is a furniture-catalogue search app. A shopper can search by text, by photo, or by both. A shopping assistant answers questions about the catalogue. A merchant can upload and edit products and see search analytics. An eval harness measures search quality.
+
+Live demo: not deployed yet.
+
+<!-- GIF: demo recording goes here (owner to add) -->
+
+## What it does
+
+- **Search.** Text, image, or text plus image. Text queries run a keyword leg (Postgres full-text) and a vector leg (pgvector), merged by reciprocal rank fusion. An LLM query parser turns phrases such as "grey fabric bench under $480" into a clean search text, soft filters (category, colour, material, style, shape) and hard filters (price, in stock). If fewer than 5 results come back, soft filters are dropped one at a time and the response lists what was relaxed.
+- **Shopping assistant.** A chat page that calls three tools (search, get product, compare products) and streams its steps and answer. Its replies are checked against the tool results of the same turn. See [the assistant](#the-assistant).
+- **Merchant upload.** A signed-in merchant uploads a photo and optional title, brand and known attributes. A LangGraph pipeline validates the image, compresses it, rejects exact duplicates, enriches it with an LLM (category, colour, material, style, shape, details, description), embeds it and writes the row. The page shows each step live.
+- **Analytics.** Searches per day, zero-result rate, p50 and p95 latency, cost per day by task, and the most common zero-result queries.
+- **Eval harness.** Builds a query set, grades candidates with an LLM judge, runs the three search configurations, and writes rows with bootstrap confidence intervals to `backend/eval/results.md`.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Client
+        FE["React SPA<br/>(Vite, TanStack Query)"]
+    end
+
+    subgraph API["FastAPI"]
+        SEARCH["Search service<br/>parse, embed, retrieve"]
+        CATALOG["Catalogue and analytics"]
+        subgraph LG["LangGraph"]
+            INGEST["Ingest graph<br/>validate, compress, dedupe,<br/>enrich, embed, upsert"]
+            CHAT["Chat graph<br/>agent, tools, finalize"]
+        end
+    end
+
+    PG[("Postgres (Supabase)<br/>pgvector + full-text search<br/>search_events, llm_calls")]
+    REDIS[("Redis<br/>query cache, rate limiter")]
+    OR["OpenRouter<br/>chat/parser/enrich model,<br/>embedding model, judge model"]
+    STORE[("Image storage<br/>local disk or Cloudflare R2")]
+    PHX["Phoenix<br/>OpenTelemetry traces"]
+    AUTH["Supabase Auth<br/>JWT login"]
+
+    FE -->|"/api/search, /api/products,<br/>/api/analytics"| SEARCH
+    FE --> CATALOG
+    FE -->|"/api/products (upload)"| INGEST
+    FE -->|"/api/chat (SSE)"| CHAT
+    FE --> AUTH
+    SEARCH --> PG
+    SEARCH --> REDIS
+    CATALOG --> PG
+    INGEST --> PG
+    INGEST --> STORE
+    CHAT -->|"search, get, compare tools"| SEARCH
+    SEARCH --> OR
+    INGEST --> OR
+    CHAT --> OR
+    API -.->|"OTLP"| PHX
+```
+
+How a text search runs:
+
+1. The request hits `POST /api/search`. A Redis lookup checks for a cached parse and embedding for this query.
+2. On a miss, the parser (timeout 2.5 s) and the query embedding run. If the parser fails or times out, the search falls back to unparsed hybrid.
+3. Postgres runs the keyword leg and the vector leg (50 candidates each) with the filters applied, and the two rankings are merged with reciprocal rank fusion (k = 60) into 20 results.
+4. The search is logged to `search_events`. Every LLM call is logged to `llm_calls` with its cost. Both tables are append-only.
+
+Image-only queries skip the keyword leg and drop vector hits below a similarity of 0.60.
+
+The cache stores the parse and the embedding, not the result list. Retrieval always runs against Postgres.
+
+Rate limits are per IP per hour and live in Redis: 60 searches, 20 chat turns, 5 uploads. If Redis is down, search stays open and chat and upload fail closed. A daily spend cap (`DAILY_BUDGET_MICROUSD`) stops model calls when it is reached.
+
+## Search quality
+
+All numbers below come from `backend/eval/results.md`. Each row there lists its commit, config, split, query count, models and prompt versions. This README copies the `all` rows and per-slice rows; the other rows are in that file.
+
+**About the labels.** Relevance labels are judge-only. An LLM judge graded candidates on a 0 to 2 scale, and nobody has checked them by hand yet. Every row in `results.md` says `judge-only, unverified`, and so does every table here. They stay unverified until the 20-row hand check is done.
+
+**Setup shared by the rows below.** Split: `test`. 53 queries, of which 45 are scored (the 8 `no_answer` queries have no relevant items and are not scored). Metrics are at k = 10. Brackets are 95% bootstrap intervals over queries (1000 resamples). Models: parser and enrichment `openai/gpt-6-luna`, embeddings `google/gemini-embedding-2`, judge `openai/gpt-6.1-terra`. Cache off. RRF k = 60, image-only similarity floor 0.60. Cost per 1k is the model spend per 1000 queries, from the spend log. Labels: judge-only, unverified.
+
+### Headline: ablation ladder
+
+| config | parser reasoning | nDCG@10 | recall@10 | MRR | p50 ms | p95 ms | cost per 1k | parse fails |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| vector_only | n/a | 0.793 [0.718, 0.854] | 0.633 [0.555, 0.712] | 0.931 [0.857, 0.989] | 1059.2 | 1396.5 | $0.035962 | n/a |
+| hybrid | n/a | 0.805 [0.738, 0.868] | 0.654 [0.573, 0.734] | 0.906 [0.824, 0.972] | 1080.2 | 1442.7 | $0.035962 | n/a |
+| hybrid_parser | low | 0.837 [0.771, 0.894] | 0.655 [0.574, 0.733] | 0.943 [0.867, 1.000] | 2100.3 | 2951.9 | $0.103773 | 2/42 |
+| hybrid_parser | medium | 0.812 [0.741, 0.874] | 0.622 [0.544, 0.701] | 0.922 [0.848, 0.981] | 3297.7 | 4108.4 | $0.078716 | 20/42 |
+
+Read this with the intervals in mind. nDCG@10 rises from 0.793 to 0.805 to 0.837 down the ladder, but the intervals overlap heavily at 45 scored queries, so the data does not show that one configuration beats another. The parser adds about 1 second at p50 and about 3x the cost per query. Medium reasoning is slower and not better: 20 of 42 parses (48%) missed the 2.5 s timeout and the search fell back to unparsed hybrid. Both parser rows are flagged DEGRADED in `results.md` because of those fallbacks, and their numbers mix parsed and unparsed searches.
+
+Parse failure rates across the saved parser runs: 2/42 (low, test), 20/42 (medium, test), 6/43 (low, dev, earlier commit) and 30/247 (low, test replay).
+
+### Hybrid parameter check (dev split)
+
+Reciprocal rank fusion constant, hybrid config, dev split, 53 queries, 45 scored, cache off, image-only floor 0.00, labels judge-only and unverified:
+
+| rrf_k | commit | nDCG@10 | recall@10 | MRR |
+| --- | --- | --- | --- | --- |
+| 20 | 7a93091 | 0.807 [0.734, 0.877] | 0.627 [0.550, 0.699] | 0.950 [0.885, 1.000] |
+| 40 | f5f0864 | 0.805 [0.727, 0.875] | 0.627 [0.549, 0.700] | 0.941 [0.877, 0.989] |
+| 60 | ffbe426 | 0.806 [0.728, 0.875] | 0.629 [0.550, 0.702] | 0.941 [0.877, 0.989] |
+| 100 | 413a7b7 | 0.808 [0.729, 0.877] | 0.636 [0.556, 0.712] | 0.941 [0.877, 0.989] |
+
+The constant makes no measurable difference, so the default of 60 stayed.
+
+### nDCG@10 by slice (test split)
+
+Same setup as the ladder. hybrid_parser is the low-reasoning run. Labels judge-only, unverified.
+
+| slice | queries | vector_only | hybrid | hybrid_parser |
+| --- | --- | --- | --- | --- |
+| exact_brand | 7 | 0.993 [0.979, 1.000] | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] |
+| attribute | 10 | 0.742 [0.661, 0.831] | 0.872 [0.808, 0.927] | 0.914 [0.859, 0.963] |
+| paraphrase | 8 | 0.799 [0.680, 0.904] | 0.618 [0.463, 0.770] | 0.690 [0.493, 0.893] |
+| price | 7 | 0.601 [0.408, 0.783] | 0.705 [0.569, 0.833] | 0.817 [0.776, 0.872] |
+| image | 8 | 0.787 [0.524, 0.997] | 0.787 [0.524, 0.997] | 0.787 [0.524, 0.997] |
+| image_text | 5 | 0.887 [0.842, 0.928] | 0.863 [0.809, 0.940] | 0.794 [0.750, 0.834] |
+
+What the slices show:
+
+- Keyword search helps on attribute and price queries and on brand names, where the words in the query appear in the catalogue text.
+- On paraphrase queries (synonym rewrites of attribute queries) the keyword leg hurts: vector_only scores 0.799 and hybrid 0.618. The parser recovers part of that, to 0.690.
+- The image slice is identical in all three configurations because image-only queries use the vector leg only.
+- On image_text the parser run scores lowest of the three (0.794 against 0.887 for vector_only). With 5 queries the intervals do not separate them.
+- Slices hold 5 to 10 queries each. Treat these as pointers for where to look, not as measurements.
+
+### Cache on and off
+
+The query cache stores the parse and the embedding. This is a replay of 300 queries drawn with replacement from the 53 test queries, hybrid_parser, low reasoning, same models and commit as above. Because 300 draws come from 53 queries, many are repeats, so this hit rate is higher than real traffic would give. Labels judge-only, unverified.
+
+| cache | nDCG@10 | recall@10 | MRR | p50 ms | p95 ms | cost per 1k | parse fails |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| off | 0.816 [0.787, 0.844] | 0.646 [0.613, 0.681] | 0.928 [0.899, 0.957] | 2040.1 | 3898.9 | $0.100253 | 30/247 |
+| on | 0.827 [0.797, 0.854] | 0.653 [0.621, 0.687] | 0.934 [0.904, 0.961] | 14.7 | 2517.0 | $0.019260 | 11/52 |
+
+With the cache on, p50 falls from 2040 ms to 15 ms and cost per 1k falls from $0.100 to $0.019. The quality difference is inside the intervals. p95 stays high because the first request for each distinct query still pays for the parse and embedding. Both rows are flagged DEGRADED in `results.md` for parser fallbacks.
+
+### Three failure cases
+
+These are the three lowest-scoring scored queries in the hybrid_parser run on the test split with low reasoning (nDCG@10 per query, recomputed from the saved run file). Scores for the other configurations come from their saved runs on the same queries. The saved runs do not record the parsed filters, so where a cause below is a guess, it says so.
+
+**1. `image-010`, a floor lamp photographed in a room (nDCG@10 0.000).** The query was an alternate photo of a two-light mid-century floor lamp. Only that lamp is relevant (grade 2); the other 10 judged items are grade 0. The lamp is not in the top 20 in any configuration, and all of the top 10 are judged grade 0. The photo is mostly a grey armchair, a rug and a plant, and the lamp is a thin object at the left edge. An image-only query has no text for the parser or keyword leg to use, so the image embedding alone decided the result. It most likely matched the dominant object, the armchair, over the lamp. The search cannot ask which object the shopper means.
+
+**2. `paraphrase-001`, "dark blue wooden shelving unit" (0.237).** 14 of the 26 judged items are relevant (all grade 1, partial matches). The parser succeeded on this query, so this is not a timeout. Vector-only scored 0.936 on it, hybrid 0.417 and hybrid_parser 0.237, and only 3 of the hybrid_parser top 10 are relevant. Paraphrase queries swap words for synonyms, so the keyword leg likely matches on stray shared words and pushes weaker items into the merged top 10. The parser's filters then likely narrowed a small pool further: with about 1000 items, few products are dark blue, wooden and a shelf at once.
+
+**3. `paraphrase-003`, "gray rock couch" (0.386).** The parser timed out on this query (latency 4043 ms, one degraded call). The search fell back to unparsed hybrid, and the ranking is identical to the hybrid run, which also scores 0.386. Vector-only scores 0.446. The medium-reasoning run parsed this query and ranked it differently. The unusual wording ("rock" for stone) gives the keyword leg little to match.
+
+Two causes recur across the failures. The parser misses its 2.5 s timeout on 2% to 14% of queries at low reasoning (48% at medium) and the search then runs unparsed. And with about 1000 items, some attribute combinations have only a handful of matching products. I have not tested fixes for either.
+
+### Limits
+
+- **Catalogue size.** 997 products, a sample of one dataset. Results at this size say little about a catalogue of 100,000.
+- **Labels.** Judge-only and unverified until the 20-row hand check. Every number above depends on them. The judge model (`openai/gpt-6.1-terra`) comes from the same provider as the search model (`openai/gpt-6-luna`).
+- **Sample size.** 45 scored test queries, 5 to 10 per slice. Intervals are wide, and one run per configuration was saved, so run-to-run model variation is not measured.
+- **Query set.** Semi-synthetic. Brand, attribute, price and no-answer queries come from catalogue data and templates, paraphrases were written by the live model, and image queries use a second photo of a catalogue product. No real shopper queries were used.
+- **Judged coverage.** In the test rows above, 97.7% to 100% of the top 10 results had a judge grade, because candidates are pooled from the top 10 of every configuration. Items outside the pool count as not relevant.
+- **Abstention.** Of the 8 no-answer test queries, 2 returned an empty list (abstain 0.250 in every test configuration). The other 6 returned results.
+- **Timeouts.** Parser fallbacks make the parser rows DEGRADED.
+- **Latency and cost.** Measured from one machine over the public network to the model provider. They show the order of magnitude, not a production figure.
+- **Prices and stock.** The source dataset has no prices or stock. The import script derives them from each item's id (prices from $15.99 to $498.99, stock from 0 to 40).
+
+## The assistant
+
+The assistant is a LangGraph graph with three nodes. `agent` asks the model what to do next, `tools` runs the tools it chose, and `finalize` checks the answer. It can call `search_products`, `get_product` and `compare_products`, at most 4 tool calls per turn, with a 60 s limit for the whole turn. The API streams `status` events (one per tool call) and one `answer` event over server-sent events.
+
+The grounding guarantee: a reply may only contain product references, prices and stock claims that come from this turn's tool results. `finalize` rejects a draft if:
+
+- it cites a product reference (`[[product:<id>]]`) that no tool returned this turn;
+- it states a price that does not match the price of the product cited in the same sentence (or, with no citation, any price returned this turn);
+- it states a stock count, such as "5 left" or "12 units".
+
+On a rejection the graph asks the model once to correct the draft. If the second draft also fails, the user gets a fixed fallback message and no product references. A price or stock figure that did not come from a tool result is never shown.
+
+This is a check on the text of the reply. It does not check that the products fit the question, and it does not check descriptions in free text.
+
+Assistant eval: results pending.
+
+## Run it locally
+
+You need Docker, Node 22, `uv`, and an [OpenRouter](https://openrouter.ai) API key.
+
+1. **Database.** From the repo root, run `npx supabase start`. It applies the SQL in `supabase/migrations/` and starts Postgres on port 54322, Supabase Auth on 54321 and Studio on 54323. `npx supabase status` prints the connection URL and keys.
+2. **Backend env.** Copy `backend/.env.example` to `backend/.env` and fill it in. The required values are `DATABASE_URL`, `OPENROUTER_API_KEY`, `LOCAL_STORAGE_DIR`, `PUBLIC_IMAGE_BASE_URL`, `SUPABASE_URL` and `CORS_ORIGINS`. The rest have defaults or are optional (R2 keys, demo user, reset secret). The API container reaches the host database through `host.docker.internal`, so use that host in `DATABASE_URL`. Compose sets `REDIS_URL`, `OTEL_ENDPOINT` and `LOCAL_STORAGE_DIR` for the container.
+3. **Services.** Run `docker compose up`. This starts the API on `localhost:8080` (change with `API_PORT`), Redis, and Phoenix. Phoenix shows traces at `http://localhost:6006`. Health check: `http://localhost:8080/api/health`.
+4. **Frontend.** Copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_API_BASE_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (`VITE_DEMO_EMAIL` and `VITE_DEMO_PASSWORD` are optional demo login values). Then:
+
+   ```
+   cd frontend
+   npm ci && npm run dev
+   ```
+
+   Vite serves the app on `http://localhost:5173`. Put that origin in `CORS_ORIGINS`.
+5. **Catalogue data.** An empty database returns no results. The importer reads `backend/env/local/.env` and downloads the dataset files it needs:
+
+   ```
+   cd backend
+   uv sync
+   uv run python -m scripts.import_abo --target local --limit 1000
+   ```
+
+   Add `--dry-run` to see what would be imported first. The import calls the enrichment and embedding models, so it costs money.
+
+### Tests and eval
+
+```
+cd backend
+uv sync
+uv run pytest -q          # needs TEST_DATABASE_URL and TEST_REDIS_URL
+uv run ruff check . ../tools
+uv run pyright
+
+cd ../frontend
+npm run check             # types, lint, tests, build
+```
+
+`docker compose --profile test up test-db` starts a pgvector Postgres on port 54329 for the tests.
+
+Eval runs call paid models. For example, the test-split parser row is:
+
+```
+cd backend
+uv run python -m eval.run_eval --config hybrid_parser --split test
+```
+
+Options: `--config {vector_only,hybrid,hybrid_parser}`, `--split {dev,test}`, `--parser-reasoning {low,medium}`, `--cache {on,off}`, `--replay N`, `--slice ...`. Each run appends rows to `backend/eval/results.md`.
+
+## Repository layout
+
+```
+backend/app/        FastAPI app: search, catalog, ingestion, analytics, admin, core
+backend/eval/       query builder, judge, runner, metrics, results.md, queries.jsonl
+backend/scripts/    ABO download and import
+backend/tests/      pytest suite
+frontend/src/       React app: browse, product, chat, dashboard (upload, edit, analytics)
+supabase/           config and SQL migrations (pgvector, full-text index, log tables)
+tools/              repository checks used by CI
+```
+
+## Data and attribution
+
+The catalogue is built from the [Amazon Berkeley Objects (ABO)](https://amazon-berkeley-objects.s3.amazonaws.com/index.html) dataset, released under CC BY 4.0. The 997 products in this demo are a sample of ABO listings (chairs, sofas, tables, lamps, rugs, shelves, beds, desks, ottomans and mirrors), with their photos. The enrichment text (category, colour, material, style, shape, details, description) and the embeddings were generated from that sample by this project's pipeline, and prices and stock are generated as described above. These are not part of ABO.
