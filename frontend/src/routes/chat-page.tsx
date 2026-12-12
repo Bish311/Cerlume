@@ -1,5 +1,5 @@
 import { useState, type SyntheticEvent } from 'react'
-import { StepList } from '../components/progress-steps'
+import { StepList, type StepLine } from '../components/progress-steps'
 import { ChatMessage } from '../components/chat-message'
 import { statusText } from '../lib/chat-text'
 import { useChat } from '../lib/use-chat'
@@ -19,22 +19,23 @@ export function ChatPage() {
     }
   }
 
-  const lines = chat.statuses.map((status, index) => ({
-    id: String(index),
-    text: statusText(status),
-    done: true,
-  }))
+  const lines: StepLine[] = []
+  for (const [index, status] of chat.statuses.entries()) {
+    lines.push({ id: String(index), text: statusText(status), done: true })
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
       <h1 className="font-display text-3xl">Ask about the catalogue</h1>
-      <div className="flex flex-col gap-3">
+      <div role="log" aria-live="polite" className="flex flex-col gap-3">
         {chat.turns.map((turn, index) => (
           <ChatMessage key={String(index)} role={turn.role} content={turn.content} />
         ))}
       </div>
       {lines.length > 0 && <StepList lines={lines} label="Assistant steps" />}
-      {chat.pending && <p role="status" className="text-muted">Thinking...</p>}
+      <p role="status" className="text-muted">
+        {chat.pending ? 'Thinking...' : ''}
+      </p>
       {chat.error && (
         <p role="alert" className="text-danger">
           {chat.error}

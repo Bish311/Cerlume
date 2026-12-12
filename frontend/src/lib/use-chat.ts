@@ -1,9 +1,10 @@
 import { useMutation } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { streamChat } from '../api/chat'
 import { ApiError } from '../api/client'
 import { answerText, chatFailure, isToolStatus, type ChatTurn, type ToolStatus } from './chat-events'
 import { chatErrorText } from './chat-text'
+import { STREAM_CUT_SHORT } from './errors'
 
 const MAX_HISTORY = 20
 
@@ -11,34 +12,70 @@ function recent(turns: ChatTurn[]): ChatTurn[] {
   return turns.slice(-MAX_HISTORY)
 }
 
+function isAbort(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError'
+}
+
 export function useChat() {
   const [turns, setTurns] = useState<ChatTurn[]>([])
   const [statuses, setStatuses] = useState<ToolStatus[]>([])
   const [streamError, setStreamError] = useState<string | null>(null)
+  const controller = useRef<AbortController | null>(null)
+
+  useEffect(
+    () => () => {
+      controller.current?.abort()
+    },
+    [],
+  )
 
   const mutation = useMutation({
     mutationFn: async (message: string) => {
       const history = turns
+      const abort = new AbortController()
+      controller.current = abort
+      const outcome = { ended: false }
       setTurns(recent([...history, { role: 'user', content: message }]))
       setStatuses([])
       setStreamError(null)
-      await streamChat({ message, history }, (event, data) => {
-        const text = answerText(data)
-        if (event === 'status' && isToolStatus(data)) {
-          setStatuses((previous) => [...previous, data])
-        } else if (event === 'answer' && text !== null) {
-          setTurns((previous) => recent([...previous, { role: 'assistant', content: text }]))
-        } else if (event === 'error') {
-          const failure = chatFailure(data)
-          setStreamError(chatErrorText(failure.code, failure.message))
+      try {
+        await streamChat(
+          { message, history },
+          (event, data) => {
+            const text = answerText(data)
+            if (event === 'status' && isToolStatus(data)) {
+              setStatuses((previous) => [...previous, data])
+            } else if (event === 'answer' && text !== null) {
+              outcome.ended = true
+              setTurns((previous) => recent([...previous, { role: 'assistant', content: text }]))
+            } else if (event === 'error') {
+              outcome.ended = true
+              const failure = chatFailure(data)
+              setStreamError(chatErrorText(failure.code, failure.message))
+            }
+          },
+          abort.signal,
+        )
+      } catch (error) {
+        if (isAbort(error)) {
+          return
         }
-      })
+        throw error
+      }
+      if (!outcome.ended && !abort.signal.aborted) {
+        setStreamError(STREAM_CUT_SHORT)
+      }
     },
   })
 
   const failed = mutation.error
-  const error =
-    failed instanceof ApiError ? chatErrorText(failed.code, failed.message) : (failed?.message ?? streamError)
-
-  return { turns, statuses, error: error ?? streamError, pending: mutation.isPending, send: mutation.mutate }
+  const requestError =
+    failed instanceof ApiError ? chatErrorText(failed.code, failed.message) : failed?.message
+  return {
+    turns,
+    statuses,
+    error: requestError ?? streamError,
+    pending: mutation.isPending,
+    send: mutation.mutate,
+  }
 }

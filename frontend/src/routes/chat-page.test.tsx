@@ -1,52 +1,6 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { cleanup, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ChatPage } from './chat-page'
-
-const ID = '6f1d3c1e-0000-4000-8000-000000000001'
-const PRODUCT = { id: ID, title: 'Bish1 walnut lamp', price_cents: 4500, image_url: 'http://x/l.jpg' }
-const STATUS = { tool: 'search_products', query: 'lamps', price_max_cents: 5000, result_count: 8 }
-
-function turn(text: string): string {
-  const answer = { text, product_ids: [ID] }
-  return [
-    `event: status\ndata: ${JSON.stringify(STATUS)}\n\n`,
-    `event: answer\ndata: ${JSON.stringify(answer)}\n\n`,
-    'event: done\ndata: {}\n\n',
-  ].join('')
-}
-
-let chatBodies: unknown[] = []
-
-function stubChat(respond: () => Response) {
-  chatBodies = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string, init?: RequestInit) => {
-      if (url.endsWith('/api/chat')) {
-        chatBodies.push(JSON.parse(init?.body as string))
-        return Promise.resolve(respond())
-      }
-      return Promise.resolve(Response.json(PRODUCT))
-    }),
-  )
-}
-
-function renderPage() {
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter>
-        <ChatPage />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
-}
-
-function send(text: string) {
-  fireEvent.change(screen.getByLabelText('Message'), { target: { value: text } })
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-}
+import { ID, chatBodies, renderPage, send, stubChat, turn } from '../test/chat-fixtures'
 
 beforeEach(() => {
   vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000')
@@ -96,6 +50,17 @@ describe('ChatPage', () => {
     renderPage()
     send('hello')
     expect((await screen.findByRole('alert')).textContent).toMatch(/too many messages/i)
+  })
+
+  it('has a polite log and one persistent status element', async () => {
+    stubChat(() => new Response(turn('Sure.')))
+    renderPage()
+    expect(screen.getByRole('log').getAttribute('aria-live')).toBe('polite')
+    const status = screen.getByRole('status')
+    expect(status.textContent).toBe('')
+    send('hello')
+    await screen.findAllByText('Sure.')
+    expect(screen.getByRole('status')).toBe(status)
   })
 
   it('shows an error event from the stream', async () => {

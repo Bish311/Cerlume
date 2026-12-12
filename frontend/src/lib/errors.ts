@@ -4,3 +4,5 @@ export class ConfigError extends Error {
     this.name = 'ConfigError'
   }
 }
+
+export const STREAM_CUT_SHORT = 'The connection closed before the server finished'
