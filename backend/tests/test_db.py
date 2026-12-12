@@ -4,9 +4,10 @@ import asyncpg
 import pytest
 from fastapi import Request
 
+from app.core import db
 from app.core.auth import TokenVerifier
 from app.core.config import Settings
-from app.core.db import get_pool
+from app.core.db import COMMAND_TIMEOUT_S, create_pool, get_pool
 from app.core.deps import AppDeps, get_deps
 from app.core.llm import OpenRouterLlm
 from app.core.ratelimit import RateLimiter
@@ -14,6 +15,9 @@ from app.main import create_app
 from tests.db import RedisClient, insert_fixture_product, load_database_env, reset_schema
 
 PING_RESULT = 1
+SHORT_TIMEOUT_S = 0.2
+SLEEP_S = 5
+TEN_SECONDS = 10.0
 
 
 async def test_lifespan_opens_and_closes_pool(
@@ -84,3 +88,17 @@ async def test_reset_schema_refuses_supabase_database() -> None:
 async def test_insert_fixture_product_rejects_unknown_column(pool: asyncpg.Pool) -> None:
     with pytest.raises(pytest.fail.Exception, match="unknown product column"):
         await insert_fixture_product(pool, colourway="walnut")
+
+
+def test_command_timeout_is_ten_seconds() -> None:
+    assert COMMAND_TIMEOUT_S == TEN_SECONDS
+
+
+async def test_pool_enforces_command_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(db, "COMMAND_TIMEOUT_S", SHORT_TIMEOUT_S)
+    short_pool = await create_pool(load_database_env().test_database_url)
+    try:
+        with pytest.raises(TimeoutError):
+            await short_pool.fetchval("select pg_sleep($1)", SLEEP_S)
+    finally:
+        await short_pool.close()

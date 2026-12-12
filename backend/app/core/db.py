@@ -15,13 +15,17 @@ from app.core.ratelimit import RateLimiter
 from app.core.storage import build_storage
 from app.core.tracing import setup_tracing, teardown_tracing
 
+COMMAND_TIMEOUT_S = 10.0
+
 
 async def init_connection(connection: asyncpg.Connection) -> None:
     await register_vector(connection)
 
 
 async def create_pool(dsn: str) -> asyncpg.Pool:
-    return await asyncpg.create_pool(dsn, statement_cache_size=0, init=init_connection)
+    return await asyncpg.create_pool(
+        dsn, statement_cache_size=0, init=init_connection, command_timeout=COMMAND_TIMEOUT_S
+    )
 
 
 def get_pool(request: Request) -> asyncpg.Pool:

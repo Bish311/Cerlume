@@ -9,10 +9,12 @@ from app.ingestion import images
 from app.ingestion.images import (
     ALLOWED_TYPES,
     FULL_LONGEST_SIDE,
+    MAX_QUERY_PIXELS,
     MAX_SOURCE_PIXELS,
     MAX_UPLOAD_BYTES,
     PREVIEW_LONGEST_SIDE,
     compress_image,
+    compress_preview,
     sha256_hex,
     validate_upload,
 )
@@ -23,6 +25,7 @@ RIFF = b"RIFF"
 WEBP_MARK = b"WEBP"
 PNG = "image/png"
 NEAR_WHITE = 250
+EXPECTED_QUERY_PIXELS = 12_000_000
 
 
 def encode(image: Image.Image, fmt: str, **options: object) -> bytes:
@@ -185,3 +188,27 @@ def test_compress_shrinks_palette_and_bilevel_before_converting(
     assert max(seen[0]) <= FULL_LONGEST_SIDE * images.EARLY_SHRINK_FACTOR
     assert decode(result.full_webp).size == (FULL_LONGEST_SIDE, FULL_LONGEST_SIDE)
     assert decode(result.full_webp).mode in output_modes
+
+
+def test_query_budget_is_smaller_than_ingestion_budget() -> None:
+    assert MAX_QUERY_PIXELS == EXPECTED_QUERY_PIXELS
+    assert MAX_QUERY_PIXELS < MAX_SOURCE_PIXELS
+
+
+def test_query_budget_boundary() -> None:
+    validate_upload(flat_png((4000, 3000)), PNG, MAX_QUERY_PIXELS)
+    with pytest.raises(UnsupportedImage):
+        validate_upload(flat_png((4001, 3000)), PNG, MAX_QUERY_PIXELS)
+    validate_upload(flat_png((4001, 3000)), PNG)
+
+
+def test_preview_only_matches_the_full_pipeline_preview() -> None:
+    source = png_bytes((2000, 1000))
+    assert compress_preview(source) == compress_image(source).preview_webp
+    assert decode(compress_preview(source)).size == (PREVIEW_LONGEST_SIDE, 256)
+
+
+def test_preview_rejects_over_query_budget() -> None:
+    with pytest.raises(UnsupportedImage):
+        compress_preview(flat_png((4001, 3000)))
+    assert compress_image(flat_png((4001, 3000))).preview_webp

@@ -8,7 +8,7 @@ from pydantic import TypeAdapter, ValidationError
 from app.core.deps import AppDeps, get_deps
 from app.core.errors import InvalidSearchRequest
 from app.core.ratelimit import rate_limit
-from app.ingestion.images import MAX_UPLOAD_BYTES, validate_upload
+from app.ingestion.images import MAX_QUERY_PIXELS, MAX_UPLOAD_BYTES, validate_upload
 from app.search.schemas import (
     FilterField,
     SearchConfig,
@@ -77,5 +77,5 @@ async def run_search(
     data: bytes | None = None
     if image is not None:
         data = await image.read(MAX_UPLOAD_BYTES + 1)
-        await asyncio.to_thread(validate_upload, data, image.content_type or "")
+        await asyncio.to_thread(validate_upload, data, image.content_type or "", MAX_QUERY_PIXELS)
     return await search(deps, build_request(fields, data))

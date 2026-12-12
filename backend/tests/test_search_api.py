@@ -1,14 +1,16 @@
 import dataclasses
+import io
 from typing import Any
 
 import asyncpg
 import pytest
+from PIL import Image
 
 from app.core.cache import CachedQuery, QueryCache, create_redis
 from app.core.config import Settings
 from app.core.errors import BudgetExceeded, LlmTimeout, LlmUnavailable
 from app.ingestion.images import MAX_UPLOAD_BYTES, compress_image
-from app.search import retrieval, service
+from app.search import query_embed, retrieval, service
 from app.search.hybrid import MIN_RESULTS_BEFORE_RELAX
 from app.search.query_embed import cache_key
 from app.search.query_parser import PARSER_TASK
@@ -21,6 +23,7 @@ from tests.ingest_support import make_image
 from tests.search_support import (
     LAMP_TITLES,
     EmbedFailLlm,
+    SlowEmbedLlm,
     hit_ids,
     parse_script,
     post_search,
@@ -34,6 +37,9 @@ TOO_MANY = 429
 TOO_LARGE = 413
 UNSUPPORTED = 415
 BAD_GATEWAY = 502
+GATEWAY_TIMEOUT = 504
+TINY_TIMEOUT_S = 0.05
+OVER_QUERY_SIZE = (4001, 3000)
 UNAVAILABLE = 503
 UNREACHABLE_URL = "redis://localhost:1/0"
 CLIENT_IP = "127.0.0.1"
@@ -497,3 +503,45 @@ async def test_relaxation_stops_once_enough_hits_are_found(
     assert len(body["hits"]) == MIN_RESULTS_BEFORE_RELAX
     for hit in body["hits"]:
         assert hit["product"]["colour"] == "black"
+
+
+async def test_slow_embed_with_text_falls_back_to_keywords(
+    settings: Settings,
+    pool: asyncpg.Pool,
+    redis: RedisClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await seed_lamps(pool)
+    monkeypatch.setattr(query_embed, "QUERY_EMBED_TIMEOUT_S", TINY_TIMEOUT_S)
+    async with api_client(settings, pool, SlowEmbedLlm()) as api:
+        response = await post_search(api, {"text": "lamp", "config": "hybrid"})
+    assert response.status_code == OK
+    assert len(response.json()["hits"]) == len(LAMP_TITLES)
+
+
+async def test_slow_embed_without_fallback_is_a_gateway_timeout(
+    settings: Settings,
+    pool: asyncpg.Pool,
+    redis: RedisClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await seed_lamps(pool)
+    monkeypatch.setattr(query_embed, "QUERY_EMBED_TIMEOUT_S", TINY_TIMEOUT_S)
+    async with api_client(settings, pool, SlowEmbedLlm()) as api:
+        image_only = await post_search(api, {}, make_image(IMAGE_COLOUR))
+        vector_only = await post_search(api, {"text": "lamp", "config": "vector_only"})
+    assert image_only.status_code == GATEWAY_TIMEOUT
+    assert vector_only.status_code == GATEWAY_TIMEOUT
+    assert image_only.json()["error"] == "llm_timeout"
+    assert await event_rows(pool) == []
+
+
+async def test_query_image_over_the_query_pixel_budget_is_rejected(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    flat = io.BytesIO()
+    Image.new("1", OVER_QUERY_SIZE).save(flat, format="PNG")
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await post_search(api, {}, flat.getvalue())
+    assert response.status_code == UNSUPPORTED
+    assert response.json()["error"] == "unsupported_image"

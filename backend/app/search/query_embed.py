@@ -1,3 +1,4 @@
+import asyncio
 from dataclasses import dataclass
 
 from pydantic import ValidationError
@@ -7,6 +8,7 @@ from app.core.config import Settings
 from app.core.deps import AppDeps
 from app.core.errors import BudgetExceeded, LlmOutputInvalid, LlmTimeout, LlmUnavailable
 from app.core.llm import EMBED_PROMPT_VERSION
+from app.core.llm_types import LlmClient
 from app.core.logging import get_logger
 from app.ingestion.images import sha256_hex
 from app.search.prompts import PROMPT_VERSION
@@ -17,6 +19,7 @@ EMBED_ERRORS = (BudgetExceeded, LlmUnavailable, LlmTimeout, LlmOutputInvalid)
 PARSE_MODE = "parse"
 NO_PARSE_MODE = "noparse"
 KEY_JOINER = "|"
+QUERY_EMBED_TIMEOUT_S = 4.0
 
 logger = get_logger(__name__)
 
@@ -60,12 +63,20 @@ async def load_cached(cache: QueryCache, key: str) -> Resolved | None:
     return Resolved(parsed, entry.embedding, True)
 
 
+async def timed_embed(llm: LlmClient, text: str, preview: bytes | None) -> list[float]:
+    try:
+        async with asyncio.timeout(QUERY_EMBED_TIMEOUT_S):
+            return await llm.embed(text, preview)
+    except TimeoutError as error:
+        raise LlmTimeout("query embedding timed out") from error
+
+
 async def embed_query(
     deps: AppDeps, req: SearchRequest, parsed: ParsedQuery | None, preview: bytes | None
 ) -> list[float] | None:
     text = parsed.text if parsed is not None else (req.text or "")
     try:
-        return await deps.llm.embed(text, preview)
+        return await timed_embed(deps.llm, text, preview)
     except EMBED_ERRORS as error:
         if req.text is None or req.config == "vector_only":
             raise

@@ -1,3 +1,4 @@
+import asyncio
 from typing import Any
 from uuid import UUID
 
@@ -21,6 +22,7 @@ LAMP_TITLES = (
     "Bishwayan6 Slate Lamp",
 )
 BLACK_INDEX = 1
+SLOW_EMBED_S = 30.0
 UNSET = {
     "category": None,
     "colour": None,
@@ -82,3 +84,9 @@ class EmbedFailLlm(FakeLlm):
     async def embed(self, text: str, image_webp: bytes | None) -> list[float]:
         self.calls.append("embed")
         raise self.error
+
+
+class SlowEmbedLlm(FakeLlm):
+    async def embed(self, text: str, image_webp: bytes | None) -> list[float]:
+        await asyncio.sleep(SLOW_EMBED_S)
+        return await super().embed(text, image_webp)

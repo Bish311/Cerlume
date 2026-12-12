@@ -7,7 +7,7 @@ import asyncpg
 from app.catalog.repo_read import get_products_by_ids
 from app.core.deps import AppDeps
 from app.core.logging import get_logger, trace_id_var
-from app.ingestion.images import compress_image
+from app.ingestion.images import compress_preview
 from app.search.filters import merged, plan_filters
 from app.search.query_embed import Resolved, resolve_query
 from app.search.repo import SearchEventRow, insert_search_event
@@ -68,7 +68,7 @@ async def search(deps: AppDeps, req: SearchRequest) -> SearchResponse:
     started = perf_counter()
     preview = None
     if req.image is not None:
-        preview = (await asyncio.to_thread(compress_image, req.image)).preview_webp
+        preview = await asyncio.to_thread(compress_preview, req.image)
     resolved = await resolve_query(deps, req, preview)
     plan = plan_filters(req.filters, resolved.parsed, req.cleared)
     found = await retrieve(deps.pool, build_legs(req, resolved), plan)
