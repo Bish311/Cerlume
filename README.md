@@ -248,3 +248,7 @@ tools/              repository checks used by CI
 ## Data and attribution
 
 The catalogue is built from the [Amazon Berkeley Objects (ABO)](https://amazon-berkeley-objects.s3.amazonaws.com/index.html) dataset, released under CC BY 4.0. The 997 products in this demo are a sample of ABO listings (chairs, sofas, tables, lamps, rugs, shelves, beds, desks, ottomans and mirrors), with their photos. The enrichment text (category, colour, material, style, shape, details, description) and the embeddings were generated from that sample by this project's pipeline, and prices and stock are generated as described above. These are not part of ABO.
+
+## Licence
+
+The code is MIT licensed (see LICENSE); the ABO data stays CC BY 4.0, as attributed above.
