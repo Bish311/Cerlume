@@ -22,6 +22,7 @@ EXPECTED_K = 60
 EXPECTED_CANDIDATES = 50
 EXPECTED_LIMIT = 20
 EXPECTED_RELAX = 5
+EXPECTED_IMAGE_FLOOR = 0.60
 BULK = 30
 
 
@@ -37,7 +38,7 @@ def test_constants_match_the_brief() -> None:
     assert CANDIDATES_PER_LEG == EXPECTED_CANDIDATES
     assert RESULT_LIMIT == EXPECTED_LIMIT
     assert MIN_RESULTS_BEFORE_RELAX == EXPECTED_RELAX
-    assert IMAGE_ONLY_MIN_SIMILARITY == 0.0
+    assert IMAGE_ONLY_MIN_SIMILARITY == EXPECTED_IMAGE_FLOOR
     assert RELAX_ORDER == ("style", "shape", "material", "colour", "category")
 
 

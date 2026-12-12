@@ -1,8 +1,10 @@
 import asyncpg
+import pytest
 
 from app.core.config import Settings
 from app.core.logging import trace_id_var
 from app.core.repo import LlmCallRow, insert_llm_call
+from app.search import retrieval
 from eval.aggregate import apply_costs, total_degraded
 from eval.repo import trace_costs
 from eval.runner import (
@@ -26,6 +28,7 @@ SECOND_COST = 300
 FAILED = 1
 TOTAL_COST = FIRST_COST + SECOND_COST
 IMAGE_COLOUR = (40, 90, 160)
+UNFLOORED = 0.0
 
 
 def test_text_slices_send_text_and_no_image() -> None:
@@ -123,7 +126,10 @@ async def test_run_costs_flow_into_results_and_flag_degradation(
     assert costed[1].cost_microusd == TOTAL_COST
 
 
-async def test_image_query_reaches_search_as_bytes(settings: Settings, pool: asyncpg.Pool) -> None:
+async def test_image_query_reaches_search_as_bytes(
+    settings: Settings, pool: asyncpg.Pool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(retrieval, "IMAGE_ONLY_MIN_SIMILARITY", UNFLOORED)
     await seed_lamps(pool)
     async with api_client(settings, pool, FakeLlm()) as api:
         context = RunContext(api.deps, "hybrid", False, RUN_ID)
