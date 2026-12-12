@@ -5,19 +5,22 @@ import asyncpg
 import pytest
 import pytest_asyncio
 
+from app.assistant import graph
 from app.assistant.graph import MAX_TOOL_CALLS, SAFE_FALLBACK_REPLY, ChatEvent, run_chat_turn
-from app.assistant.prompts import build_messages
+from app.assistant.prompts import SYSTEM_PROMPT, TOOL_LIMIT_NOTICE, build_messages
 from app.assistant.schemas import ChatMessage, ChatRequest
 from app.core.config import Settings
 from app.core.deps import AppDeps
-from app.core.errors import LlmUnavailable
+from app.core.errors import LlmTimeout, LlmUnavailable
+from app.core.llm_types import ToolTurn
 from tests.api_support import api_client
-from tests.chat_support import answer_turn, tool_turn
+from tests.chat_support import RecordingLlm, SlowLlm, answer_turn, tool_turn
 from tests.db import RedisClient, insert_fixture_product
 from tests.fakes import FakeLlm
 
 SCRIPTED_TOOL_TURNS = 6
 FOUND_PRICE = 12900
+TINY_TURN_S = 0.05
 
 
 @pytest_asyncio.fixture(loop_scope="session")
@@ -152,3 +155,53 @@ def test_history_is_trimmed_to_ten_turns() -> None:
     history = [ChatMessage(role="user", content="q")] * 20
     messages = build_messages(ChatRequest(message="now", history=history))
     assert len(messages) == 1 + 20 + 1
+
+
+async def test_tool_limit_notice_is_a_user_message_on_the_forced_turn_only(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    llm = RecordingLlm()
+    async with api_client(settings, pool, llm) as api:
+        id = await insert_fixture_product(pool)
+        for _ in range(MAX_TOOL_CALLS):
+            llm.tool_turns.append(tool_turn(id))
+        llm.tool_turns.append(answer_turn("Nothing more to add."))
+        await collect(api.deps)
+    notices: list[dict[str, object]] = []
+    for request in llm.requests:
+        for message in request.messages:
+            if message["content"] == TOOL_LIMIT_NOTICE:
+                notices.append(message)
+    assert len(notices) == 1
+    assert notices[0]["role"] == "user"
+    assert llm.requests[-1].messages[-1] == notices[0]
+
+
+async def test_text_beside_ignored_tool_calls_is_still_checked_and_used(
+    api_deps: tuple[AppDeps, FakeLlm], pool: asyncpg.Pool
+) -> None:
+    deps, llm = api_deps
+    id = await insert_fixture_product(pool)
+    text = f"Take [[product:{id}]]."
+    for _ in range(MAX_TOOL_CALLS):
+        llm.tool_turns.append(tool_turn(id))
+    llm.tool_turns.append(ToolTurn(content=text, tool_calls=tool_turn(id).tool_calls))
+    events = await collect(deps)
+    assert events[-1][1]["text"] == text
+
+
+async def test_whole_turn_is_time_bounded(
+    settings: Settings,
+    pool: asyncpg.Pool,
+    redis: RedisClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(graph, "CHAT_TURN_TIMEOUT_S", TINY_TURN_S)
+    async with api_client(settings, pool, SlowLlm(tool_turns=[answer_turn("late")])) as api:
+        with pytest.raises(LlmTimeout):
+            await collect(api.deps)
+
+
+def test_prompt_states_the_stock_and_refetch_rules() -> None:
+    assert "how many units" in SYSTEM_PROMPT
+    assert "get_product" in SYSTEM_PROMPT

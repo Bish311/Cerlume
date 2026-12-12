@@ -1,9 +1,11 @@
 import asyncpg
+import pytest
 
+from app.assistant import graph
 from app.core.config import Settings
 from app.core.repo import LlmCallRow, insert_llm_call
 from tests.api_support import api_client, event_names, parse_sse
-from tests.chat_support import answer_turn
+from tests.chat_support import SlowLlm, answer_turn
 from tests.db import RedisClient
 from tests.fakes import FakeLlm
 
@@ -15,6 +17,7 @@ UNPROCESSABLE = 422
 TOO_MANY = 429
 UNAVAILABLE = 503
 TINY_BUDGET = 100
+TINY_TURN_S = 0.05
 
 
 def body(message: str = "hello") -> dict[str, object]:
@@ -88,3 +91,17 @@ async def test_21st_chat_in_an_hour_is_rejected(
     assert twentieth.status_code == OK
     assert twenty_first.status_code == TOO_MANY
     assert twenty_first.json()["error"] == "rate_limited"
+
+
+async def test_slow_turn_ends_in_a_timeout_error_event(
+    settings: Settings,
+    pool: asyncpg.Pool,
+    redis: RedisClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(graph, "CHAT_TURN_TIMEOUT_S", TINY_TURN_S)
+    async with api_client(settings, pool, SlowLlm()) as api:
+        response = await api.client.post(CHAT_PATH, json=body())
+    frames = parse_sse(response.text)
+    assert event_names(frames) == ["error"]
+    assert frames[0].data["error"] == "llm_timeout"

@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import aclosing
 from functools import cache
@@ -12,6 +13,7 @@ from app.assistant.prompts import build_messages
 from app.assistant.schemas import (
     CHAT_MAX_TOKENS,
     CHAT_TIMEOUT_S,
+    CHAT_TURN_TIMEOUT_S,
     MAX_TOOL_CALLS,
     SAFE_FALLBACK_REPLY,
     ChatEvent,
@@ -21,16 +23,21 @@ from app.assistant.schemas import (
 )
 from app.core.deps import AppDeps
 from app.core.detached import run_detached
+from app.core.errors import LlmTimeout
 from app.core.logging import trace_id_var
 
 __all__ = [
     "CHAT_MAX_TOKENS",
     "CHAT_TIMEOUT_S",
+    "CHAT_TURN_TIMEOUT_S",
     "MAX_TOOL_CALLS",
     "SAFE_FALLBACK_REPLY",
     "ChatEvent",
     "run_chat_turn",
 ]
+
+
+TURN_TIMEOUT_MESSAGE = "chat turn exceeded its time limit"
 
 
 class CompiledGraph(Protocol):
@@ -79,7 +86,10 @@ async def run_chat_turn(deps: AppDeps, req: ChatRequest) -> AsyncGenerator[ChatE
         trace_id_var.set(uuid4().hex)
     state = ChatState(messages=build_messages(req))
     stream = build_graph().astream(state, context=deps, stream_mode="custom")
-    async with aclosing(run_detached(stream)) as items:
-        async for item in items:
-            if isinstance(item, tuple):
-                yield cast(ChatEvent, item)
+    try:
+        async with asyncio.timeout(CHAT_TURN_TIMEOUT_S), aclosing(run_detached(stream)) as items:
+            async for item in items:
+                if isinstance(item, tuple):
+                    yield cast(ChatEvent, item)
+    except TimeoutError as error:
+        raise LlmTimeout(TURN_TIMEOUT_MESSAGE) from error
