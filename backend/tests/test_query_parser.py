@@ -17,7 +17,7 @@ from app.ingestion.vocab import OTHER, VOCAB
 from app.search import query_parser
 from app.search.prompts import CLOSE_TAG, OPEN_TAG, PROMPT_VERSION
 from app.search.query_parser import PARSER_MAX_TOKENS, PARSER_TASK, PARSER_TIMEOUT_S, parse_query
-from app.search.schemas import ParsedQueryWire, parsed_query_json_schema
+from app.search.schemas import MAX_QUERY_CHARS, ParsedQueryWire, parsed_query_json_schema
 from tests.fakes import FakeLlm
 
 QUERY = "black lamp under $50"
@@ -128,6 +128,25 @@ async def test_blank_text_falls_back_to_query(settings: Settings) -> None:
     result = await parse_query(scripted(wire(text="  \n ")), settings, QUERY)
     assert result is not None
     assert result.text == QUERY
+
+
+async def test_nul_is_stripped_from_parsed_text(settings: Settings) -> None:
+    result = await parse_query(scripted(wire(text="lamp\x00")), settings, QUERY)
+    assert result is not None
+    assert result.text == "lamp"
+
+
+async def test_nul_only_text_falls_back_to_query(settings: Settings) -> None:
+    result = await parse_query(scripted(wire(text="\x00")), settings, QUERY)
+    assert result is not None
+    assert result.text == QUERY
+
+
+async def test_overlong_parsed_text_is_capped(settings: Settings) -> None:
+    long_text = "a" * (MAX_QUERY_CHARS + 50)
+    result = await parse_query(scripted(wire(text=long_text)), settings, QUERY)
+    assert result is not None
+    assert result.text == "a" * MAX_QUERY_CHARS
 
 
 @pytest.mark.parametrize(

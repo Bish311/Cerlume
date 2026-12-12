@@ -5,6 +5,7 @@ from app.search.filters import merged, plan_filters, without_soft
 from app.search.schemas import (
     MAX_QUERY_CHARS,
     MAX_SESSION_ID_CHARS,
+    FilterField,
     FilterPlan,
     ParsedQuery,
     SearchFilters,
@@ -101,6 +102,45 @@ def test_missing_parsed_query_keeps_explicit_only() -> None:
 def test_without_soft_is_hard_only() -> None:
     plan = plan_filters(SearchFilters(colour="black"), parsed(material="wood"))
     assert without_soft(plan) == plan.hard
+
+
+def test_cleared_soft_field_is_dropped() -> None:
+    plan = plan_filters(SearchFilters(), parsed(colour="black", style="modern"), ["colour"])
+    assert plan.soft.colour is None
+    assert plan.soft.style == "modern"
+    assert merged(plan).colour is None
+
+
+@pytest.mark.parametrize("field", ["price_min_cents", "price_max_cents"])
+def test_cleared_price_bound_is_dropped_from_hard(field: FilterField) -> None:
+    both = parsed(price_min_cents=PARSED_PRICE_MIN, price_max_cents=PARSED_PRICE_MAX)
+    plan = plan_filters(SearchFilters(), both, [field])
+    other = "price_max_cents" if field == "price_min_cents" else "price_min_cents"
+    assert getattr(plan.hard, field) is None
+    assert getattr(plan.hard, other) is not None
+
+
+def test_cleared_in_stock_is_dropped() -> None:
+    plan = plan_filters(SearchFilters(), parsed(in_stock=True), ["in_stock"])
+    assert plan.hard.in_stock is None
+
+
+def test_cleared_does_not_drop_explicit_values() -> None:
+    plan = plan_filters(SearchFilters(colour="black"), parsed(colour="white"), ["colour"])
+    assert plan.hard.colour == "black"
+    assert plan.soft.colour is None
+
+
+def test_empty_cleared_changes_nothing() -> None:
+    guess = parsed(colour="black", price_max_cents=PARSED_PRICE_MAX)
+    assert plan_filters(SearchFilters(), guess, []) == plan_filters(SearchFilters(), guess)
+
+
+def test_search_request_cleared_defaults_empty_and_rejects_unknown() -> None:
+    assert SearchRequest(text=LONGEST_QUERY).cleared == []
+    assert SearchRequest(text=LONGEST_QUERY, cleared=["colour"]).cleared == ["colour"]
+    with pytest.raises(ValidationError):
+        SearchRequest.model_validate({"text": "a", "cleared": ["brand"]})
 
 
 def test_merged_contains_hard_and_soft() -> None:

@@ -1,4 +1,6 @@
-from app.search.schemas import FilterPlan, ParsedQuery, SearchFilters
+from collections.abc import Sequence
+
+from app.search.schemas import FilterField, FilterPlan, ParsedQuery, SearchFilters
 
 
 def first[T](preferred: T | None, fallback: T | None) -> T | None:
@@ -9,8 +11,17 @@ def parsed_unless_explicit[T](explicit: T | None, parsed: T | None) -> T | None:
     return None if explicit is not None else parsed
 
 
-def plan_filters(explicit: SearchFilters, parsed: ParsedQuery | None) -> FilterPlan:
-    guess = parsed if parsed is not None else ParsedQuery(text="")
+def without_cleared(guess: ParsedQuery, cleared: Sequence[FilterField]) -> ParsedQuery:
+    updates: dict[str, None] = {}
+    for name in cleared:
+        updates[name] = None
+    return guess.model_copy(update=updates)
+
+
+def plan_filters(
+    explicit: SearchFilters, parsed: ParsedQuery | None, cleared: Sequence[FilterField] = ()
+) -> FilterPlan:
+    guess = without_cleared(parsed if parsed is not None else ParsedQuery(text=""), cleared)
     explicit_price = explicit.price_min_cents is not None or explicit.price_max_cents is not None
     hard = SearchFilters(
         category=explicit.category,

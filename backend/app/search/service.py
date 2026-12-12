@@ -70,7 +70,7 @@ async def search(deps: AppDeps, req: SearchRequest) -> SearchResponse:
     if req.image is not None:
         preview = (await asyncio.to_thread(compress_image, req.image)).preview_webp
     resolved = await resolve_query(deps, req, preview)
-    plan = plan_filters(req.filters, resolved.parsed)
+    plan = plan_filters(req.filters, resolved.parsed, req.cleared)
     found = await retrieve(deps.pool, build_legs(req, resolved), plan)
     applied: SearchFilters = merged(plan)
     response = SearchResponse(

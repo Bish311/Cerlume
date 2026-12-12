@@ -23,7 +23,7 @@ SIMILARITY_TOLERANCE = 1e-6
 EVENT_LATENCY_MS = 42
 PRODUCT_COUNT = 3
 EVENT_COUNT = 2
-HOSTILE_TEXT = "o'brien; drop table products"
+HOSTILE_TEXT = "Bish1's; drop table products"
 SCALE = 3.0
 INTERNAL_ERROR_STATUS = 500
 LARGEST_ID = UUID("ffffffff-ffff-4fff-8fff-ffffffffffff")
@@ -144,9 +144,9 @@ async def test_keyword_empty_query_returns_nothing(pool: asyncpg.Pool, text: str
 
 
 async def test_keyword_hostile_text_is_safe(pool: asyncpg.Pool) -> None:
-    await seed_lamps(pool)
+    ids = await seed_lamps(pool)
     found = await keyword_ids(pool, HOSTILE_TEXT, SearchFilters(), LIMIT)
-    assert found == []
+    assert ids["both"] in found
     assert await pool.fetchval("select count(*) from products") == PRODUCT_COUNT
 
 

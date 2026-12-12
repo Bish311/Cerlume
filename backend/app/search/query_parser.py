@@ -9,7 +9,13 @@ from app.core.llm_types import JsonRequest, LlmClient
 from app.core.logging import get_logger
 from app.ingestion.vocab import OTHER, VocabField, map_to_vocab
 from app.search.prompts import PROMPT_VERSION, build_parse_messages
-from app.search.schemas import ParsedQuery, ParsedQueryWire, parsed_query_json_schema
+from app.search.schemas import (
+    MAX_QUERY_CHARS,
+    NUL_CHARACTER,
+    ParsedQuery,
+    ParsedQueryWire,
+    parsed_query_json_schema,
+)
 
 PARSER_TASK = "parse_query"
 PARSER_TIMEOUT_S = 2.5
@@ -54,7 +60,7 @@ def clean_vocab(field: VocabField, value: str | None) -> str | None:
 
 def to_parsed_query(wire: ParsedQueryWire, text: str) -> ParsedQuery:
     clean = sanitize_prices(wire)
-    stripped = clean.text.strip()
+    stripped = clean.text.replace(NUL_CHARACTER, "").strip()[:MAX_QUERY_CHARS]
     return ParsedQuery(
         text=stripped if stripped else text,
         category=clean_vocab("category", clean.category),

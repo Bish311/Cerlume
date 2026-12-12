@@ -40,6 +40,7 @@ SEARCH_LIMIT = 60
 TWO_EVENTS = 2
 THREE_KEYS = 3
 IMAGE_COLOUR = (40, 90, 160)
+CHEAP_CENTS = 5000
 STRICT_FLOOR = 0.5
 IMPOSSIBLE_FLOOR = 1.5
 UNSET_FILTERS = {
@@ -197,6 +198,9 @@ async def test_61st_search_in_an_hour_is_rejected(
         {"text": "lamp", "filters": "{not json"},
         {"text": "lamp", "filters": '{"colour": "puce"}'},
         {"text": "lamp", "filters": '{"unknown": 1}'},
+        {"text": "lamp", "cleared": "{not json"},
+        {"text": "lamp", "cleared": '["brand"]'},
+        {"text": "lamp", "cleared": '"colour"'},
         {"text": "lamp", "config": "other"},
         {},
         {"text": "   "},
@@ -421,3 +425,30 @@ async def test_relaxation_keeps_explicit_hard_filters(
     assert len(body["hits"]) == len(LAMP_TITLES)
     for hit in body["hits"]:
         assert hit["product"]["category"] == "lamp"
+
+
+async def test_cleared_colour_drops_the_soft_filter(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    await seed_lamps(pool)
+    async with api_client(settings, pool, parse_script(wire("lamp", colour="black"))) as api:
+        data = {"text": "black lamp", "cleared": '["colour"]'}
+        body = (await post_search(api, data)).json()
+    assert body["parsed"]["colour"] is None
+    assert body["relaxed"] == []
+    assert len(body["hits"]) == len(LAMP_TITLES)
+
+
+async def test_cleared_price_max_drops_the_hard_filter(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    await seed_lamps(pool)
+    guess = wire("lamp", price_max_cents=CHEAP_CENTS)
+    async with api_client(settings, pool, parse_script(guess)) as api:
+        capped = (await post_search(api, {"text": "cheap lamp"})).json()
+        data = {"text": "cheap lamp", "cleared": '["price_max_cents"]'}
+        freed = (await post_search(api, data)).json()
+    assert capped["hits"] == []
+    assert capped["parsed"]["price_max_cents"] == CHEAP_CENTS
+    assert freed["parsed"]["price_max_cents"] is None
+    assert len(freed["hits"]) == len(LAMP_TITLES)

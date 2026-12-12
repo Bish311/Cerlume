@@ -21,6 +21,16 @@ VOCAB_BY_FIELD: dict[str, tuple[str, ...]] = {
 }
 
 SearchConfig = Literal["vector_only", "hybrid", "hybrid_parser"]
+FilterField = Literal[
+    "category",
+    "colour",
+    "material",
+    "style",
+    "shape",
+    "price_min_cents",
+    "price_max_cents",
+    "in_stock",
+]
 
 
 class SearchFilters(BaseModel):
@@ -62,6 +72,7 @@ class SearchRequest(BaseModel):
     text: str | None = Field(default=None, max_length=MAX_QUERY_CHARS)
     image: bytes | None = None
     filters: SearchFilters = Field(default_factory=SearchFilters)
+    cleared: list[FilterField] = []
     config: SearchConfig = "hybrid_parser"
     session_id: str | None = Field(default=None, max_length=MAX_SESSION_ID_CHARS)
     use_cache: bool = True
