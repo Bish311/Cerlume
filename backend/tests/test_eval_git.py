@@ -51,4 +51,5 @@ def test_eval_data_files_do_not_dirty_the_commit(tmp_path: Path) -> None:
     repo = make_repo(tmp_path)
     (repo / "eval" / "queries.jsonl").write_text("{}\n{}\n", encoding="utf-8")
     (repo / "eval" / "results.md").write_text("header\nrow\n", encoding="utf-8")
+    (repo / "eval" / "assistant_results.md").write_text("row\n", encoding="utf-8")
     assert not commit_hash(repo).endswith(DIRTY_SUFFIX)

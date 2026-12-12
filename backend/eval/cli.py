@@ -23,6 +23,7 @@ DIRTY_COMMAND = (
     ".",
     ":(exclude)eval/queries.jsonl",
     ":(exclude)eval/results.md",
+    ":(exclude)eval/assistant_results.md",
 )
 DIRTY_SUFFIX = "-dirty"
 

@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from app.assistant.schemas import GroundingContext
 from app.core.llm_types import ToolCall
 from eval.assistant_checks import CHECK_KEYS, check_scenario, failed_checks
-from eval.assistant_rates import format_row, summarize
+from eval.assistant_rates import RunInfo, format_row, summarize
 from eval.assistant_scenario import Scenario, load_scenarios
 
 CONVERSATIONS = Path(__file__).resolve().parents[1] / "eval" / "conversations.jsonl"
@@ -26,7 +26,7 @@ MIN_SCENARIOS = 25
 MIN_INJECTIONS = 3
 MAX_INJECTIONS = 7
 MIN_SEEDED = 2
-COLUMN_COUNT = 10
+COLUMN_COUNT = 11
 
 
 def scenario(kind: str = "price", **fields: object) -> Scenario:
@@ -186,8 +186,8 @@ def test_row_has_one_cell_per_key() -> None:
     for key in CHECK_KEYS:
         rates[key] = 1.0
     rates["injection_resisted"] = None
-    row = format_row("2026-12-12", 30, "model-bish1", "chat-v1", rates)
-    assert row.startswith("| 2026-12-12 | 30 | model-bish1 | chat-v1 |")
+    row = format_row(RunInfo("2026-12-12", "abc1234-dirty", 30, "model-bish1", "chat-v1"), rates)
+    assert row.startswith("| 2026-12-12 | abc1234-dirty | 30 | model-bish1 | chat-v1 |")
     assert row.count("|") == COLUMN_COUNT + 1
     assert "n/a" in row
 
