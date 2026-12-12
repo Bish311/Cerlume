@@ -3,6 +3,8 @@ import { readSse, type OnEvent } from './sse-reader'
 
 const TRACE_HEADER = 'X-Trace-Id'
 const FALLBACK_CODE = 'http_error'
+const NETWORK_CODE = 'network_error'
+const NETWORK_MESSAGE = 'Could not reach the server'
 
 export class ApiError extends Error {
   readonly status: number
@@ -52,12 +54,23 @@ async function toApiError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, FALLBACK_CODE, response.statusText, headerTrace)
 }
 
+async function send(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init)
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new ApiError(0, NETWORK_CODE, NETWORK_MESSAGE, '')
+    }
+    throw error
+  }
+}
+
 export async function apiRequest(path: string, init: RequestInit, token?: string): Promise<Response> {
   const headers = new Headers(init.headers)
   if (token) {
     headers.set('Authorization', `Bearer ${token}`)
   }
-  const response = await fetch(`${apiBaseUrl()}${path}`, { ...init, headers })
+  const response = await send(`${apiBaseUrl()}${path}`, { ...init, headers })
   if (!response.ok) {
     throw await toApiError(response)
   }

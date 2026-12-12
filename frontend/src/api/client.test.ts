@@ -55,6 +55,23 @@ describe('apiFetch', () => {
   })
 })
 
+describe('network failures', () => {
+  it('maps a failed fetch to a friendly ApiError', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    await expect(apiRequest('/api/products', {})).rejects.toMatchObject({
+      status: 0,
+      code: 'network_error',
+      message: 'Could not reach the server',
+    })
+  })
+
+  it('lets an abort through untouched', async () => {
+    const aborted = new DOMException('aborted', 'AbortError')
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(aborted))
+    await expect(apiRequest('/api/products', {})).rejects.toBe(aborted)
+  })
+})
+
 describe('apiStream', () => {
   it('sends the bearer token and hands each event to the callback', async () => {
     const frames = 'event: step\ndata: {"step":"validate"}\n\nevent: done\ndata: {"product_id":"p1"}\n\n'

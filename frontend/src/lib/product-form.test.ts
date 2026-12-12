@@ -39,6 +39,13 @@ describe('validateValues', () => {
     expect(validateValues({ ...good, inventory: '-1' })).toMatch(/stock/i)
     expect(validateValues({ ...good, title: '  ' })).toMatch(/title/i)
   })
+
+  it('rejects a price or stock above the database limit', () => {
+    expect(validateValues({ ...good, price: '21474836.47' })).toBeNull()
+    expect(validateValues({ ...good, price: '21474836.48' })).toMatch(/price is too large/i)
+    expect(validateValues({ ...good, inventory: '2147483647' })).toBeNull()
+    expect(validateValues({ ...good, inventory: '2147483648' })).toMatch(/stock is too large/i)
+  })
 })
 
 describe('uploadFormData', () => {

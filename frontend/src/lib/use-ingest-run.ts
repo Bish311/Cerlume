@@ -2,14 +2,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { requireToken } from '../api/auth'
 import type { OnEvent } from '../api/sse-reader'
+import { STREAM_CUT_SHORT } from './errors'
+import { useUnauthorizedRedirect } from './use-unauthorized-redirect'
 import { doneProductId, errorMessage, isStepEvent, type IngestSteps } from './ingest-steps'
-
-const CUT_SHORT = 'The connection closed before the server finished'
 
 type Run = (token: string, onEvent: OnEvent) => Promise<void>
 
 export function useIngestRun() {
   const queryClient = useQueryClient()
+  const redirectIfUnauthorized = useUnauthorizedRedirect()
   const [steps, setSteps] = useState<IngestSteps>({})
   const [productId, setProductId] = useState<string | null>(null)
   const [streamError, setStreamError] = useState<string | null>(null)
@@ -32,9 +33,10 @@ export function useIngestRun() {
         }
       })
       if (!outcome.ended) {
-        setStreamError(CUT_SHORT)
+        setStreamError(STREAM_CUT_SHORT)
       }
     },
+    onError: redirectIfUnauthorized,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['products'] })
       await queryClient.invalidateQueries({ queryKey: ['product'] })

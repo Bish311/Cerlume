@@ -2,6 +2,7 @@ import type { Product, ProductPatch } from '../api/types'
 import { formatPriceInput, parsePriceCents } from './format'
 
 const COUNT = /^\d+$/
+const MAX_INT4 = 2_147_483_647
 
 export interface FormValues {
   title: string
@@ -41,11 +42,19 @@ export function validateValues(values: FormValues): string | null {
   if (!values.title.trim()) {
     return 'Enter a title'
   }
-  if (parsePriceCents(values.price) === null) {
+  const price = parsePriceCents(values.price)
+  if (price === null) {
     return 'Enter a price like 129.00'
   }
-  if (parseCount(values.inventory) === null) {
+  if (price > MAX_INT4) {
+    return 'Price is too large'
+  }
+  const stock = parseCount(values.inventory)
+  if (stock === null) {
     return 'Enter the stock as a whole number'
+  }
+  if (stock > MAX_INT4) {
+    return 'Stock is too large'
   }
   return null
 }

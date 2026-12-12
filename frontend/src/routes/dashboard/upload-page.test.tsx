@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEMO_SESSION } from '../../test/fake-supabase'
 import { UploadPage } from './upload-page'
@@ -20,11 +20,19 @@ function frames(): string {
   return `${body}event: done\ndata: {"product_id":"p-new"}\n\n`
 }
 
+function LoginMarker() {
+  const location = useLocation()
+  return <p>{`login ${location.search}`}</p>
+}
+
 function renderPage() {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter>
-        <UploadPage />
+      <MemoryRouter initialEntries={['/dashboard/upload']}>
+        <Routes>
+          <Route path="/dashboard/upload" element={<UploadPage />} />
+          <Route path="/login" element={<LoginMarker />} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -71,6 +79,36 @@ describe('UploadPage', () => {
     fillAndSubmit()
     expect((await screen.findByRole('alert')).textContent).toContain('already in the catalogue')
     expect(screen.queryByRole('link', { name: 'View product' })).toBeNull()
+  })
+
+  it('moves focus to the result when the upload finishes', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(frames())))
+    renderPage()
+    fillAndSubmit()
+    const link = await screen.findByRole('link', { name: 'View product' })
+    expect(document.activeElement).toBe(link.parentElement)
+  })
+
+  it('sends a 401 to the login page and keeps the way back', async () => {
+    const body = { error: 'unauthorized', message: 'invalid or expired token', trace_id: 't3' }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(body, { status: 401 })))
+    renderPage()
+    fillAndSubmit()
+    expect(await screen.findByText('login ?next=%2Fdashboard%2Fupload')).toBeTruthy()
+  })
+
+  it('says so when the server cannot be reached', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    renderPage()
+    fillAndSubmit()
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not reach the server')
+  })
+
+  it('uses a decimal keypad for the price', () => {
+    vi.stubGlobal('fetch', vi.fn())
+    renderPage()
+    expect(screen.getByLabelText('Price (USD)').getAttribute('inputmode')).toBe('decimal')
+    expect(screen.queryByText(/brand cannot be cleared/i)).toBeNull()
   })
 
   it('blocks a submit without a photo', () => {

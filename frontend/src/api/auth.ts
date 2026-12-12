@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
 import { getSupabase } from '../lib/supabase'
@@ -46,7 +46,18 @@ export function useSignIn() {
 }
 
 export function useSignOut() {
-  return useMutation({ mutationFn: () => getSupabase().auth.signOut() })
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      const { error } = await getSupabase().auth.signOut()
+      if (error) {
+        throw error
+      }
+    },
+    onSuccess: () => {
+      queryClient.clear()
+    },
+  })
 }
 
 export async function requireToken(): Promise<string> {

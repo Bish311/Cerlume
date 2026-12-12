@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { requireToken } from './auth'
 import { apiRequest, apiStream } from './client'
+import { useUnauthorizedRedirect } from '../lib/use-unauthorized-redirect'
 import type { OnEvent } from './sse-reader'
 import type { ProductPatch } from './types'
 
@@ -24,11 +25,13 @@ export function patchProduct(
 
 export function useDeleteProduct() {
   const queryClient = useQueryClient()
+  const redirectIfUnauthorized = useUnauthorizedRedirect()
   return useMutation({
     mutationFn: async (id: string) => {
       const token = await requireToken()
       await apiRequest(`/api/products/${encodeURIComponent(id)}`, { method: 'DELETE' }, token)
     },
+    onError: redirectIfUnauthorized,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['products'] }),
   })
 }

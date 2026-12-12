@@ -1,5 +1,6 @@
 import { useState, type SyntheticEvent } from 'react'
 import { useParams } from 'react-router'
+import { useSession } from '../../api/auth'
 import { patchProduct } from '../../api/dashboard'
 import { useProduct } from '../../api/products'
 import type { Product } from '../../api/types'
@@ -7,9 +8,11 @@ import { ProductFields } from '../../components/product-fields'
 import { RunStatus } from '../../components/run-status'
 import { ViewState } from '../../components/view-state'
 import { buildPatch, validateValues, valuesFromProduct, type FormValues } from '../../lib/product-form'
+import { canModify } from '../../lib/ownership'
 import { useIngestRun } from '../../lib/use-ingest-run'
 
 const NOTHING_CHANGED = 'Nothing changed'
+const NOT_OWNER = 'You can only edit your own products.'
 
 function EditForm({ product }: { product: Product }) {
   const [values, setValues] = useState<FormValues>(() => valuesFromProduct(product))
@@ -58,9 +61,18 @@ function EditForm({ product }: { product: Product }) {
 export function EditPage() {
   const { id = '' } = useParams()
   const query = useProduct(id)
+  const { session, loading } = useSession()
   return (
     <ViewState query={query} empty="Product not found" isEmpty={() => false}>
-      {(product) => <EditForm product={product} />}
+      {(product) => {
+        if (loading) {
+          return <p role="status" className="py-12 text-center text-muted">Loading...</p>
+        }
+        if (!session || !canModify(session.user, product)) {
+          return <p role="alert" className="py-12 text-center text-muted">{NOT_OWNER}</p>
+        }
+        return <EditForm product={product} />
+      }}
     </ViewState>
   )
 }

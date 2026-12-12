@@ -59,6 +59,7 @@ export function ProductsPage() {
                         {confirming === product.id ? (
                           <button
                             type="button"
+                            disabled={remove.isPending}
                             onClick={() => {
                               remove.mutate(product.id)
                               setConfirming(null)
@@ -70,6 +71,7 @@ export function ProductsPage() {
                         ) : (
                           <button
                             type="button"
+                            disabled={remove.isPending}
                             aria-label={`Delete ${product.title}`}
                             onClick={() => {
                               setConfirming(product.id)

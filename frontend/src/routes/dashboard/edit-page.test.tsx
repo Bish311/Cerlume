@@ -3,12 +3,14 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Product } from '../../api/types'
-import { ADMIN_SESSION } from '../../test/fake-supabase'
+import { ADMIN_SESSION, DEMO_SESSION } from '../../test/fake-supabase'
 import { EditPage } from './edit-page'
+
+let session: unknown = ADMIN_SESSION
 
 vi.mock('../../lib/supabase', async () => {
   const { fakeSupabase } = await import('../../test/fake-supabase')
-  return { getSupabase: () => fakeSupabase(ADMIN_SESSION) }
+  return { getSupabase: () => fakeSupabase(session) }
 })
 
 const PRODUCT = {
@@ -19,6 +21,7 @@ const PRODUCT = {
   inventory_count: 3,
   details: null,
   description: 'A low chair.',
+  created_by: 'someone-else',
 } as Product
 
 let stub = vi.fn()
@@ -43,6 +46,7 @@ function renderPage() {
 }
 
 beforeEach(() => {
+  session = ADMIN_SESSION
   vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000')
 })
 
@@ -66,6 +70,7 @@ describe('EditPage', () => {
     expect((await screen.findByRole('link', { name: 'View product' })).getAttribute('href')).toBe('/p/p1')
     expect(patchBody()).toEqual({ price_cents: 99900 })
     expect(screen.queryByText(/: running$/)).toBeNull()
+    expect(screen.queryByRole('list', { name: 'Progress' })).toBeNull()
   })
 
   it('shows the steps of a title edit', async () => {
@@ -76,6 +81,34 @@ describe('EditPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     expect(await screen.findByText('Embed: done')).toBeTruthy()
     expect(patchBody()).toEqual({ title: 'Bish1 oak chair' })
+  })
+
+  it('moves focus to the result once the save finishes', async () => {
+    respond('event: done\ndata: {"product_id":"p1"}\n\n')
+    renderPage()
+    fireEvent.change(await screen.findByLabelText('Price (USD)'), { target: { value: '999.00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    const link = await screen.findByRole('link', { name: 'View product' })
+    expect(document.activeElement).toBe(link.parentElement)
+  })
+
+  it('shows a notice instead of the form to a non-owner', async () => {
+    session = DEMO_SESSION
+    respond('')
+    renderPage()
+    expect(await screen.findByText(/only edit your own products/i)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull()
+  })
+
+  it('lets a demo user edit their own product and hints that brand sticks', async () => {
+    session = DEMO_SESSION
+    respond('')
+    stub = vi.fn(() => Promise.resolve(Response.json({ ...PRODUCT, created_by: 'demo-id' })))
+    vi.stubGlobal('fetch', stub)
+    renderPage()
+    expect(await screen.findByRole('button', { name: 'Save changes' })).toBeTruthy()
+    expect(screen.getByText(/brand cannot be cleared/i)).toBeTruthy()
+    expect(screen.getByLabelText('Price (USD)').getAttribute('inputmode')).toBe('decimal')
   })
 
   it('does not call the server when nothing changed', async () => {

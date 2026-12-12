@@ -25,13 +25,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
+function isOneOf(options: readonly string[], value: unknown): boolean {
+  for (const option of options) {
+    if (option === value) {
+      return true
+    }
+  }
+  return false
+}
+
 export function isStepEvent(value: unknown): value is StepEvent {
   return (
     isRecord(value) &&
-    typeof value.step === 'string' &&
-    STEP_ORDER.some((name) => name === value.step) &&
-    typeof value.status === 'string' &&
-    STATUSES.some((status) => status === value.status) &&
+    isOneOf(STEP_ORDER, value.step) &&
+    isOneOf(STATUSES, value.status) &&
     typeof value.detail === 'string'
   )
 }

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Product } from '../../api/types'
 import { ADMIN_SESSION, DEMO_SESSION } from '../../test/fake-supabase'
@@ -42,8 +42,11 @@ function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
-        <ProductsPage />
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <Routes>
+          <Route path="/dashboard" element={<ProductsPage />} />
+          <Route path="/login" element={<p>login page</p>} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -68,6 +71,40 @@ afterEach(() => {
 })
 
 describe('ProductsPage', () => {
+  it('disables delete while a delete is in flight', async () => {
+    session = ADMIN_SESSION
+    fetchStub = vi.fn((_url: string, init?: RequestInit) =>
+      init?.method === 'DELETE'
+        ? new Promise<Response>(() => undefined)
+        : Promise.resolve(Response.json({ items: ROWS, total: 2 })),
+    )
+    vi.stubGlobal('fetch', fetchStub)
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Bish1 own chair' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }))
+    await vi.waitFor(() => {
+      const buttons = screen.getAllByRole('button', { name: /^Delete/ })
+      expect(buttons.every((button) => button.hasAttribute('disabled'))).toBe(true)
+    })
+  })
+
+  it('sends a 401 on delete to the login page', async () => {
+    session = ADMIN_SESSION
+    const body = { error: 'unauthorized', message: 'invalid or expired token', trace_id: 't4' }
+    fetchStub = vi.fn((_url: string, init?: RequestInit) =>
+      Promise.resolve(
+        init?.method === 'DELETE'
+          ? Response.json(body, { status: 401 })
+          : Response.json({ items: ROWS, total: 2 }),
+      ),
+    )
+    vi.stubGlobal('fetch', fetchStub)
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Bish1 own chair' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }))
+    expect(await screen.findByText('login page')).toBeTruthy()
+  })
+
   it('shows edit and delete only on the demo user own rows', async () => {
     session = DEMO_SESSION
     renderPage()
