@@ -1,7 +1,8 @@
 from app.core.config import Settings
 from app.core.errors import EvalFailure
 from app.core.llm_types import JsonRequest, LlmClient
-from app.search.schemas import MAX_QUERY_CHARS, NUL_CHARACTER
+from app.core.text import NUL_CHARACTER
+from app.search.schemas import MAX_QUERY_CHARS
 from eval.prompts import PARAPHRASE_PROMPT_VERSION, build_paraphrase_messages
 from eval.schemas import PARAPHRASE_JSON_SCHEMA, ParaphraseOutput
 

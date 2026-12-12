@@ -332,6 +332,38 @@ async def test_invalid_patch_is_422(
     assert response.json()["error"] == "invalid_request"
 
 
+@pytest.mark.parametrize("field", ["title", "brand"])
+async def test_upload_text_with_nul_is_422_before_any_llm_call(
+    field: str, settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    form = upload_form()
+    form[field] = "Bish1\x00 Table"
+    files = {"image": ("table.png", colour_image(1), "image/png")}
+    llm = FakeLlm(enrich_script(enrichment()))
+    async with api_client(settings, pool, llm) as api:
+        response = await api.client.post(
+            UPLOAD_PATH, files=files, data=form, headers=demo_headers()
+        )
+    assert response.status_code == UNPROCESSABLE
+    assert response.json()["error"] == "invalid_request"
+    assert llm.calls == []
+
+
+@pytest.mark.parametrize("field", ["title", "brand", "details", "description"])
+async def test_patch_text_with_nul_is_422_before_any_llm_call(
+    field: str, settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    product_id = await insert_fixture_product(pool, created_by=DEMO_ID)
+    llm = FakeLlm()
+    async with api_client(settings, pool, llm) as api:
+        response = await api.client.patch(
+            f"/api/products/{product_id}", json={field: "Bish1\x00"}, headers=demo_headers()
+        )
+    assert response.status_code == UNPROCESSABLE
+    assert response.json()["error"] == "invalid_request"
+    assert llm.calls == []
+
+
 async def test_patch_missing_product_is_json_404(
     settings: Settings, pool: asyncpg.Pool, redis: RedisClient
 ) -> None:
