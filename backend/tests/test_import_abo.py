@@ -1,4 +1,4 @@
-import logging
+from dataclasses import replace
 from pathlib import Path
 
 import asyncpg
@@ -12,7 +12,13 @@ from scripts.abo_importer import ImportReport, import_items
 from scripts.abo_listings import AboItem
 from scripts.import_abo import count_by_type, env_file_for
 from tests.fakes import FakeLlm
-from tests.import_support import FakeDownloader, abo_item, png_for
+from tests.import_support import (
+    FakeDownloader,
+    Recorder,
+    TraceRecordingDownloader,
+    abo_item,
+    png_for,
+)
 from tests.ingest_support import RecordingLlm, build_deps, enrich_script, enrichment
 
 ITEM_COUNT = 3
@@ -23,15 +29,6 @@ TRACE_PREFIX = "import-"
 JPEG_HEAD = b"\xff\xd8\xff\xe0 rest"
 WEBP_HEAD = b"RIFF\x10\x00\x00\x00WEBPVP8 "
 PNG_HEAD = b"\x89PNG\r\n\x1a\n rest"
-
-
-class Recorder(logging.Handler):
-    def __init__(self) -> None:
-        super().__init__()
-        self.messages: list[str] = []
-
-    def emit(self, record: logging.LogRecord) -> None:
-        self.messages.append(record.getMessage())
 
 
 class BrokenDownloader(FakeDownloader):
@@ -174,3 +171,47 @@ def test_cloud_target_requires_its_env_file(tmp_path: Path) -> None:
 
 def test_local_target_may_use_environment_only(tmp_path: Path) -> None:
     assert env_file_for("local", tmp_path) == tmp_path / "local" / ".env"
+
+
+async def test_trace_id_is_set_before_the_download(settings: Settings, pool: asyncpg.Pool) -> None:
+    items = [abo_item(1)]
+    downloader = TraceRecordingDownloader(items)
+    await import_items(build_deps(settings, pool, happy_llm(1)), items, downloader)
+    image_traces = downloader.traces[1:]
+    assert len(image_traces) == SINGLE
+    assert image_traces[0].startswith(TRACE_PREFIX)
+
+
+async def test_budget_stop_still_reports_final_progress(
+    settings: Settings, pool: asyncpg.Pool
+) -> None:
+    items = three_items()
+    llm = FakeLlm(enrich_script(BudgetExceeded("daily budget spent")))
+    recorder = Recorder()
+    logger = get_logger("scripts.abo_importer")
+    logger.addHandler(recorder)
+    try:
+        await import_items(
+            build_deps(settings, pool, llm), items, FakeDownloader(items), concurrency=1
+        )
+    finally:
+        logger.removeHandler(recorder)
+    assert f"processed {ITEM_COUNT} of {ITEM_COUNT} items" in recorder.messages
+
+
+async def test_insert_race_on_source_counts_as_skipped(
+    settings: Settings, pool: asyncpg.Pool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = [abo_item(1)]
+    await import_items(build_deps(settings, pool, happy_llm(1)), first, FakeDownloader(first))
+    twin = [replace(abo_item(1), main_image_id="img2")]
+
+    async def never_found(conn: object, source: str, source_id: str) -> None:
+        return None
+
+    monkeypatch.setattr("scripts.abo_importer.find_id_by_source", never_found)
+    report = await import_items(
+        build_deps(settings, pool, happy_llm(1)), twin, FakeDownloader(twin)
+    )
+    assert report == ImportReport(0, 1, [])
+    assert await abo_rows(pool) == SINGLE

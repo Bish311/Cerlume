@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Protocol
 from urllib.parse import urlparse
+from uuid import uuid4
 
 import httpx
 
@@ -29,25 +30,44 @@ class Downloader(Protocol):
 
 class HttpDownloader:
     def __init__(self, cache_dir: Path, transport: httpx.BaseTransport | None = None) -> None:
-        self._cache_dir = cache_dir
-        self._transport = transport
+        self._cache_dir = cache_dir.resolve()
+        self._client = httpx.Client(transport=transport, timeout=DOWNLOAD_TIMEOUT_S)
+
+    def __enter__(self) -> "HttpDownloader":
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        self._client.close()
 
     def fetch(self, url: str) -> bytes:
-        target = self._cache_dir / urlparse(url).path.lstrip("/")
+        target = (self._cache_dir / urlparse(url).path.lstrip("/")).resolve()
+        if not target.is_relative_to(self._cache_dir):
+            raise StorageFailure(f"refusing to cache {url} outside the cache directory")
         if target.is_file():
             return target.read_bytes()
         try:
-            with httpx.Client(transport=self._transport, timeout=DOWNLOAD_TIMEOUT_S) as client:
-                response = client.get(url)
-                response.raise_for_status()
+            response = self._client.get(url)
+            response.raise_for_status()
         except httpx.HTTPError as error:
             raise StorageFailure(f"could not download {url}: {error}") from error
-        target.parent.mkdir(parents=True, exist_ok=True)
-        partial = target.with_name(target.name + PARTIAL_SUFFIX)
-        partial.write_bytes(response.content)
-        partial.replace(target)
+        store(target, response.content)
         logger.info("downloaded %s", url)
         return response.content
+
+
+def store(target: Path, content: bytes) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    partial = target.with_name(f"{target.name}.{uuid4().hex}{PARTIAL_SUFFIX}")
+    partial.write_bytes(content)
+    try:
+        partial.replace(target)
+    except OSError as error:
+        partial.unlink(missing_ok=True)
+        if not target.is_file():
+            raise StorageFailure(f"could not store {target}: {error}") from error
 
 
 def listings_lines(downloader: Downloader) -> Iterable[str]:

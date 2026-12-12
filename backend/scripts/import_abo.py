@@ -2,15 +2,17 @@ import argparse
 import asyncio
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 
-from app.core.config import Settings
+from pydantic import ValidationError
+
 from app.core.errors import CerlumeError, NotFound
 from app.core.logging import get_logger
 from scripts.abo_deps import open_deps
 from scripts.abo_download import HttpDownloader, listings_lines
 from scripts.abo_importer import ImportReport, import_items
 from scripts.abo_listings import AboItem, select_items
+from scripts.abo_settings import invalid_fields, load_settings
 
 Target = Literal["local", "cloud"]
 TARGETS: tuple[Target, ...] = ("local", "cloud")
@@ -19,12 +21,11 @@ ENV_ROOT = BACKEND_DIR / "env"
 DEFAULT_CACHE_DIR = BACKEND_DIR.parents[1] / "cerlume-data" / "abo"
 DEFAULT_LIMIT = 1000
 ENV_FILE_NAME = ".env"
-ENV_FILE_OPTION = "_env_file"
 
 logger = get_logger(__name__)
 
 
-def env_file_for(target: Target, root: Path = ENV_ROOT) -> Path:
+def env_file_for(target: Target, root: Path) -> Path:
     path = root / target / ENV_FILE_NAME
     if target == "cloud" and not path.is_file():
         raise NotFound(f"cloud import needs {path}, which does not exist")
@@ -48,16 +49,15 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
 
 
 async def run(target: Target, limit: int, dry_run: bool, cache_dir: Path) -> ImportReport:
-    env_file = env_file_for(target)
-    downloader = HttpDownloader(cache_dir)
-    items = await asyncio.to_thread(select_items, listings_lines(downloader), limit)
-    logger.info("selected %d items: %s", len(items), count_by_type(items))
-    if dry_run:
-        return ImportReport()
-    options: dict[str, Any] = {ENV_FILE_OPTION: env_file if env_file.is_file() else None}
-    settings = Settings(**options)
-    async with open_deps(settings) as deps:
-        return await import_items(deps, items, downloader)
+    env_file = env_file_for(target, ENV_ROOT)
+    settings = None if dry_run else load_settings(env_file)
+    with HttpDownloader(cache_dir) as downloader:
+        items = await asyncio.to_thread(select_items, listings_lines(downloader), limit)
+        logger.info("selected %d items: %s", len(items), count_by_type(items))
+        if settings is None:
+            return ImportReport()
+        async with open_deps(settings) as deps:
+            return await import_items(deps, items, downloader)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -66,6 +66,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         report = asyncio.run(run(args.target, args.limit, args.dry_run, args.cache_dir))
     except CerlumeError as error:
         logger.error("import aborted: %s", error)
+        return 1
+    except ValidationError as error:
+        logger.error("invalid settings, check these fields: %s", invalid_fields(error))
         return 1
     logger.info(
         "imported %d, skipped %d, failed %s, not attempted %d",

@@ -1,10 +1,12 @@
 import csv
 import gzip
 import io
+import logging
 from hashlib import sha256
 
 from PIL import Image
 
+from app.core.logging import trace_id_var
 from scripts.abo_download import IMAGES_INDEX_URL, image_url
 from scripts.abo_listings import AboItem
 
@@ -58,3 +60,22 @@ class FakeDownloader:
         if url in self.failures:
             raise self.failures[url]
         return png_for(url)
+
+
+class Recorder(logging.Handler):
+    def __init__(self) -> None:
+        super().__init__()
+        self.messages: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.messages.append(record.getMessage())
+
+
+class TraceRecordingDownloader(FakeDownloader):
+    def __init__(self, items: list[AboItem]) -> None:
+        super().__init__(items)
+        self.traces: list[str] = []
+
+    def fetch(self, url: str) -> bytes:
+        self.traces.append(trace_id_var.get())
+        return super().fetch(url)

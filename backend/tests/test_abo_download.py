@@ -71,9 +71,9 @@ def test_image_url_for_unknown_image_raises_not_found() -> None:
 
 def test_http_downloader_caches_by_url_path(tmp_path: Path) -> None:
     transport = Transport()
-    downloader = HttpDownloader(tmp_path, httpx.MockTransport(transport.handle))
-    first = downloader.fetch(IMAGE_URL)
-    second = downloader.fetch(IMAGE_URL)
+    with HttpDownloader(tmp_path, httpx.MockTransport(transport.handle)) as downloader:
+        first = downloader.fetch(IMAGE_URL)
+        second = downloader.fetch(IMAGE_URL)
     assert first == second == b"image-bytes"
     assert transport.hits == 1
     assert (tmp_path / "images" / "original" / "aa" / "pic.jpg").read_bytes() == first
@@ -81,14 +81,62 @@ def test_http_downloader_caches_by_url_path(tmp_path: Path) -> None:
 
 def test_http_downloader_reuses_cache_across_instances(tmp_path: Path) -> None:
     transport = Transport()
-    HttpDownloader(tmp_path, httpx.MockTransport(transport.handle)).fetch(IMAGE_URL)
-    HttpDownloader(tmp_path, httpx.MockTransport(transport.handle)).fetch(IMAGE_URL)
+    for _ in range(2):
+        with HttpDownloader(tmp_path, httpx.MockTransport(transport.handle)) as downloader:
+            downloader.fetch(IMAGE_URL)
     assert transport.hits == 1
 
 
 def test_http_error_raises_storage_failure_and_caches_nothing(tmp_path: Path) -> None:
     transport = Transport(MISSING_STATUS)
-    downloader = HttpDownloader(tmp_path, httpx.MockTransport(transport.handle))
-    with pytest.raises(StorageFailure):
+    with (
+        HttpDownloader(tmp_path, httpx.MockTransport(transport.handle)) as downloader,
+        pytest.raises(StorageFailure),
+    ):
         downloader.fetch(IMAGE_URL)
     assert list(tmp_path.rglob("*.jpg")) == []
+
+
+def test_path_escaping_the_cache_is_refused_before_any_request(tmp_path: Path) -> None:
+    transport = Transport()
+    cache = tmp_path / "cache"
+    with (
+        HttpDownloader(cache, httpx.MockTransport(transport.handle)) as downloader,
+        pytest.raises(StorageFailure),
+    ):
+        downloader.fetch(ABO_BASE_URL + "../../escape.txt")
+    assert transport.hits == 0
+    assert not (tmp_path / "escape.txt").exists()
+
+
+def test_lost_replace_race_is_a_success_when_the_file_exists(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    transport = Transport()
+    winner = tmp_path / "images" / "original" / "aa" / "pic.jpg"
+
+    def lose_race(self: Path, target: Path) -> Path:
+        winner.write_bytes(b"image-bytes")
+        raise PermissionError("held open by another reader")
+
+    monkeypatch.setattr(Path, "replace", lose_race)
+    with HttpDownloader(tmp_path, httpx.MockTransport(transport.handle)) as downloader:
+        assert downloader.fetch(IMAGE_URL) == b"image-bytes"
+    assert list(tmp_path.rglob("*.part")) == []
+
+
+def test_failed_replace_without_a_final_file_raises_storage_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    transport = Transport()
+
+    def always_fail(self: Path, target: Path) -> Path:
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr(Path, "replace", always_fail)
+    with (
+        HttpDownloader(tmp_path, httpx.MockTransport(transport.handle)) as downloader,
+        pytest.raises(StorageFailure),
+    ):
+        downloader.fetch(IMAGE_URL)
+    assert list(tmp_path.rglob("*.part")) == []

@@ -16,6 +16,7 @@ from scripts.abo_listings import AboItem, price_and_stock
 IMPORT_CONCURRENCY = 8
 PROGRESS_EVERY = 25
 SOURCE = "abo"
+TRACE_HEX_CHARS = 8
 logger = get_logger(__name__)
 
 
@@ -43,13 +44,14 @@ class Importer:
         async with gate:
             if self.out_of_budget.is_set():
                 self.report.not_attempted.append(item.item_id)
-                return
-            await self.guarded(item)
+            else:
+                await self.guarded(item)
             self.processed += 1
             if self.processed % PROGRESS_EVERY == 0 or self.processed == self.total:
                 logger.info("processed %d of %d items", self.processed, self.total)
 
     async def guarded(self, item: AboItem) -> None:
+        trace_id_var.set(f"import-{item.item_id}-{uuid4().hex[:TRACE_HEX_CHARS]}")
         try:
             await self.attempt(item)
         except BudgetExceeded:
@@ -83,7 +85,6 @@ class Importer:
             source_id=item.item_id,
             known=item.known,
         )
-        trace_id_var.set(f"import-{item.item_id}-{uuid4().hex[:8]}")
         async for _ in run_ingest(self.deps, data, "create"):
             pass
         self.report.imported += 1
