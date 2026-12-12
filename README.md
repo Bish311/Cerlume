@@ -166,7 +166,7 @@ The grounding guarantee: a reply may only contain product references, prices and
 - it states a price that does not match the price of the product cited in the same sentence (or, with no citation, any price returned this turn);
 - it states a stock count, such as "5 left" or "12 units".
 
-On a rejection the graph asks the model once to correct the draft. If the second draft also fails, the user gets a fixed fallback message and no product references. A price or stock figure that did not come from a tool result is never shown.
+On a rejection the graph asks the model once to correct the draft. If the second draft also fails, the user gets a fixed fallback message and no product references. The check catches prices written as `$45`, `45 dollars`, `USD 45`, `€45`, `£45` and `₹45`, and stock counts such as "only 3 left". It does not yet catch every form (for example `45€`, `Rs 500`, `$5k` or "3 available"), or a product named by title without a reference.
 
 This is a check on the text of the reply. It does not check that the products fit the question, and it does not check descriptions in free text.
 
@@ -183,10 +183,11 @@ Assistant eval (`backend/eval/assistant_results.md`, 32 scripted scenarios, dete
 You need Docker, Node 22, `uv`, and an [OpenRouter](https://openrouter.ai) API key.
 
 1. **Database.** From the repo root, run `npx supabase start`. It applies the SQL in `supabase/migrations/` and starts Postgres on port 54322, Supabase Auth on 54321 and Studio on 54323. `npx supabase status` prints the connection URL and keys.
-2. **Backend env.** Copy `backend/.env.example` to `backend/.env` and fill it in. The required values are `DATABASE_URL`, `OPENROUTER_API_KEY`, `LOCAL_STORAGE_DIR`, `PUBLIC_IMAGE_BASE_URL`, `SUPABASE_URL` and `CORS_ORIGINS`. The rest have defaults or are optional (R2 keys, demo user, reset secret). The API container reaches the host database through `host.docker.internal`, so use that host in `DATABASE_URL`. Compose sets `REDIS_URL`, `OTEL_ENDPOINT` and `LOCAL_STORAGE_DIR` for the container, and bind-mounts `../cerlume-data/images` (next to the repo folder) onto that directory. The API serves product images from there, and the importer in step 5 writes to the same host folder.
+2. **Backend env.** Copy `backend/.env.example` to `backend/.env` and fill it in. The required values are `DATABASE_URL`, `OPENROUTER_API_KEY`, `LOCAL_STORAGE_DIR`, `PUBLIC_IMAGE_BASE_URL`, `SUPABASE_URL` and `CORS_ORIGINS`. The rest have defaults or are optional (R2 keys, demo user, reset secret). The API container reaches the host through `host.docker.internal`, so use that host in both `DATABASE_URL` and `SUPABASE_URL` (for example `http://host.docker.internal:54321`). With `127.0.0.1` in `SUPABASE_URL` the container cannot fetch the token signing keys and every signed-in request returns 401. Compose sets `REDIS_URL`, `OTEL_ENDPOINT` and `LOCAL_STORAGE_DIR` for the container, and bind-mounts `../cerlume-data/images` (next to the repo folder) onto that directory. Create that folder before the first `docker compose up`. On Linux, make it writable by uid 10001 (`sudo chown 10001 ../cerlume-data/images`), the user the API container runs as. The API serves product images from there, and the importer in step 6 writes to the same host folder.
    Then copy `backend/env/local/.env.example` to `backend/env/local/.env` for the importer. It runs on the host, so use `localhost` (for example `localhost:54322`) in its `DATABASE_URL`, not `host.docker.internal`. Set its `LOCAL_STORAGE_DIR` to the absolute path of that `cerlume-data/images` folder and `PUBLIC_IMAGE_BASE_URL` to `http://localhost:8080/images`. If the two env files point at different folders, product images show as broken.
-3. **Services.** Run `docker compose up`. This starts the API on `localhost:8080` (change with `API_PORT`), Redis, and Phoenix. Phoenix shows traces at `http://localhost:6006`. Health check: `http://localhost:8080/api/health`.
-4. **Frontend.** Copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_API_BASE_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (`VITE_DEMO_EMAIL` and `VITE_DEMO_PASSWORD` are optional demo login values). Then:
+3. **Users.** In Supabase Studio (`http://localhost:54323`), under Authentication, add two users: an admin and a demo account. For each, set `app_metadata` to `{"role": "admin"}` or `{"role": "demo"}` (SQL editor: `update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}' where email = '<admin email>';`). Put the demo user's id in `DEMO_USER_ID` in `backend/.env`. Without a role, every dashboard call returns 403.
+4. **Services.** Run `docker compose up`. This starts the API on `localhost:8080` (change with `API_PORT`), Redis, and Phoenix. Phoenix shows traces at `http://localhost:6006`. Health check: `http://localhost:8080/api/health`.
+5. **Frontend.** Copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_API_BASE_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (`VITE_DEMO_EMAIL` and `VITE_DEMO_PASSWORD` are optional demo login values). Then:
 
    ```
    cd frontend
@@ -194,7 +195,7 @@ You need Docker, Node 22, `uv`, and an [OpenRouter](https://openrouter.ai) API k
    ```
 
    Vite serves the app on `http://localhost:5173`. Put that origin in `CORS_ORIGINS`.
-5. **Catalogue data.** An empty database returns no results. The importer reads `backend/env/local/.env` and downloads the dataset files it needs:
+6. **Catalogue data.** An empty database returns no results. The importer reads `backend/env/local/.env` and downloads the dataset files it needs:
 
    ```
    cd backend
