@@ -1,3 +1,4 @@
+import asyncio
 import time
 from collections.abc import Callable
 from datetime import date
@@ -65,7 +66,15 @@ class CallLog:
             raise
         finally:
             latency_ms = round((time.monotonic() - started) * MS_PER_S)
-            await self._record(build_call_row(spec, meta, latency_ms, error))
+            await self._record_protected(build_call_row(spec, meta, latency_ms, error))
+
+    async def _record_protected(self, row: LlmCallRow) -> None:
+        task = asyncio.ensure_future(self._record(row))
+        try:
+            await asyncio.shield(task)
+        except asyncio.CancelledError:
+            await asyncio.shield(task)
+            raise
 
     async def _record(self, row: LlmCallRow) -> None:
         try:
