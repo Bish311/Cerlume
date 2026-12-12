@@ -6,6 +6,7 @@ import pytest
 
 from scripts import import_abo
 from scripts.abo_download import LISTING_SHARDS, LISTING_URL
+from scripts.abo_report import ImportReport
 from tests.import_support import Recorder
 
 SECRET_VALUE = "bishwayan2-secret-dim"
@@ -102,3 +103,20 @@ def test_local_import_without_env_file_exits_one_without_touching_anything(
         import_abo.logger.removeHandler(recorder)
     assert code == 1
     assert "does not exist" in " ".join(recorder.messages)
+
+
+def run_with_report(report: ImportReport, monkeypatch: pytest.MonkeyPatch) -> int:
+    async def fake_run(*args: object) -> ImportReport:
+        return report
+
+    monkeypatch.setattr(import_abo, "run", fake_run)
+    return import_abo.main(["--target", "local", "--dry-run"])
+
+
+def test_rejections_alone_exit_zero(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert run_with_report(ImportReport(2, 0, [], [], ["B0Bish1"]), monkeypatch) == 0
+
+
+def test_failures_and_unattempted_items_still_exit_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert run_with_report(ImportReport(0, 0, ["B0Bish1"], [], ["B0Bish2"]), monkeypatch) == 1
+    assert run_with_report(ImportReport(0, 0, [], ["B0Bish1"]), monkeypatch) == 1

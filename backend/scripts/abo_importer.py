@@ -1,17 +1,24 @@
 import asyncio
 from collections.abc import Awaitable
-from dataclasses import dataclass, field
 from uuid import uuid4
 
 from app.catalog.repo import find_id_by_source
 from app.core.deps import AppDeps
-from app.core.errors import BudgetExceeded, CerlumeError, DuplicateImage, DuplicateSource
+from app.core.errors import (
+    BudgetExceeded,
+    CerlumeError,
+    DuplicateImage,
+    DuplicateSource,
+    NotAProduct,
+    UnsupportedImage,
+)
 from app.core.logging import get_logger, trace_id_var
 from app.ingestion.graph import run_ingest
 from app.ingestion.schemas import IngestInput
 from scripts.abo_download import Downloader, image_url, images_index
 from scripts.abo_image import sniff_content_type
 from scripts.abo_listings import AboItem
+from scripts.abo_report import ImportReport
 from scripts.abo_select import price_and_stock
 
 IMPORT_CONCURRENCY = 8
@@ -19,14 +26,6 @@ PROGRESS_EVERY = 25
 SOURCE = "abo"
 TRACE_HEX_CHARS = 8
 logger = get_logger(__name__)
-
-
-@dataclass
-class ImportReport:
-    imported: int = 0
-    skipped: int = 0
-    failed: list[str] = field(default_factory=list[str])
-    not_attempted: list[str] = field(default_factory=list[str])
 
 
 class Importer:
@@ -61,6 +60,9 @@ class Importer:
             logger.warning("daily budget spent, stopping at %s", item.item_id)
         except (DuplicateImage, DuplicateSource):
             self.report.skipped += 1
+        except (NotAProduct, UnsupportedImage) as error:
+            self.report.rejected.append(item.item_id)
+            logger.info("rejected %s: %s", item.item_id, error.code)
         except CerlumeError as error:
             self.report.failed.append(item.item_id)
             logger.warning("failed %s: %s: %s", item.item_id, error.code, error)

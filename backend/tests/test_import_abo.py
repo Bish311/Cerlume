@@ -8,8 +8,9 @@ from app.core.config import Settings
 from app.core.errors import BudgetExceeded, NotFound, StorageFailure
 from app.core.logging import get_logger
 from scripts.abo_image import sniff_content_type
-from scripts.abo_importer import ImportReport, import_items
+from scripts.abo_importer import import_items
 from scripts.abo_listings import AboItem
+from scripts.abo_report import ImportReport
 from scripts.import_abo import count_by_type, env_file_for
 from tests.fakes import FakeLlm
 from tests.import_support import (
@@ -94,19 +95,33 @@ async def test_duplicate_image_counts_as_skipped(settings: Settings, pool: async
     assert report == ImportReport(1, 1, [])
 
 
-async def test_not_a_product_counts_as_failed(settings: Settings, pool: asyncpg.Pool) -> None:
+async def test_not_a_product_is_rejected_not_failed(settings: Settings, pool: asyncpg.Pool) -> None:
     items = [abo_item(1)]
     llm = FakeLlm(enrich_script(enrichment(is_product=False)))
     report = await import_items(build_deps(settings, pool, llm), items, FakeDownloader(items))
-    assert report == ImportReport(0, 0, ["B0Bish1"])
+    assert report == ImportReport(0, 0, [], [], ["B0Bish1"])
+    assert report.failed == []
 
 
-async def test_unreadable_image_counts_as_failed(settings: Settings, pool: asyncpg.Pool) -> None:
+async def test_unreadable_image_is_rejected_not_failed(
+    settings: Settings, pool: asyncpg.Pool
+) -> None:
     items = [abo_item(1)]
     report = await import_items(
         build_deps(settings, pool, happy_llm(1)), items, BrokenDownloader(items)
     )
-    assert report == ImportReport(0, 0, ["B0Bish1"])
+    assert report == ImportReport(0, 0, [], [], ["B0Bish1"])
+
+
+async def test_rejections_do_not_stop_the_other_items(
+    settings: Settings, pool: asyncpg.Pool
+) -> None:
+    items = three_items()
+    llm = FakeLlm(enrich_script(enrichment(), enrichment(is_product=False), enrichment()))
+    report = await import_items(
+        build_deps(settings, pool, llm), items, FakeDownloader(items), concurrency=1
+    )
+    assert report == ImportReport(2, 0, [], [], ["B0Bish2"])
 
 
 async def test_budget_exceeded_stops_the_run(settings: Settings, pool: asyncpg.Pool) -> None:
