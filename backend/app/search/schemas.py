@@ -1,0 +1,79 @@
+from typing import Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
+
+from app.catalog.schemas import MAX_INT4, Product
+from app.ingestion.vocab import CATEGORY, COLOUR, MATERIAL, SHAPE, STYLE
+
+MAX_QUERY_CHARS = 300
+INVERTED_PRICE_MESSAGE = "price_min_cents must not exceed price_max_cents"
+UNKNOWN_VALUE_MESSAGE = "value is not in the vocabulary"
+VOCAB_BY_FIELD: dict[str, tuple[str, ...]] = {
+    "category": CATEGORY,
+    "colour": COLOUR,
+    "material": MATERIAL,
+    "style": STYLE,
+    "shape": SHAPE,
+}
+
+SearchConfig = Literal["vector_only", "hybrid", "hybrid_parser"]
+
+
+class SearchFilters(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    category: str | None = None
+    colour: str | None = None
+    material: str | None = None
+    style: str | None = None
+    shape: str | None = None
+    price_min_cents: int | None = Field(default=None, ge=0, le=MAX_INT4)
+    price_max_cents: int | None = Field(default=None, ge=0, le=MAX_INT4)
+    in_stock: bool | None = None
+
+    @field_validator("category", "colour", "material", "style", "shape")
+    @classmethod
+    def in_vocab(cls, value: str | None, info: ValidationInfo) -> str | None:
+        if value is None:
+            return None
+        if info.field_name is None or value not in VOCAB_BY_FIELD[info.field_name]:
+            raise ValueError(UNKNOWN_VALUE_MESSAGE)
+        return value
+
+    @model_validator(mode="after")
+    def ordered_price_bounds(self) -> Self:
+        low, high = self.price_min_cents, self.price_max_cents
+        if low is not None and high is not None and low > high:
+            raise ValueError(INVERTED_PRICE_MESSAGE)
+        return self
+
+
+class ParsedQuery(SearchFilters):
+    text: str
+
+
+class SearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str | None = Field(default=None, max_length=MAX_QUERY_CHARS)
+    image: bytes | None = None
+    filters: SearchFilters = Field(default_factory=SearchFilters)
+    config: SearchConfig = "hybrid_parser"
+    session_id: str | None = None
+
+
+class SearchHit(BaseModel):
+    product: Product
+    score: float
+
+
+class SearchResponse(BaseModel):
+    hits: list[SearchHit]
+    parsed: SearchFilters
+    relaxed: list[str]
+    trace_id: str
+
+
+class FilterPlan(BaseModel):
+    hard: SearchFilters
+    soft: SearchFilters
