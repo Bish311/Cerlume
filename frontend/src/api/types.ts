@@ -13,3 +13,5 @@ export type SoftField = SearchResponse['relaxed'][number]
 
 export type AnalyticsSummary = Schemas['AnalyticsSummary']
 export type ProductPatch = Schemas['ProductPatch']
+export type ChatRequest = Schemas['ChatRequest']
+export type ChatTurn = Schemas['ChatMessage']

@@ -1,4 +1,4 @@
-import type { ChatTurn } from '../lib/chat-events'
+import type { ChatTurn } from '../api/types'
 import { splitAnswer } from '../lib/chat-text'
 import { InlineProduct } from './inline-product'
 

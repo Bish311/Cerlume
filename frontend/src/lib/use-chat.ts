@@ -2,15 +2,11 @@ import { useMutation } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { streamChat } from '../api/chat'
 import { ApiError } from '../api/client'
-import { answerText, chatFailure, isToolStatus, type ChatTurn, type ToolStatus } from './chat-events'
+import type { ChatTurn } from '../api/types'
+import { answerText, chatFailure, isToolStatus, type ToolStatus } from './chat-events'
+import { recent } from './chat-history'
 import { chatErrorText } from './chat-text'
 import { STREAM_CUT_SHORT } from './errors'
-
-const MAX_HISTORY = 20
-
-function recent(turns: ChatTurn[]): ChatTurn[] {
-  return turns.slice(-MAX_HISTORY)
-}
 
 function isAbort(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError'
