@@ -3,9 +3,10 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 from app.catalog.schemas import MAX_INT4, Product
-from app.ingestion.vocab import CATEGORY, COLOUR, MATERIAL, SHAPE, STYLE
+from app.ingestion.vocab import CATEGORY, COLOUR, MATERIAL, OTHER, SHAPE, STYLE, VOCAB
 
 MAX_QUERY_CHARS = 300
+MAX_SESSION_ID_CHARS = 128
 INVERTED_PRICE_MESSAGE = "price_min_cents must not exceed price_max_cents"
 UNKNOWN_VALUE_MESSAGE = "value is not in the vocabulary"
 VOCAB_BY_FIELD: dict[str, tuple[str, ...]] = {
@@ -59,7 +60,7 @@ class SearchRequest(BaseModel):
     image: bytes | None = None
     filters: SearchFilters = Field(default_factory=SearchFilters)
     config: SearchConfig = "hybrid_parser"
-    session_id: str | None = None
+    session_id: str | None = Field(default=None, max_length=MAX_SESSION_ID_CHARS)
 
 
 class SearchHit(BaseModel):
@@ -77,3 +78,27 @@ class SearchResponse(BaseModel):
 class FilterPlan(BaseModel):
     hard: SearchFilters
     soft: SearchFilters
+
+
+class ParsedQueryWire(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str
+    category: str | None
+    colour: str | None
+    material: str | None
+    style: str | None
+    shape: str | None
+    price_min_cents: int | None
+    price_max_cents: int | None
+    in_stock: bool | None
+
+
+def parsed_query_json_schema() -> dict[str, object]:
+    schema = ParsedQueryWire.model_json_schema()
+    properties = schema["properties"]
+    for field in VOCAB:
+        allowed = list(VOCAB[field])
+        allowed.remove(OTHER)
+        properties[field] = {"anyOf": [{"type": "string", "enum": allowed}, {"type": "null"}]}
+    return schema

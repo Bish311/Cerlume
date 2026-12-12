@@ -2,12 +2,26 @@ import pytest
 from pydantic import ValidationError
 
 from app.search.filters import merged, plan_filters, without_soft
-from app.search.schemas import FilterPlan, ParsedQuery, SearchFilters, SearchRequest
+from app.search.schemas import (
+    MAX_QUERY_CHARS,
+    MAX_SESSION_ID_CHARS,
+    FilterPlan,
+    ParsedQuery,
+    SearchFilters,
+    SearchRequest,
+)
 
 EXPLICIT_PRICE_MAX = 9000
 PARSED_PRICE_MAX = 5000
 PARSED_PRICE_MIN = 1000
-TOO_LONG_QUERY = "a" * 301
+EXPLICIT_LOW_MAX = 1000
+PARSED_HIGH_MIN = 5000
+INVERTED_MIN = 5000
+INVERTED_MAX = 1000
+TOO_LONG_QUERY = "a" * (MAX_QUERY_CHARS + 1)
+LONGEST_QUERY = "a" * MAX_QUERY_CHARS
+TOO_LONG_SESSION_ID = "s" * (MAX_SESSION_ID_CHARS + 1)
+LONGEST_SESSION_ID = "s" * MAX_SESSION_ID_CHARS
 
 
 def parsed(**fields: str | int | bool | None) -> ParsedQuery:
@@ -42,10 +56,10 @@ def test_explicit_price_wins_over_parsed_price() -> None:
 
 
 def test_explicit_price_never_inverts_with_parsed_bound() -> None:
-    explicit = SearchFilters(price_max_cents=PARSED_PRICE_MIN)
-    plan = plan_filters(explicit, parsed(price_min_cents=PARSED_PRICE_MAX))
+    explicit = SearchFilters(price_max_cents=EXPLICIT_LOW_MAX)
+    plan = plan_filters(explicit, parsed(price_min_cents=PARSED_HIGH_MIN))
     assert plan.hard.price_min_cents is None
-    assert plan.hard.price_max_cents == PARSED_PRICE_MIN
+    assert plan.hard.price_max_cents == EXPLICIT_LOW_MAX
 
 
 def test_parsed_in_stock_goes_to_hard() -> None:
@@ -57,6 +71,14 @@ def test_parsed_in_stock_goes_to_hard() -> None:
 def test_explicit_in_stock_wins_over_parsed() -> None:
     plan = plan_filters(SearchFilters(in_stock=False), parsed(in_stock=True))
     assert plan.hard.in_stock is False
+
+
+def test_parsed_style_and_shape_go_to_soft() -> None:
+    plan = plan_filters(SearchFilters(), parsed(style="modern", shape="round"))
+    assert plan.soft.style == "modern"
+    assert plan.soft.shape == "round"
+    assert plan.hard.style is None
+    assert plan.hard.shape is None
 
 
 def test_parsed_category_goes_to_soft() -> None:
@@ -108,7 +130,7 @@ def test_negative_price_is_rejected() -> None:
 
 def test_inverted_price_bounds_are_rejected() -> None:
     with pytest.raises(ValidationError):
-        SearchFilters(price_min_cents=PARSED_PRICE_MAX, price_max_cents=PARSED_PRICE_MIN)
+        SearchFilters(price_min_cents=INVERTED_MIN, price_max_cents=INVERTED_MAX)
 
 
 def test_unknown_filter_field_is_rejected() -> None:
@@ -125,3 +147,16 @@ def test_search_request_defaults() -> None:
 def test_search_request_rejects_long_text() -> None:
     with pytest.raises(ValidationError):
         SearchRequest(text=TOO_LONG_QUERY)
+
+
+def test_search_request_accepts_longest_text() -> None:
+    assert SearchRequest(text=LONGEST_QUERY).text == LONGEST_QUERY
+
+
+def test_search_request_rejects_long_session_id() -> None:
+    with pytest.raises(ValidationError):
+        SearchRequest(session_id=TOO_LONG_SESSION_ID)
+
+
+def test_search_request_accepts_longest_session_id() -> None:
+    assert SearchRequest(session_id=LONGEST_SESSION_ID).session_id == LONGEST_SESSION_ID
