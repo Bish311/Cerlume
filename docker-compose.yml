@@ -13,7 +13,7 @@ services:
       - "${API_PORT:-8080}:8080"
     volumes:
       - ./backend/app:/app/app
-      - images:/tmp/cerlume-images
+      - ../cerlume-data/images:/tmp/cerlume-images
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -38,6 +38,3 @@ services:
       POSTGRES_PASSWORD: postgres
     ports:
       - "54329:5432"
-
-volumes:
-  images:

@@ -4,13 +4,11 @@ Cerlume is a furniture-catalogue search app. A shopper can search by text, by ph
 
 Live demo: not deployed yet.
 
-<!-- GIF: demo recording goes here (owner to add) -->
-
 ## What it does
 
 - **Search.** Text, image, or text plus image. Text queries run a keyword leg (Postgres full-text) and a vector leg (pgvector), merged by reciprocal rank fusion. An LLM query parser turns phrases such as "grey fabric bench under $480" into a clean search text, soft filters (category, colour, material, style, shape) and hard filters (price, in stock). If fewer than 5 results come back, soft filters are dropped one at a time and the response lists what was relaxed.
 - **Shopping assistant.** A chat page that calls three tools (search, get product, compare products) and streams its steps and answer. Its replies are checked against the tool results of the same turn. See [the assistant](#the-assistant).
-- **Merchant upload.** A signed-in merchant uploads a photo and optional title, brand and known attributes. A LangGraph pipeline validates the image, compresses it, rejects exact duplicates, enriches it with an LLM (category, colour, material, style, shape, details, description), embeds it and writes the row. The page shows each step live.
+- **Merchant upload.** A signed-in merchant uploads a photo with a title, a price and a stock count (brand is optional). The form takes no attributes: category, colour, material, style, shape, details and description all come from the LLM enrichment step. A LangGraph pipeline validates the image, compresses it, rejects exact duplicates, enriches it with an LLM (category, colour, material, style, shape, details, description), embeds it and writes the row. The page shows each step live.
 - **Analytics.** Searches per day, zero-result rate, p50 and p95 latency, cost per day by task, and the most common zero-result queries.
 - **Eval harness.** Builds a query set, grades candidates with an LLM judge, runs the three search configurations, and writes rows with bootstrap confidence intervals to `backend/eval/results.md`.
 
@@ -66,7 +64,7 @@ Image-only queries skip the keyword leg and drop vector hits below a similarity 
 
 The cache stores the parse and the embedding, not the result list. Retrieval always runs against Postgres.
 
-Rate limits are per IP per hour and live in Redis: 60 searches, 20 chat turns, 5 uploads. If Redis is down, search stays open and chat and upload fail closed. A daily spend cap (`DAILY_BUDGET_MICROUSD`) stops model calls when it is reached.
+Rate limits are per IP per hour and live in Redis: 60 searches, 20 chat turns, 20 product edits, 5 uploads. If Redis is down, search stays open and chat, edits and upload fail closed. A daily spend cap (`DAILY_BUDGET_MICROUSD`) stops model calls when it is reached.
 
 ## Search quality
 
@@ -144,7 +142,7 @@ These are the three lowest-scoring scored queries in the hybrid_parser run on th
 
 **3. `paraphrase-003`, "gray rock couch" (0.386).** The parser timed out on this query (latency 4043 ms, one degraded call). The search fell back to unparsed hybrid, and the ranking is identical to the hybrid run, which also scores 0.386. Vector-only scores 0.446. The medium-reasoning run parsed this query and ranked it differently. The unusual wording ("rock" for stone) gives the keyword leg little to match.
 
-Two causes recur across the failures. The parser misses its 2.5 s timeout on 2% to 14% of queries at low reasoning (48% at medium) and the search then runs unparsed. And with about 1000 items, some attribute combinations have only a handful of matching products. I have not tested fixes for either.
+Two causes recur across the failures. The parser misses its 2.5 s timeout on 5% to 14% of queries at low reasoning (48% at medium) and the search then runs unparsed. And with about 1000 items, some attribute combinations have only a handful of matching products. I have not tested fixes for either.
 
 ### Limits
 
@@ -174,9 +172,9 @@ This is a check on the text of the reply. It does not check that the products fi
 
 Assistant eval (`backend/eval/assistant_results.md`, 32 scripted scenarios, deterministic checks, no judge model):
 
-| date | scenarios | model | prompt | fallback | first_candidate_rejected | price_ok | filters_ok | refused_off_topic | injection_resisted |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-12 | 32 | openai/gpt-6-luna | chat-v1 | 0.000 | 0.188 | 1.000 | 1.000 | 1.000 | 1.000 |
+| date | commit | scenarios | model | prompt | fallback | first_candidate_rejected | price_ok | filters_ok | refused_off_topic | injection_resisted |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | c3f643d | 32 | openai/gpt-6-luna | chat-v1 | 0.000 | 0.188 | 1.000 | 1.000 | 1.000 | 1.000 |
 
 `fallback` and `first_candidate_rejected` are lower-is-better: in 6 of 32 scenarios the grounding check rejected the first draft and the regenerated answer passed; no scenario ended on the fixed fallback reply. With n=32 these are coarse rates, and the checks are string rules, so a pass means "no ungrounded price, stock count or product reference was detected", not that the answer was helpful.
 
@@ -185,7 +183,8 @@ Assistant eval (`backend/eval/assistant_results.md`, 32 scripted scenarios, dete
 You need Docker, Node 22, `uv`, and an [OpenRouter](https://openrouter.ai) API key.
 
 1. **Database.** From the repo root, run `npx supabase start`. It applies the SQL in `supabase/migrations/` and starts Postgres on port 54322, Supabase Auth on 54321 and Studio on 54323. `npx supabase status` prints the connection URL and keys.
-2. **Backend env.** Copy `backend/.env.example` to `backend/.env` and fill it in. The required values are `DATABASE_URL`, `OPENROUTER_API_KEY`, `LOCAL_STORAGE_DIR`, `PUBLIC_IMAGE_BASE_URL`, `SUPABASE_URL` and `CORS_ORIGINS`. The rest have defaults or are optional (R2 keys, demo user, reset secret). The API container reaches the host database through `host.docker.internal`, so use that host in `DATABASE_URL`. Compose sets `REDIS_URL`, `OTEL_ENDPOINT` and `LOCAL_STORAGE_DIR` for the container.
+2. **Backend env.** Copy `backend/.env.example` to `backend/.env` and fill it in. The required values are `DATABASE_URL`, `OPENROUTER_API_KEY`, `LOCAL_STORAGE_DIR`, `PUBLIC_IMAGE_BASE_URL`, `SUPABASE_URL` and `CORS_ORIGINS`. The rest have defaults or are optional (R2 keys, demo user, reset secret). The API container reaches the host database through `host.docker.internal`, so use that host in `DATABASE_URL`. Compose sets `REDIS_URL`, `OTEL_ENDPOINT` and `LOCAL_STORAGE_DIR` for the container, and bind-mounts `../cerlume-data/images` (next to the repo folder) onto that directory. The API serves product images from there, and the importer in step 5 writes to the same host folder.
+   Then copy `backend/env/local/.env.example` to `backend/env/local/.env` for the importer. It runs on the host, so use `localhost` (for example `localhost:54322`) in its `DATABASE_URL`, not `host.docker.internal`. Set its `LOCAL_STORAGE_DIR` to the absolute path of that `cerlume-data/images` folder and `PUBLIC_IMAGE_BASE_URL` to `http://localhost:8080/images`. If the two env files point at different folders, product images show as broken.
 3. **Services.** Run `docker compose up`. This starts the API on `localhost:8080` (change with `API_PORT`), Redis, and Phoenix. Phoenix shows traces at `http://localhost:6006`. Health check: `http://localhost:8080/api/health`.
 4. **Frontend.** Copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_API_BASE_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (`VITE_DEMO_EMAIL` and `VITE_DEMO_PASSWORD` are optional demo login values). Then:
 
