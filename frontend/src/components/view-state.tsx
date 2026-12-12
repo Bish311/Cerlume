@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { ApiError } from '../api/client'
 
 const NOT_FOUND = 404
+const DEFAULT_EMPTY_STATUSES = [NOT_FOUND]
 
 interface QueryLike<T> {
   isPending: boolean
@@ -13,16 +14,17 @@ interface QueryLike<T> {
 interface ViewStateProps<T> {
   query: QueryLike<T>
   empty: string
+  emptyStatuses?: number[]
   isEmpty: (data: T) => boolean
   children: (data: T) => ReactNode
 }
 
-export function ViewState<T>({ query, empty, isEmpty, children }: ViewStateProps<T>) {
+export function ViewState<T>({ query, empty, emptyStatuses = DEFAULT_EMPTY_STATUSES, isEmpty, children }: ViewStateProps<T>) {
   const { error, data } = query
   if (query.isPending) {
     return <p role="status" className="py-12 text-center text-muted">Loading...</p>
   }
-  if (error instanceof ApiError && error.status === NOT_FOUND) {
+  if (error instanceof ApiError && emptyStatuses.includes(error.status)) {
     return <p className="py-12 text-center text-muted">{empty}</p>
   }
   if (query.isError) {

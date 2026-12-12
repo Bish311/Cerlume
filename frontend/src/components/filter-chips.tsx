@@ -10,7 +10,7 @@ export function FilterChips({ chips, onRemove }: FilterChipsProps) {
     return null
   }
   return (
-    <div className="flex flex-wrap items-center gap-2" aria-label="Applied filters">
+    <div role="group" className="flex flex-wrap items-center gap-2" aria-label="Applied filters">
       {chips.map((chip) => (
         <button
           key={chip.field}
@@ -18,7 +18,7 @@ export function FilterChips({ chips, onRemove }: FilterChipsProps) {
           onClick={() => {
             onRemove(chip.field)
           }}
-          aria-label={`Remove filter ${chip.label}`}
+          aria-label={`Remove filter ${chip.label}${chip.relaxed ? ' (relaxed)' : ''}`}
           className={`rounded-chip border px-3 py-1 text-sm ${
             chip.relaxed ? 'border-dashed border-line text-muted' : 'border-accent text-fg'
           }`}

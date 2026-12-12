@@ -11,14 +11,14 @@ export function RootLayout() {
   return (
     <div className="min-h-screen">
       <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex max-w-page items-center justify-between p-4">
+        <div className="mx-auto flex max-w-page items-center justify-between p-gutter">
           <Link to="/" className="font-display text-2xl text-accent">
             Cerlume
           </Link>
           <ThemeToggle />
         </div>
       </header>
-      <main className="mx-auto max-w-page p-4">
+      <main className="mx-auto max-w-page p-gutter">
         <Outlet />
       </main>
     </div>

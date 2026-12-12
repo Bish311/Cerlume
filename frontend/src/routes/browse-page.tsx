@@ -21,8 +21,8 @@ export function BrowsePage() {
   const searching = !search.isIdle
 
   return (
-    <div className="flex flex-col gap-4">
-      <SearchBar text={query.text} onTextChange={browse.setText} onSubmit={browse.submit} />
+    <div className="flex flex-col gap-gutter">
+      <SearchBar text={query.text} pending={search.isPending} onTextChange={browse.setText} onSubmit={browse.submit} />
       <ImageDrop image={query.image} onImage={browse.setImage} />
       <FilterBar filters={query.filters} onChange={browse.setFilter} />
       {searching ? (

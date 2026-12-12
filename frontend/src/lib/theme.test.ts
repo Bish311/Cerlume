@@ -1,5 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyTheme, readTheme, THEME_KEY } from './theme'
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 beforeEach(() => {
   localStorage.clear()
@@ -21,5 +25,20 @@ describe('theme', () => {
     expect(localStorage.getItem(THEME_KEY)).toBe('light')
     expect(document.documentElement.dataset.theme).toBe('light')
     expect(readTheme()).toBe('light')
+  })
+
+  it('falls back to dark when storage is blocked', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError')
+    })
+    expect(readTheme()).toBe('dark')
+  })
+
+  it('still marks the document when storage cannot be written', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError')
+    })
+    applyTheme('light')
+    expect(document.documentElement.dataset.theme).toBe('light')
   })
 })

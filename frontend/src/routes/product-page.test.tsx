@@ -68,4 +68,11 @@ describe('ProductPage', () => {
     renderPage()
     expect(await screen.findByText('Product not found')).toBeTruthy()
   })
+
+  it('shows Product not found for an invalid id', async () => {
+    const body = { error: 'invalid_request', message: 'product_id: bad uuid', trace_id: 't2' }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(body, { status: 422 })))
+    renderPage()
+    expect(await screen.findByText('Product not found')).toBeTruthy()
+  })
 })

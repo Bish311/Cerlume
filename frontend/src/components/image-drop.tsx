@@ -20,7 +20,10 @@ export function ImageDrop({ image, onImage }: ImageDropProps) {
       onDrop={(event) => {
         event.preventDefault()
         setDragging(false)
-        onImage(event.dataTransfer.files[0])
+        const file = event.dataTransfer.files[0]
+        if (file) {
+          onImage(file)
+        }
       }}
       className={`flex flex-wrap items-center gap-3 rounded-card border border-dashed ${border} bg-surface p-3 text-sm`}
     >
@@ -33,6 +36,7 @@ export function ImageDrop({ image, onImage }: ImageDropProps) {
           className="ml-1 text-muted"
           onChange={(event) => {
             onImage(event.target.files?.[0])
+            event.target.value = ''
           }}
         />
       </label>

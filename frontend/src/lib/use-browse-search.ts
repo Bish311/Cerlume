@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSearch } from '../api/search'
 import type { FilterField, SearchFilters } from '../api/types'
+import type { VocabField } from './vocab'
 
 interface Query {
   text: string
@@ -30,18 +31,19 @@ export function useBrowseSearch() {
   }
 
   function setText(text: string) {
-    setQuery({ ...query, text })
+    const cleared = text === query.text ? query.cleared : []
+    setQuery({ ...query, text, cleared })
   }
 
   function submit() {
-    run({ ...query, cleared: [] })
+    run(query)
   }
 
   function setImage(image: File | undefined) {
-    run({ ...query, image, cleared: [] })
+    run({ ...query, image })
   }
 
-  function setFilter(field: FilterField, value: string) {
+  function setFilter(field: VocabField, value: string) {
     run({ ...query, filters: { ...query.filters, [field]: value || null } })
   }
 

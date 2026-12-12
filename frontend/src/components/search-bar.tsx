@@ -1,10 +1,11 @@
 interface SearchBarProps {
   text: string
+  pending: boolean
   onTextChange: (text: string) => void
   onSubmit: () => void
 }
 
-export function SearchBar({ text, onTextChange, onSubmit }: SearchBarProps) {
+export function SearchBar({ text, pending, onTextChange, onSubmit }: SearchBarProps) {
   return (
     <form
       role="search"
@@ -29,7 +30,8 @@ export function SearchBar({ text, onTextChange, onSubmit }: SearchBarProps) {
       </label>
       <button
         type="submit"
-        className="rounded-card bg-accent px-5 py-2 font-semibold text-accent-ink"
+        disabled={pending}
+        className="rounded-card bg-accent px-5 py-2 font-semibold text-accent-ink disabled:opacity-50"
       >
         Search
       </button>

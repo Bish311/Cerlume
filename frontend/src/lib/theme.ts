@@ -8,11 +8,24 @@ function isTheme(value: string | null): value is Theme {
 }
 
 export function readTheme(): Theme {
-  const stored = localStorage.getItem(THEME_KEY)
-  return isTheme(stored) ? stored : DEFAULT_THEME
+  try {
+    const stored = localStorage.getItem(THEME_KEY)
+    return isTheme(stored) ? stored : DEFAULT_THEME
+  } catch (error) {
+    if (error instanceof DOMException) {
+      return DEFAULT_THEME
+    }
+    throw error
+  }
 }
 
 export function applyTheme(theme: Theme): void {
-  localStorage.setItem(THEME_KEY, theme)
+  try {
+    localStorage.setItem(THEME_KEY, theme)
+  } catch (error) {
+    if (!(error instanceof DOMException)) {
+      throw error
+    }
+  }
   document.documentElement.dataset.theme = theme
 }
