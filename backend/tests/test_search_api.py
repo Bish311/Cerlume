@@ -53,6 +53,7 @@ TWO_EVENTS = 2
 THREE_KEYS = 3
 IMAGE_COLOUR = (40, 90, 160)
 CHEAP_CENTS = 5000
+UNFLOORED = 0.0
 STRICT_FLOOR = 0.5
 IMPOSSIBLE_FLOOR = 1.5
 UNSET_FILTERS = {
@@ -271,6 +272,7 @@ async def test_image_only_returns_vector_hits_and_applies_the_floor(
         image_key="twin.webp",
         embedding=await FakeLlm().embed("", preview),
     )
+    monkeypatch.setattr(retrieval, "IMAGE_ONLY_MIN_SIMILARITY", UNFLOORED)
     async with api_client(settings, pool, FakeLlm()) as api:
         everything = (await post_search(api, {}, image)).json()
         monkeypatch.setattr(retrieval, "IMAGE_ONLY_MIN_SIMILARITY", STRICT_FLOOR)

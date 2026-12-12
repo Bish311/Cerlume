@@ -6,6 +6,7 @@ import asyncpg
 import httpx2
 import pytest
 
+from app.core import llm_wire
 from app.core.config import Settings
 from app.core.errors import BudgetExceeded, LlmOutputInvalid, LlmTimeout, LlmUnavailable
 from app.core.llm import OpenRouterLlm
@@ -243,6 +244,41 @@ async def test_embed_with_image_sends_joint_input(settings: Settings, pool: asyn
     assert '"text": "walnut side table"' in sent
     assert '"type": "image_url"' in sent
     assert "data:image/webp;base64," in sent
+
+
+async def test_embed_with_image_and_blank_text_sends_only_the_image(
+    settings: Settings, pool: asyncpg.Pool
+) -> None:
+    transport = ScriptedTransport([embedding_response()])
+    llm, _ = build_llm(settings, pool, transport)
+    await llm.embed("", IMAGE_BYTES)
+    sent = json.dumps(transport.bodies[0]["input"])
+    assert '"type": "image_url"' in sent
+    assert '"text"' not in json.dumps(transport.bodies[0])
+
+
+def part_types(override: dict[str, object]) -> list[str]:
+    wrapper = cast(list[dict[str, list[dict[str, object]]]], override["input"])
+    types: list[str] = []
+    for part in wrapper[0]["content"]:
+        types.append(str(part["type"]))
+    return types
+
+
+def test_override_drops_a_blank_text_part() -> None:
+    for blank in ("", "   ", "\n\t"):
+        assert part_types(llm_wire.embed_input_override(blank, IMAGE_BYTES)) == ["image_url"]
+
+
+def test_override_keeps_both_parts_when_text_is_present() -> None:
+    override = llm_wire.embed_input_override("walnut side table", IMAGE_BYTES)
+    assert part_types(override) == ["text", "image_url"]
+    assert "walnut side table" in json.dumps(override)
+
+
+def test_override_is_empty_without_an_image() -> None:
+    assert llm_wire.embed_input_override("", None) == {}
+    assert llm_wire.embed_input_override("walnut", None) == {}
 
 
 async def test_unexpected_error_logs_one_failed_row(settings: Settings, pool: asyncpg.Pool) -> None:

@@ -102,3 +102,29 @@ class InvalidSearchLimit(CerlumeError):
 class InvalidSearchRequest(CerlumeError):
     status_code = 422
     code = "invalid_search_request"
+
+
+class InvalidMetricInput(CerlumeError):
+    status_code = 422
+    code = "invalid_metric_input"
+
+
+class EvalFailure(CerlumeError):
+    status_code = 500
+    code = "eval_failure"
+
+
+class CacheFlushFailure(CerlumeError):
+    status_code = 503
+    code = "cache_flush_failure"
+
+
+class SupabaseAdminFailure(CerlumeError):
+    status_code = 502
+    code = "supabase_admin_failure"
+    fixed_message = "the auth provider rejected the request"
+
+
+class InvalidDemoUser(CerlumeError):
+    code = "invalid_demo_user"
+    fixed_message = "the demo account is not configured"
