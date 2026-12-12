@@ -164,3 +164,17 @@ def test_price_and_stock_cover_the_whole_range_without_leaving_it() -> None:
         stocks.add(stock)
     assert len(prices) > MANY_IDS // 2
     assert len(stocks) > STOCK_MAX // 2
+
+
+@pytest.mark.parametrize("field", ["brand", "color", "material", "style"])
+def test_null_list_fields_are_treated_as_empty(field: str) -> None:
+    item = parse_listing(listing(**{field: None}))
+    assert item is not None
+    assert item.title == "Bish1 Test Chair"
+    assert item.brand is None
+    assert item.known == {}
+
+
+def test_null_item_name_or_type_rejects_the_item() -> None:
+    assert parse_listing(listing(item_name=None)) is None
+    assert parse_listing(listing(product_type=None)) is None

@@ -1,4 +1,3 @@
-import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
 from hashlib import sha256
@@ -7,6 +6,7 @@ from operator import attrgetter
 from pydantic import BaseModel, ValidationError
 
 from app.catalog.schemas import MAX_TITLE_CHARS
+from app.core.logging import get_logger
 from app.ingestion.schemas import MAX_KNOWN_VALUE_CHARS
 
 TARGET_PRODUCT_TYPES = (
@@ -33,7 +33,7 @@ FIRST_STEP = (PRICE_MIN_CENTS - PRICE_ENDING_CENTS + PRICE_STEP_CENTS - 1) // PR
 LAST_STEP = (PRICE_MAX_CENTS - PRICE_ENDING_CENTS) // PRICE_STEP_CENTS
 PRICE_SLOTS = LAST_STEP - FIRST_STEP + 1
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class Tagged(BaseModel):
@@ -43,12 +43,12 @@ class Tagged(BaseModel):
 
 class Listing(BaseModel):
     item_id: str
-    item_name: list[Tagged] = []
-    brand: list[Tagged] = []
-    color: list[Tagged] = []
-    material: list[Tagged] = []
-    style: list[Tagged] = []
-    product_type: list[Tagged] = []
+    item_name: list[Tagged] | None = None
+    brand: list[Tagged] | None = None
+    color: list[Tagged] | None = None
+    material: list[Tagged] | None = None
+    style: list[Tagged] | None = None
+    product_type: list[Tagged] | None = None
     main_image_id: str | None = None
 
 
@@ -62,8 +62,8 @@ class AboItem:
     known: dict[str, str]
 
 
-def english(values: list[Tagged]) -> str | None:
-    for entry in values:
+def english(values: list[Tagged] | None) -> str | None:
+    for entry in values or []:
         text = entry.value.strip()
         if entry.language_tag.startswith(ENGLISH_PREFIX) and text:
             return text
