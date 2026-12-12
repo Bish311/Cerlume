@@ -9,10 +9,6 @@ import { ZeroResultQueries } from './zero-result-queries'
 
 const NO_VALUE = '–'
 
-interface AnalyticsPageProps {
-  token?: string
-}
-
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-card border border-line bg-surface p-4">
@@ -66,8 +62,8 @@ function Headline({ data }: { data: AnalyticsSummary }) {
   )
 }
 
-export function AnalyticsPage({ token }: AnalyticsPageProps) {
-  const query = useAnalyticsSummary(token)
+export function AnalyticsPage() {
+  const query = useAnalyticsSummary()
   return (
     <div className="flex flex-col gap-8">
       <h1 className="font-display text-3xl">Analytics</h1>

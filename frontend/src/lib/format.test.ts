@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatMicroUsd, formatMillis, formatPercent, formatPrice } from './format'
+import {
+  formatDate,
+  formatMicroUsd,
+  formatMillis,
+  formatPercent,
+  formatPrice,
+  formatPriceInput,
+  parsePriceCents,
+} from './format'
 
 describe('formatPrice', () => {
   it('formats cents as dollars with grouping', () => {
@@ -29,5 +37,27 @@ describe('analytics formatters', () => {
   it('formats micro dollars with four decimals', () => {
     expect(formatMicroUsd(150)).toBe('$0.0002')
     expect(formatMicroUsd(2_500_000)).toBe('$2.5000')
+  })
+})
+
+describe('parsePriceCents', () => {
+  it.each([
+    ['1299', 129900],
+    ['19.99', 1999],
+    ['1299.5', 129950],
+    ['0.07', 7],
+    [' 12.10 ', 1210],
+  ])('reads %s as %i cents', (text, cents) => {
+    expect(parsePriceCents(text)).toBe(cents)
+  })
+
+  it.each(['', 'abc', '-3', '1.234', '1,299'])('rejects %s', (text) => {
+    expect(parsePriceCents(text)).toBeNull()
+  })
+})
+
+describe('formatPriceInput', () => {
+  it('writes cents as an editable decimal', () => {
+    expect(formatPriceInput(129900)).toBe('1299.00')
   })
 })

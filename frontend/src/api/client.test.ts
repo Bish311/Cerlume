@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, apiFetch } from './client'
+import { ApiError, apiFetch, apiRequest, apiStream } from './client'
 
 const BASE = 'http://localhost:8000'
 
@@ -52,5 +52,58 @@ describe('apiFetch', () => {
     const [url, init] = stub.mock.calls[0] as [string, RequestInit]
     expect(url).toBe(`${BASE}/api/products`)
     expect(new Headers(init.headers).get('Authorization')).toBe('Bearer jwt-bish1')
+  })
+})
+
+describe('network failures', () => {
+  it('maps a failed fetch to a friendly ApiError', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    await expect(apiRequest('/api/products', {})).rejects.toMatchObject({
+      status: 0,
+      code: 'network_error',
+      message: 'Could not reach the server',
+    })
+  })
+
+  it('lets an abort through untouched', async () => {
+    const aborted = new DOMException('aborted', 'AbortError')
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(aborted))
+    await expect(apiRequest('/api/products', {})).rejects.toBe(aborted)
+  })
+})
+
+describe('apiStream', () => {
+  it('sends the bearer token and hands each event to the callback', async () => {
+    const frames = 'event: step\ndata: {"step":"validate"}\n\nevent: done\ndata: {"product_id":"p1"}\n\n'
+    const stub = stubResponse(new Response(frames))
+    const events: [string, unknown][] = []
+    await apiStream('/api/products', { method: 'POST' }, 'jwt-bish1', (event, data) => {
+      events.push([event, data])
+    })
+    expect(events).toEqual([
+      ['step', { step: 'validate' }],
+      ['done', { product_id: 'p1' }],
+    ])
+    const [, init] = stub.mock.calls[0] as [string, RequestInit]
+    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer jwt-bish1')
+  })
+
+  it('rejects with the api error before any event on a 409', async () => {
+    const body = { error: 'duplicate_image', message: 'already uploaded', trace_id: 't9' }
+    stubResponse(Response.json(body, { status: 409 }))
+    const onEvent = vi.fn()
+    await expect(apiStream('/api/products', {}, 'jwt', onEvent)).rejects.toMatchObject({
+      status: 409,
+      message: 'already uploaded',
+    })
+    expect(onEvent).not.toHaveBeenCalled()
+  })
+})
+
+describe('apiRequest', () => {
+  it('resolves for an empty 204 response', async () => {
+    stubResponse(new Response(null, { status: 204 }))
+    const response = await apiRequest('/api/products/p1', { method: 'DELETE' }, 'jwt')
+    expect(response.status).toBe(204)
   })
 })

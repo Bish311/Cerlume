@@ -1,0 +1,42 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DEMO_SESSION } from '../../test/fake-supabase'
+import { DashboardLayout } from './dashboard-layout'
+
+let session: unknown = null
+
+vi.mock('../../lib/supabase', async () => {
+  const { fakeSupabase } = await import('../../test/fake-supabase')
+  return { getSupabase: () => fakeSupabase(session) }
+})
+
+function renderLayout() {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <Routes>
+          <Route path="/dashboard" element={<DashboardLayout />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+afterEach(cleanup)
+
+describe('DashboardLayout', () => {
+  it('offers Upload to an account with a role', () => {
+    session = DEMO_SESSION
+    renderLayout()
+    expect(screen.getByRole('link', { name: 'Upload' })).toBeTruthy()
+  })
+
+  it('hides Upload from an account without a role', () => {
+    session = { access_token: 't', user: { id: 'u', app_metadata: {} } }
+    renderLayout()
+    expect(screen.getByRole('link', { name: 'Products' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Upload' })).toBeNull()
+  })
+})

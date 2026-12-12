@@ -28,3 +28,14 @@ export function formatMillis(ms: number): string {
 export function formatMicroUsd(microusd: number): string {
   return COST_FORMAT.format(microusd / MICROUSD_PER_DOLLAR)
 }
+
+const PRICE_INPUT = /^\d+(\.\d{1,2})?$/
+
+export function parsePriceCents(text: string): number | null {
+  const trimmed = text.trim()
+  return PRICE_INPUT.test(trimmed) ? Math.round(Number(trimmed) * CENTS_PER_DOLLAR) : null
+}
+
+export function formatPriceInput(cents: number): string {
+  return (cents / CENTS_PER_DOLLAR).toFixed(2)
+}

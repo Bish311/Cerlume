@@ -12,3 +12,4 @@ export type FilterField = keyof SearchFilters
 export type SoftField = SearchResponse['relaxed'][number]
 
 export type AnalyticsSummary = Schemas['AnalyticsSummary']
+export type ProductPatch = Schemas['ProductPatch']
