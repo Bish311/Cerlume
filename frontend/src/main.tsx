@@ -3,10 +3,20 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, RouterProvider } from 'react-router'
 import './index.css'
-import { App } from './app'
 import { queryClient } from './api/query-client'
+import { applyTheme, readTheme } from './lib/theme'
+import { BrowsePage } from './routes/browse-page'
+import { RootLayout } from './routes/root-layout'
 
-const router = createBrowserRouter([{ path: '/', element: <App /> }])
+const router = createBrowserRouter([
+  {
+    element: <RootLayout />,
+    children: [
+      { path: '/', element: <BrowsePage /> },
+    ],
+  },
+])
+applyTheme(readTheme())
 const root = document.getElementById('root')
 
 if (root) {

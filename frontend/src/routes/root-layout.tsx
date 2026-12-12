@@ -1,0 +1,26 @@
+import { useEffect } from 'react'
+import { Link, Outlet } from 'react-router'
+import { pingHealth } from '../api/health'
+import { ThemeToggle } from '../components/theme-toggle'
+
+export function RootLayout() {
+  useEffect(() => {
+    void pingHealth()
+  }, [])
+
+  return (
+    <div className="min-h-screen">
+      <header className="border-b border-line bg-surface">
+        <div className="mx-auto flex max-w-page items-center justify-between p-4">
+          <Link to="/" className="font-display text-2xl text-accent">
+            Cerlume
+          </Link>
+          <ThemeToggle />
+        </div>
+      </header>
+      <main className="mx-auto max-w-page p-4">
+        <Outlet />
+      </main>
+    </div>
+  )
+}
