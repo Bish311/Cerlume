@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, File, Form, UploadFile
 from pydantic import TypeAdapter, ValidationError
 
 from app.core.deps import AppDeps, get_deps
+from app.core.error_handlers import describe
 from app.core.errors import InvalidSearchRequest
 from app.core.ratelimit import rate_limit
 from app.ingestion.images import MAX_QUERY_PIXELS, MAX_UPLOAD_BYTES, validate_upload
@@ -29,16 +30,6 @@ class SearchFields:
     cleared: str
     config: SearchConfig
     session_id: str | None
-
-
-def describe(error: ValidationError) -> str:
-    problems: list[str] = []
-    for problem in error.errors(include_url=False, include_context=False):
-        parts: list[str] = []
-        for part in problem["loc"]:
-            parts.append(str(part))
-        problems.append(f"{'.'.join(parts)}: {problem['msg']}")
-    return "; ".join(problems)
 
 
 def build_request(fields: SearchFields, data: bytes | None) -> SearchRequest:

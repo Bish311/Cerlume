@@ -1,7 +1,5 @@
 from uuid import UUID
 
-from pydantic import ValidationError
-
 from app.assistant.schemas import ToolResult, ToolStatus
 from app.catalog.schemas import Product
 from app.core.prompt_text import escape_text
@@ -28,16 +26,6 @@ def render_product(product: Product) -> str:
         parts.append(tagged("description", product.description))
     parts.append("</product>")
     return "".join(parts)
-
-
-def describe(error: ValidationError) -> str:
-    problems: list[str] = []
-    for problem in error.errors(include_url=False, include_context=False, include_input=False):
-        parts: list[str] = []
-        for part in problem["loc"]:
-            parts.append(str(part))
-        problems.append(f"{'.'.join(parts)}: {problem['msg']}")
-    return "; ".join(problems)
 
 
 def failure(tool: str, message: str, count: int | None = None) -> ToolResult:

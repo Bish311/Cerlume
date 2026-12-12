@@ -3,10 +3,11 @@ from collections.abc import Awaitable, Callable
 from pydantic import BaseModel, ValidationError
 
 from app.assistant.schemas import CompareArgs, ProductArgs, SearchArgs, ToolResult, ToolStatus
-from app.assistant.tool_render import describe, failure, render_result
+from app.assistant.tool_render import failure, render_result
 from app.catalog.schemas import Product
 from app.catalog.service import read_product
 from app.core.deps import AppDeps
+from app.core.error_handlers import describe
 from app.core.errors import NotFound
 from app.core.llm_types import ToolCall
 from app.core.prompt_text import escape_text
