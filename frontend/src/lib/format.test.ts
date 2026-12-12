@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatPrice } from './format'
+import { formatDate, formatMicroUsd, formatMillis, formatPercent, formatPrice } from './format'
 
 describe('formatPrice', () => {
   it('formats cents as dollars with grouping', () => {
@@ -14,5 +14,20 @@ describe('formatPrice', () => {
 describe('formatDate', () => {
   it('formats an iso timestamp as a medium utc date', () => {
     expect(formatDate('2026-12-12T23:30:00Z')).toBe('Dec 12, 2026')
+  })
+})
+
+describe('analytics formatters', () => {
+  it('formats a ratio as a percentage', () => {
+    expect(formatPercent(0.25)).toBe('25%')
+  })
+
+  it('formats milliseconds', () => {
+    expect(formatMillis(38)).toBe('38 ms')
+  })
+
+  it('formats micro dollars with four decimals', () => {
+    expect(formatMicroUsd(150)).toBe('$0.0002')
+    expect(formatMicroUsd(2_500_000)).toBe('$2.5000')
   })
 })

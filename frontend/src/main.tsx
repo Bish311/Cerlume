@@ -5,6 +5,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router'
 import './index.css'
 import { queryClient } from './api/query-client'
 import { applyTheme, readTheme } from './lib/theme'
+import { AnalyticsPage } from './routes/dashboard/analytics-page'
 import { BrowsePage } from './routes/browse-page'
 import { ProductPage } from './routes/product-page'
 import { RootLayout } from './routes/root-layout'
@@ -15,6 +16,7 @@ const router = createBrowserRouter([
     children: [
       { path: '/', element: <BrowsePage /> },
       { path: '/p/:id', element: <ProductPage /> },
+      { path: '/dashboard/analytics', element: <AnalyticsPage /> },
     ],
   },
 ])
