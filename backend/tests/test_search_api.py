@@ -1,3 +1,4 @@
+import asyncio
 import dataclasses
 import io
 from typing import Any
@@ -9,11 +10,13 @@ from PIL import Image
 from app.core.cache import CachedQuery, QueryCache, create_redis
 from app.core.config import Settings
 from app.core.errors import BudgetExceeded, LlmTimeout, LlmUnavailable
+from app.core.logging import trace_id_var
 from app.ingestion.images import MAX_UPLOAD_BYTES, compress_image
 from app.search import query_embed, retrieval, service
 from app.search.hybrid import MIN_RESULTS_BEFORE_RELAX
 from app.search.query_embed import cache_key
 from app.search.query_parser import PARSER_TASK
+from app.search.repo import SearchEventRow
 from app.search.schemas import SearchRequest
 from app.search.service import search
 from tests.api_support import api_client
@@ -24,6 +27,7 @@ from tests.search_support import (
     LAMP_TITLES,
     EmbedFailLlm,
     SlowEmbedLlm,
+    TraceLlm,
     hit_ids,
     parse_script,
     post_search,
@@ -39,6 +43,7 @@ UNSUPPORTED = 415
 BAD_GATEWAY = 502
 GATEWAY_TIMEOUT = 504
 TINY_TIMEOUT_S = 0.05
+SLOW_INSERT_S = 0.3
 OVER_QUERY_SIZE = (4001, 3000)
 UNAVAILABLE = 503
 UNREACHABLE_URL = "redis://localhost:1/0"
@@ -545,3 +550,42 @@ async def test_query_image_over_the_query_pixel_budget_is_rejected(
         response = await post_search(api, {}, flat.getvalue())
     assert response.status_code == UNSUPPORTED
     assert response.json()["error"] == "unsupported_image"
+
+
+async def test_cancelled_search_still_records_its_event(
+    settings: Settings,
+    pool: asyncpg.Pool,
+    redis: RedisClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await seed_lamps(pool)
+    started = asyncio.Event()
+    real_insert = service.insert_search_event
+
+    async def slow_insert(conn: asyncpg.Pool, row: SearchEventRow) -> None:
+        started.set()
+        await asyncio.sleep(SLOW_INSERT_S)
+        await real_insert(conn, row)
+
+    monkeypatch.setattr(service, "insert_search_event", slow_insert)
+    async with api_client(settings, pool, parse_script(wire("lamp"))) as api:
+        task = asyncio.create_task(search(api.deps, SearchRequest(text="lamp")))
+        await started.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert len(await event_rows(pool)) == 1
+
+
+async def test_direct_search_shares_one_trace_id_with_llm_calls_and_event(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    await seed_lamps(pool)
+    llm = TraceLlm({PARSER_TASK: [wire("lamp")]})
+    async with api_client(settings, pool, llm) as api:
+        response = await search(api.deps, SearchRequest(text="lamp"))
+    rows = await event_rows(pool)
+    assert len(llm.traces) == TWO_EVENTS
+    assert set(llm.traces) == {response.trace_id}
+    assert rows[0]["trace_id"] == response.trace_id
+    assert trace_id_var.get() == ""

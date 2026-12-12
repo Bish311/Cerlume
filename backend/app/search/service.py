@@ -7,6 +7,7 @@ import asyncpg
 from app.catalog.repo_read import get_products_by_ids
 from app.core.deps import AppDeps
 from app.core.logging import get_logger, trace_id_var
+from app.core.shield import shielded
 from app.ingestion.images import compress_preview
 from app.search.filters import merged, plan_filters
 from app.search.query_embed import Resolved, resolve_query
@@ -59,12 +60,12 @@ async def record_event(
         result_count=len(ids),
     )
     try:
-        await insert_search_event(deps.pool, row)
+        await shielded(insert_search_event(deps.pool, row))
     except EVENT_ERRORS as error:
         logger.warning("search event insert failed: %s", error)
 
 
-async def search(deps: AppDeps, req: SearchRequest) -> SearchResponse:
+async def execute(deps: AppDeps, req: SearchRequest) -> SearchResponse:
     started = perf_counter()
     preview = None
     if req.image is not None:
@@ -77,8 +78,18 @@ async def search(deps: AppDeps, req: SearchRequest) -> SearchResponse:
         hits=await to_hits(deps, found),
         parsed=applied,
         relaxed=found.relaxed,
-        trace_id=trace_id_var.get() or uuid4().hex,
+        trace_id=trace_id_var.get(),
     )
     logger.info("search done: cache_hit=%s hits=%d", resolved.cache_hit, len(response.hits))
     await record_event(deps, req, response, started)
     return response
+
+
+async def search(deps: AppDeps, req: SearchRequest) -> SearchResponse:
+    if trace_id_var.get():
+        return await execute(deps, req)
+    token = trace_id_var.set(uuid4().hex)
+    try:
+        return await execute(deps, req)
+    finally:
+        trace_id_var.reset(token)

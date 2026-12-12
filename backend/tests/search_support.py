@@ -4,8 +4,11 @@ from uuid import UUID
 
 import asyncpg
 from httpx import Response
+from pydantic import BaseModel
 
 from app.core.errors import CerlumeError
+from app.core.llm_types import JsonRequest
+from app.core.logging import trace_id_var
 from app.search.query_parser import PARSER_TASK
 from app.search.schemas import ParsedQueryWire
 from tests.api_support import PNG_TYPE, Api
@@ -89,4 +92,18 @@ class EmbedFailLlm(FakeLlm):
 class SlowEmbedLlm(FakeLlm):
     async def embed(self, text: str, image_webp: bytes | None) -> list[float]:
         await asyncio.sleep(SLOW_EMBED_S)
+        return await super().embed(text, image_webp)
+
+
+class TraceLlm(FakeLlm):
+    def __init__(self, json_responses: dict[str, list[BaseModel | CerlumeError]]) -> None:
+        super().__init__(json_responses=json_responses)
+        self.traces: list[str] = []
+
+    async def complete_json[T: BaseModel](self, req: JsonRequest[T]) -> T:
+        self.traces.append(trace_id_var.get())
+        return await super().complete_json(req)
+
+    async def embed(self, text: str, image_webp: bytes | None) -> list[float]:
+        self.traces.append(trace_id_var.get())
         return await super().embed(text, image_webp)
