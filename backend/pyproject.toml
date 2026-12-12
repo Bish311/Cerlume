@@ -35,7 +35,7 @@ select = ["E", "F", "I", "B", "UP", "T20", "ERA", "FIX", "PL", "SIM", "RUF"]
 [tool.pyright]
 typeCheckingMode = "strict"
 reportMissingTypeStubs = "none"
-include = ["app", "tests", "../tools"]
+include = ["app", "scripts", "tests", "../tools"]
 extraPaths = [".."]
 venvPath = "."
 venv = ".venv"

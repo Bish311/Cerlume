@@ -37,6 +37,18 @@ def test_map_to_vocab_joins_words_with_hyphen() -> None:
     assert map_to_vocab("style", "mid_century") == "mid-century"
 
 
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [("Gray", "grey"), ("gray ", "grey"), ("Ivory", "cream"), ("Multi", "multicolour")],
+)
+def test_map_to_vocab_folds_colour_synonyms(raw: str, expected: str) -> None:
+    assert map_to_vocab("colour", raw) == expected
+
+
+def test_map_to_vocab_keeps_synonyms_to_colour_only() -> None:
+    assert map_to_vocab("material", "gray") == "other"
+
+
 def test_map_to_vocab_none_is_other() -> None:
     assert map_to_vocab("colour", None) == "other"
 

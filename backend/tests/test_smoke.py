@@ -3,9 +3,11 @@ from uuid import UUID
 import asyncpg
 
 from app.core.config import Settings
+from scripts.abo_importer import ImportReport, import_items
 from tests.api_support import api_client, demo_headers, parse_sse, post_upload
 from tests.db import RedisClient
 from tests.fakes import FakeLlm
+from tests.import_support import FakeDownloader, abo_item
 from tests.ingest_support import enrich_script, enrichment, make_image
 
 OK_STATUS = 200
@@ -26,3 +28,20 @@ async def test_upload_then_fetch(
     assert page["total"] == 1
     assert UUID(page["items"][0]["id"]) == UUID(done.data["product_id"])
     assert page["items"][0]["title"] == "Bish1 Walnut Side Table"
+
+
+async def test_imported_abo_items_are_listed(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    items = [abo_item(1), abo_item(2)]
+    llm = FakeLlm(enrich_script(enrichment(), enrichment()))
+    async with api_client(settings, pool, llm) as api:
+        report = await import_items(api.deps, items, FakeDownloader(items))
+        listing = await api.client.get("/api/products")
+    page = listing.json()
+    titles: set[str] = set()
+    for entry in page["items"]:
+        titles.add(entry["title"])
+    assert report == ImportReport(2, 0, [])
+    assert page["total"] == len(items)
+    assert titles == {"Bish1 Walnut Chair", "Bish2 Walnut Chair"}
