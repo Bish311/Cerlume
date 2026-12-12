@@ -139,7 +139,7 @@ def test_unknown_filter_field_is_rejected() -> None:
 
 
 def test_search_request_defaults() -> None:
-    request = SearchRequest()
+    request = SearchRequest(text=LONGEST_QUERY)
     assert request.config == "hybrid_parser"
     assert request.filters == SearchFilters()
 
@@ -155,8 +155,18 @@ def test_search_request_accepts_longest_text() -> None:
 
 def test_search_request_rejects_long_session_id() -> None:
     with pytest.raises(ValidationError):
-        SearchRequest(session_id=TOO_LONG_SESSION_ID)
+        SearchRequest(text=LONGEST_QUERY, session_id=TOO_LONG_SESSION_ID)
 
 
 def test_search_request_accepts_longest_session_id() -> None:
-    assert SearchRequest(session_id=LONGEST_SESSION_ID).session_id == LONGEST_SESSION_ID
+    assert (
+        SearchRequest(text=LONGEST_QUERY, session_id=LONGEST_SESSION_ID).session_id
+        == LONGEST_SESSION_ID
+    )
+
+
+def test_search_request_needs_text_or_image() -> None:
+    with pytest.raises(ValidationError):
+        SearchRequest()
+    assert SearchRequest(text=LONGEST_QUERY).image is None
+    assert SearchRequest(image=b"x").text is None

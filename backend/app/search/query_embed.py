@@ -67,7 +67,7 @@ async def embed_query(
     try:
         return await deps.llm.embed(text, preview)
     except EMBED_ERRORS as error:
-        if req.text is None:
+        if req.text is None or req.config == "vector_only":
             raise
         logger.warning("query embedding failed, using keywords only: %s", type(error).__name__)
         return None
@@ -83,7 +83,8 @@ async def resolve_query(deps: AppDeps, req: SearchRequest, preview: bytes | None
     if should_parse(req) and req.text is not None:
         parsed = await parse_query(deps.llm, deps.settings, req.text)
     embedding = await embed_query(deps, req, parsed, preview)
-    if embedding is not None and req.use_cache:
+    cacheable = parsed is not None or not should_parse(req)
+    if embedding is not None and req.use_cache and cacheable:
         dumped = None if parsed is None else parsed.model_dump()
         await deps.cache.put(key, CachedQuery(parsed=dumped, embedding=embedding))
     return Resolved(parsed, embedding, False)

@@ -13,7 +13,7 @@ def rrf_merge(
 ) -> list[tuple[UUID, float]]:
     scores: dict[UUID, float] = {}
     for ranking in rankings:
-        for position, id in enumerate(ranking, start=1):
+        for position, id in enumerate(dict.fromkeys(ranking), start=1):
             scores[id] = scores.get(id, 0.0) + 1 / (k + position)
     ordered = sorted(scores.items(), key=itemgetter(1), reverse=True)
     return ordered[:limit]

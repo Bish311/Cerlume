@@ -1,3 +1,4 @@
+import asyncio
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -35,22 +36,31 @@ def soft_names(soft: SearchFilters) -> list[str]:
     return names
 
 
-async def run_legs(conn: Executor, legs: Legs, f: SearchFilters) -> list[tuple[UUID, float]]:
-    rankings: list[list[UUID]] = []
-    vector_hits: list[tuple[UUID, float]] = []
-    if legs.keyword_text is not None:
-        rankings.append(await keyword_ids(conn, legs.keyword_text, f, CANDIDATES_PER_LEG))
-    if legs.embedding is not None:
-        found = await vector_ids(conn, legs.embedding, f, CANDIDATES_PER_LEG)
-        ids: list[UUID] = []
-        for id, similarity in found:
-            if not legs.apply_floor or similarity >= IMAGE_ONLY_MIN_SIMILARITY:
-                vector_hits.append((id, similarity))
-                ids.append(id)
-        rankings.append(ids)
+async def keyword_leg(conn: Executor, legs: Legs, f: SearchFilters) -> list[UUID]:
     if legs.keyword_text is None:
-        return vector_hits[:RESULT_LIMIT]
-    return rrf_merge(rankings)
+        return []
+    return await keyword_ids(conn, legs.keyword_text, f, CANDIDATES_PER_LEG)
+
+
+async def vector_leg(conn: Executor, legs: Legs, f: SearchFilters) -> list[tuple[UUID, float]]:
+    if legs.embedding is None:
+        return []
+    found = await vector_ids(conn, legs.embedding, f, CANDIDATES_PER_LEG)
+    kept: list[tuple[UUID, float]] = []
+    for id, similarity in found:
+        if not legs.apply_floor or similarity >= IMAGE_ONLY_MIN_SIMILARITY:
+            kept.append((id, similarity))
+    return kept
+
+
+async def run_legs(conn: Executor, legs: Legs, f: SearchFilters) -> list[tuple[UUID, float]]:
+    keyword, vector = await asyncio.gather(keyword_leg(conn, legs, f), vector_leg(conn, legs, f))
+    if legs.keyword_text is None:
+        return vector[:RESULT_LIMIT]
+    vector_ranking: list[UUID] = []
+    for id, _ in vector:
+        vector_ranking.append(id)
+    return rrf_merge([keyword, vector_ranking])
 
 
 async def retrieve(conn: Executor, legs: Legs, plan: FilterPlan) -> Retrieved:

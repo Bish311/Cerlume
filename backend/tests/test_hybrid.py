@@ -63,3 +63,10 @@ def test_rrf_default_limit_caps_results() -> None:
     for _ in range(RESULT_LIMIT + BULK):
         ids.append(uuid4())
     assert len(rrf_merge([ids])) == RESULT_LIMIT
+
+
+def test_rrf_counts_a_repeated_id_once_per_ranking() -> None:
+    merged = rrf_merge([[A, A, B]])
+    assert ranked_ids(merged) == [A, B]
+    assert dict(merged)[A] == pytest.approx(1 / (RRF_K + FIRST_RANK))
+    assert dict(merged)[B] == pytest.approx(1 / (RRF_K + SECOND_RANK))

@@ -1,6 +1,6 @@
 import asyncio
 from time import perf_counter
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import asyncpg
 
@@ -23,9 +23,8 @@ logger = get_logger(__name__)
 def build_legs(req: SearchRequest, resolved: Resolved) -> Legs:
     parsed = resolved.parsed
     text = parsed.text if parsed is not None else req.text
-    vector_only = req.config == "vector_only" and resolved.embedding is not None
     return Legs(
-        keyword_text=None if vector_only else text,
+        keyword_text=None if req.config == "vector_only" else text,
         embedding=resolved.embedding,
         apply_floor=req.text is None,
     )
@@ -78,7 +77,7 @@ async def search(deps: AppDeps, req: SearchRequest) -> SearchResponse:
         hits=await to_hits(deps, found),
         parsed=applied,
         relaxed=found.relaxed,
-        trace_id=trace_id_var.get(),
+        trace_id=trace_id_var.get() or uuid4().hex,
     )
     logger.info("search done: cache_hit=%s hits=%d", resolved.cache_hit, len(response.hits))
     await record_event(deps, req, response, started)

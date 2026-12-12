@@ -193,6 +193,7 @@ async def test_61st_search_in_an_hour_is_rejected(
     "data",
     [
         {"text": "lamp\x00"},
+        {"text": "lamp", "session_id": "Bish1\x00"},
         {"text": "lamp", "filters": "{not json"},
         {"text": "lamp", "filters": '{"colour": "puce"}'},
         {"text": "lamp", "filters": '{"unknown": 1}'},
@@ -302,7 +303,7 @@ def test_image_with_text_key_differs_from_text_only_key(settings: Settings) -> N
     preview = compress_image(make_image(IMAGE_COLOUR)).preview_webp
     text_only = cache_key(settings, SearchRequest(text="lamp"), None)
     both = cache_key(settings, SearchRequest(text="lamp"), preview)
-    image_only = cache_key(settings, SearchRequest(), preview)
+    image_only = cache_key(settings, SearchRequest(image=preview), preview)
     again = cache_key(settings, SearchRequest(text="  LAMP "), preview)
     assert len({text_only, both, image_only}) == THREE_KEYS
     assert both == again
@@ -359,3 +360,64 @@ async def test_non_image_query_is_rejected(
         wrong_type = await post_search(api, {}, make_image(IMAGE_COLOUR), "text/plain")
     assert fake.status_code == UNSUPPORTED
     assert wrong_type.status_code == UNSUPPORTED
+
+
+async def test_failed_parse_is_not_cached(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    await seed_lamps(pool)
+    llm = parse_script(LlmTimeout("slow"), LlmTimeout("slow"))
+    async with api_client(settings, pool, llm) as api:
+        first = await post_search(api, {"text": "lamp"})
+        stored = await redis.get(cache_key(settings, SearchRequest(text="lamp"), None))
+        second = await post_search(api, {"text": "lamp"})
+    assert first.status_code == second.status_code == OK
+    assert stored is None
+    assert llm.calls == [PARSER_TASK, "embed", PARSER_TASK, "embed"]
+
+
+async def test_vector_only_embed_failure_is_an_error(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    await seed_lamps(pool)
+    async with api_client(settings, pool, EmbedFailLlm(LlmUnavailable("down"))) as api:
+        response = await post_search(api, {"text": "lamp", "config": "vector_only"})
+    assert response.status_code == BAD_GATEWAY
+    assert "hits" not in response.json()
+
+
+async def test_trace_id_is_never_empty_and_matches_the_event(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    await seed_lamps(pool)
+    async with api_client(settings, pool, parse_script(wire("lamp"))) as api:
+        response = await search(api.deps, SearchRequest(text="lamp"))
+    rows = await event_rows(pool)
+    assert response.trace_id
+    assert rows[0]["trace_id"] == response.trace_id
+
+
+def test_parser_reasoning_changes_the_cache_key(settings: Settings) -> None:
+    deeper = settings.model_copy(update={"parser_reasoning": "medium"})
+    request = SearchRequest(text="lamp")
+    assert cache_key(settings, request, None) != cache_key(deeper, request, None)
+
+
+async def test_relaxation_keeps_explicit_hard_filters(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    await seed_lamps(pool)
+    await insert_fixture_product(
+        pool,
+        title="Bish7 Black Lamp Stand",
+        colour="black",
+        category="side-table",
+        image_key="stand.webp",
+    )
+    async with api_client(settings, pool, parse_script(wire("lamp", colour="black"))) as api:
+        data = {"text": "black lamp", "filters": '{"category": "lamp"}'}
+        body = (await post_search(api, data)).json()
+    assert body["relaxed"] == ["colour"]
+    assert len(body["hits"]) == len(LAMP_TITLES)
+    for hit in body["hits"]:
+        assert hit["product"]["category"] == "lamp"

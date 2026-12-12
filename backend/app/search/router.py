@@ -12,8 +12,6 @@ from app.ingestion.images import MAX_UPLOAD_BYTES, validate_upload
 from app.search.schemas import SearchConfig, SearchFilters, SearchRequest, SearchResponse
 from app.search.service import search
 
-MISSING_QUERY_MESSAGE = "provide text or an image"
-
 router = APIRouter(prefix="/search", tags=["search"])
 
 
@@ -37,8 +35,6 @@ def describe(error: ValidationError) -> str:
 
 def build_request(fields: SearchFields, data: bytes | None) -> SearchRequest:
     cleaned = (fields.text or "").strip() or None
-    if cleaned is None and data is None:
-        raise InvalidSearchRequest(MISSING_QUERY_MESSAGE)
     try:
         return SearchRequest(
             text=cleaned,
