@@ -1,0 +1,13 @@
+[
+  {"item_id": "B0CH03", "item_name": [{"language_tag": "en_US", "value": "Bishwayan2 Dining Chair"}], "brand": [{"language_tag": "en_US", "value": "Bishwayan Home"}], "product_type": [{"value": "CHAIR"}], "main_image_id": "img03", "color": [{"language_tag": "en_US", "value": "Oak"}]},
+  {"item_id": "B0CH01", "item_name": [{"language_tag": "en_US", "value": "Bish1 Lounge Chair"}], "brand": [{"language_tag": "en_US", "value": "Bishwayan Home"}], "product_type": [{"value": "CHAIR"}], "main_image_id": "img01", "color": [{"language_tag": "en_US", "value": "Walnut"}], "material": [{"language_tag": "en_US", "value": "Wood"}], "style": [{"language_tag": "en_US", "value": "Modern"}]},
+  {"item_id": "B0SF02", "item_name": [{"language_tag": "en_US", "value": "Bishwayan2 Loveseat"}], "brand": [{"language_tag": "en_US", "value": "Bishwayan Home"}], "product_type": [{"value": "SOFA"}], "main_image_id": "img12"},
+  {"item_id": "B0LP01", "item_name": [{"language_tag": "en_US", "value": "Bish1 Arc Lamp"}], "brand": [{"language_tag": "en_US", "value": "Bishwayan Home"}], "product_type": [{"value": "LAMP"}], "main_image_id": "img21"},
+  {"item_id": "B0CH01", "item_name": [{"language_tag": "en_US", "value": "Bish1 Lounge Chair"}], "brand": [{"language_tag": "en_US", "value": "Bishwayan Home"}], "product_type": [{"value": "CHAIR"}], "main_image_id": "img01", "color": [{"language_tag": "en_US", "value": "Walnut"}], "material": [{"language_tag": "en_US", "value": "Wood"}], "style": [{"language_tag": "en_US", "value": "Modern"}]},
+  {"item_id": "B0TB01", "item_name": [{"language_tag": "de_DE", "value": "Bish1 Couchtisch"}, {"language_tag": "en_GB", "value": "Bish1 Coffee Table"}], "product_type": [{"value": "TABLE"}], "main_image_id": "img31"},
+  {"item_id": "B0SF01", "item_name": [{"language_tag": "en_US", "value": "Bish1 Corner Sofa"}], "brand": [{"language_tag": "en_US", "value": "Bishwayan Home"}], "product_type": [{"value": "SOFA"}], "main_image_id": "img11"},
+  {"item_id": "B0CH02", "item_name": [{"language_tag": "en_US", "value": "Bishwayan2 Rocking Chair"}], "brand": [{"language_tag": "en_US", "value": "Bishwayan Home"}], "product_type": [{"value": "CHAIR"}], "main_image_id": "img02"},
+  {"item_id": "B0XX01", "item_name": [{"language_tag": "de_DE", "value": "Bish1 Sessel"}], "product_type": [{"value": "CHAIR"}], "main_image_id": "img91"},
+  {"item_id": "B0XX02", "item_name": [{"language_tag": "en_US", "value": "Bish1 Imageless Chair"}], "product_type": [{"value": "CHAIR"}]},
+  {"item_id": "B0XX03", "item_name": [{"language_tag": "en_US", "value": "Bish1 Phone Case"}], "product_type": [{"value": "CELLULAR_PHONE_CASE"}], "main_image_id": "img92"}
+]
