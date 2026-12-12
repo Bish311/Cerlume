@@ -38,11 +38,11 @@ def base_relevant(row: QueryRow, sha: str) -> dict[str, int]:
 
 
 def merge_relevant(
-    pooled: list[str], grades: dict[str, int], existing: dict[str, int]
+    pooled: list[str], grades: dict[str, int], existing: dict[str, int], keep_existing: bool
 ) -> dict[str, int]:
     merged = dict(existing)
     for product_id in pooled:
-        if product_id in grades:
+        if product_id in grades and not (keep_existing and product_id in existing):
             merged[product_id] = grades[product_id]
     return merged
 

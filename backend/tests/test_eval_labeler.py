@@ -33,12 +33,15 @@ def test_merge_overrides_seeds_with_judge_grades_and_keeps_unpooled_history() ->
         [PRODUCT_A, PRODUCT_B],
         {PRODUCT_A: 0, PRODUCT_B: 1},
         {PRODUCT_A: 2, PRODUCT_C: 1},
+        keep_existing=False,
     )
     assert merged == {PRODUCT_A: 0, PRODUCT_B: 1, PRODUCT_C: 1}
 
 
 def test_merge_leaves_ungraded_seeds_and_skips_ungraded_others() -> None:
-    merged = merge_relevant([PRODUCT_A, PRODUCT_B, PRODUCT_C], {PRODUCT_A: 1}, {PRODUCT_B: 2})
+    merged = merge_relevant(
+        [PRODUCT_A, PRODUCT_B, PRODUCT_C], {PRODUCT_A: 1}, {PRODUCT_B: 2}, keep_existing=False
+    )
     assert merged == {PRODUCT_A: 1, PRODUCT_B: 2}
 
 
@@ -116,3 +119,13 @@ def test_relevant_set_is_kept_while_the_text_is_unchanged() -> None:
 def test_relevant_set_is_rebuilt_when_the_text_changed() -> None:
     old = query_row("q1", relevant={PRODUCT_A: 1}, judged_text_sha=text_sha("black lamp"))
     assert base_relevant(old, text_sha("white lamp")) == {}
+
+
+def test_kept_grades_are_never_overwritten_only_absent_ids_are_filled() -> None:
+    merged = merge_relevant(
+        [PRODUCT_A, PRODUCT_B],
+        {PRODUCT_A: 2, PRODUCT_B: 1},
+        {PRODUCT_A: 0},
+        keep_existing=True,
+    )
+    assert merged == {PRODUCT_A: 0, PRODUCT_B: 1}

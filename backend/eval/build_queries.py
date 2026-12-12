@@ -6,16 +6,15 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from app.core.config import Settings
-from app.core.deps import AppDeps
-from app.core.errors import CerlumeError, EvalFailure
+from app.core.errors import CerlumeError
 from app.core.logging import get_logger
 from eval.cli import ABO_CACHE_DIR, QUERIES_PATH, load_local_settings
 from eval.guards import ensure_budget_available
-from eval.paraphrase import paraphrase
+from eval.paraphrase_rows import with_paraphrases
 from eval.planner import NO_ANSWER_IMAGE_COUNT, Catalog, plan_queries
-from eval.queries_io import save_queries
+from eval.query_output import check_target, partial_path, publish_queries
 from eval.repo import distinct_combos, list_abo_products
-from eval.schemas import EVAL_SEED, SLICE_PARAPHRASE, AboProduct, QueryRow
+from eval.schemas import EVAL_SEED, AboProduct, QueryRow
 from eval.split import assign_splits
 from eval.tracing import traced
 from scripts.abo_alt_images import alt_image_ids, offcatalog_images
@@ -25,7 +24,6 @@ from scripts.abo_settings import invalid_fields
 
 DEFAULT_TOTAL = 100
 BUILD_TRACE = "eval-build"
-PARAPHRASE_ATTEMPTS = 2
 
 logger = get_logger(__name__)
 
@@ -36,6 +34,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--out", type=Path, default=QUERIES_PATH)
     parser.add_argument("--cache-dir", type=Path, default=ABO_CACHE_DIR)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--force", action="store_true")
     return parser.parse_args(argv)
 
 
@@ -44,31 +43,6 @@ def source_ids(products: list[AboProduct]) -> set[str]:
     for product in products:
         ids.add(product.source_id)
     return ids
-
-
-async def paraphrased_row(deps: AppDeps, row: QueryRow) -> QueryRow | None:
-    for _ in range(PARAPHRASE_ATTEMPTS):
-        try:
-            text = await paraphrase(deps.llm, deps.settings, row.query)
-        except EvalFailure as error:
-            logger.warning("paraphrase of %s rejected: %s", row.id, error)
-        else:
-            return row.model_copy(update={"query": text})
-    logger.warning("skipping %s, no usable paraphrase", row.id)
-    return None
-
-
-async def with_paraphrases(deps: AppDeps, rows: list[QueryRow], path: Path) -> list[QueryRow]:
-    done: list[QueryRow] = []
-    for row in rows:
-        if row.slice != SLICE_PARAPHRASE:
-            done.append(row)
-            continue
-        rewritten = await paraphrased_row(deps, row)
-        if rewritten is not None:
-            done.append(rewritten)
-        save_queries(path, done)
-    return done
 
 
 async def build(
@@ -90,12 +64,13 @@ async def build(
             return assign_splits(rows, EVAL_SEED)
         await ensure_budget_available(deps.pool, settings)
         with traced(BUILD_TRACE):
-            return assign_splits(await with_paraphrases(deps, rows, path), EVAL_SEED)
+            return assign_splits(await with_paraphrases(deps, rows, partial_path(path)), EVAL_SEED)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     try:
+        check_target(args.out, args.force or args.dry_run)
         rows = asyncio.run(
             build(load_local_settings(), args.n, args.cache_dir, args.dry_run, args.out)
         )
@@ -108,7 +83,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.dry_run:
         logger.info("dry run planned %d queries, nothing written", len(rows))
         return 0
-    save_queries(args.out, rows)
+    publish_queries(args.out, partial_path(args.out), rows)
     logger.info("wrote %d queries to %s", len(rows), args.out)
     return 0
 

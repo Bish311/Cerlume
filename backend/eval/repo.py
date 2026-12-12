@@ -20,7 +20,7 @@ from llm_calls where trace_id = any($1::text[]) and task = any($2::text[]) group
 """
 TASK_SPEND_SQL = """
 select count(*)::int as calls, coalesce(sum(cost_microusd), 0)::bigint as cost
-from llm_calls where task = $1 and trace_id like $2
+from llm_calls where task = $1 and trace_id like $2 and ok
 """
 TRACE_COSTS_SQL = """
 select trace_id, coalesce(sum(cost_microusd), 0)::bigint as cost,

@@ -42,15 +42,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--run", required=True)
     parser.add_argument("--queries", type=Path, default=QUERIES_PATH)
     parser.add_argument("--results", type=Path, default=RESULTS_PATH)
+    parser.add_argument("--runs-dir", type=Path, default=RUNS_DIR)
     args = parser.parse_args(argv)
-    path = Path(args.run) if Path(args.run).is_file() else run_path(RUNS_DIR, args.run)
+    path = Path(args.run) if Path(args.run).is_file() else run_path(args.runs_dir, args.run)
     try:
         run, results = load_run(path)
+        if run_path(args.runs_dir, run.run_id + RESCORED_SUFFIX).is_file():
+            logger.warning("run %s was already rescored, nothing appended", run.run_id)
+            return 0
         record, updated = rescore(run, results, load_queries(args.queries))
     except CerlumeError as error:
         logger.error("rescore aborted: %s", error)
         return 1
-    save_run(run_path(RUNS_DIR, record.run_id), record, updated)
+    save_run(run_path(args.runs_dir, record.run_id), record, updated)
     append_rows(args.results, format_results_rows(record))
     logger.info("rescored run %s as %s", run.run_id, record.run_id)
     return 0

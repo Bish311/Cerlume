@@ -7,12 +7,14 @@ from app.core.config import Settings
 from app.core.errors import EvalFailure, NotFound
 from app.core.llm import EMBED_PROMPT_VERSION
 from app.search import hybrid
-from eval.build_queries import DEFAULT_TOTAL, with_paraphrases
+from eval.build_queries import DEFAULT_TOTAL
 from eval.build_queries import parse_args as parse_build_args
 from eval.cli_args import choose_rows, parse_args, tuned_settings
 from eval.images import open_image_source
 from eval.paraphrase import PARAPHRASE_TASK, build_request, paraphrase
+from eval.paraphrase_rows import with_paraphrases
 from eval.queries_io import load_queries, save_queries
+from eval.query_output import check_target, publish_queries
 from eval.run_summary import LABELS_UNVERIFIED, RunInfo, build_eval_run
 from eval.schemas import EVAL_SEED, ParaphraseOutput
 from tests.api_support import api_client
@@ -197,3 +199,23 @@ async def test_paraphrase_progress_is_written_after_every_row(
     async with api_client(settings, pool, scripted("dark metallic lamp")) as api:
         await with_paraphrases(api.deps, rows, path)
     assert load_queries(path)[0].query == "dark metallic lamp"
+
+
+def test_an_existing_output_file_is_not_overwritten_without_force(tmp_path: Path) -> None:
+    target = tmp_path / "queries.jsonl"
+    check_target(target, False)
+    target.write_text("{}\n", encoding="utf-8")
+    with pytest.raises(EvalFailure):
+        check_target(target, False)
+    check_target(target, True)
+    assert parse_build_args(["--force"]).force
+    assert not parse_build_args([]).force
+
+
+def test_publishing_replaces_the_target_and_removes_the_partial_file(tmp_path: Path) -> None:
+    target = tmp_path / "queries.jsonl"
+    partial = tmp_path / "queries.jsonl.part"
+    save_queries(partial, [query_row("q1")])
+    publish_queries(target, partial, [query_row("q1"), query_row("q2", split="test")])
+    assert len(load_queries(target)) == SLICE_PAIR
+    assert not partial.exists()

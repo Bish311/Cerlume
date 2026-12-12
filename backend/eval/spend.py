@@ -16,8 +16,10 @@ logger = get_logger(__name__)
 
 
 def projected_microusd(spent_microusd: int, calls: int, planned_calls: int) -> int:
-    if calls == 0:
-        raise EvalFailure("no judge calls were logged, run the probe first")
+    if calls == 0 or spent_microusd == 0:
+        raise EvalFailure(
+            "the probe logged no ok judge calls with a cost, so there is nothing to project"
+        )
     return spent_microusd * planned_calls // calls
 
 

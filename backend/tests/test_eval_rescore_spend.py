@@ -1,10 +1,14 @@
+from pathlib import Path
+
 import asyncpg
 import pytest
 
 from app.core.errors import EvalFailure
 from app.core.repo import LlmCallRow, insert_llm_call
+from eval.queries_io import save_queries
 from eval.repo import task_spend
-from eval.rescore import LABELS_RESCORED, rescore
+from eval.rescore import LABELS_RESCORED, main, rescore
+from eval.run_files import run_path, save_run
 from eval.spend import check_ceiling, projected_microusd
 from tests.eval_support import PRODUCT_A, PRODUCT_B, eval_run, query_result, query_row
 
@@ -41,6 +45,11 @@ def test_projection_scales_the_probe_average() -> None:
         projected_microusd(0, 0, PLANNED_CALLS)
 
 
+def test_projection_refuses_a_probe_with_zero_cost() -> None:
+    with pytest.raises(EvalFailure):
+        projected_microusd(0, PROBE_CALLS, PLANNED_CALLS)
+
+
 def test_ceiling_check_fails_over_the_limit() -> None:
     check_ceiling(UNDER, CEILING)
     with pytest.raises(EvalFailure):
@@ -66,9 +75,34 @@ async def test_task_spend_sums_one_task_under_a_trace_prefix(pool: asyncpg.Pool)
         LlmCallRow(
             trace_id="eval-judge-label-a-1", task="embed", model="m", ok=True, cost_microusd=5
         ),
+        LlmCallRow(
+            trace_id="eval-judge-label-a-2",
+            task="eval_judge",
+            model="m",
+            ok=False,
+            cost_microusd=PROBE_COST,
+        ),
         LlmCallRow(trace_id="other", task="eval_judge", model="m", ok=True, cost_microusd=7),
     )
     for row in rows:
         await insert_llm_call(pool, row)
     assert await task_spend(pool, "eval_judge", "eval-judge-") == (2, 2 * PROBE_COST)
     assert await task_spend(pool, "eval_judge", "nothing-") == (0, 0)
+
+
+def test_a_second_rescore_of_the_same_run_adds_no_row(tmp_path: Path) -> None:
+    queries = tmp_path / "queries.jsonl"
+    results = tmp_path / "results.md"
+    save_queries(queries, [query_row("q1", relevant={PRODUCT_A: 2})])
+    save_run(
+        run_path(tmp_path, "abc12345"),
+        eval_run(),
+        [query_result("q1", [PRODUCT_A], {PRODUCT_A: 1})],
+    )
+    arguments = ["--run", "abc12345", "--queries", str(queries), "--results", str(results)]
+    arguments += ["--runs-dir", str(tmp_path)]
+    assert main(arguments) == 0
+    first = results.read_text(encoding="utf-8")
+    assert "rescored" in first
+    assert main(arguments) == 0
+    assert results.read_text(encoding="utf-8") == first

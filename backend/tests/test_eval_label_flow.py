@@ -64,23 +64,21 @@ async def test_changed_text_rebuilds_the_relevant_set(
     assert labelled.judged_text_sha == text_sha("white lamp")
 
 
-async def test_unchanged_text_keeps_the_earlier_grade_of_an_ungraded_seed(
+async def test_unchanged_text_keeps_earlier_grades_and_judges_only_new_pairs(
     settings: Settings, pool: asyncpg.Pool, tmp_path: Path
 ) -> None:
     ids = await lamp_ids(pool)
     row = query_row(
         "q1", query="black lamp", relevant={ids[5]: 1}, judged_text_sha=text_sha("black lamp")
     )
-    ordered = sorted([ids[0], ids[5]])
-    alias = "c1" if ordered[0] == ids[0] else "c2"
-    llm = TraceLlm({JUDGE_TASK: [judged((alias, TOP)), judged()]})
+    llm = TraceLlm({JUDGE_TASK: [judged(("c1", TOP))]})
     cache = GradeCache(tmp_path / "grades.json", PROMPT_VERSION, settings.judge_model)
     async with api_client(settings, pool, llm) as api:
         labelled = await label_row(
             LabelContext(api.deps, cache, RUN_ID, None), row, {"h": [ids[0]]}
         )
-    assert labelled.relevant[ids[5]] == 1
-    assert labelled.relevant[ids[0]] == TOP
+    assert labelled.relevant == {ids[5]: 1, ids[0]: TOP}
+    assert len(llm.traces) == 1
 
 
 def test_saved_rankings_are_grouped_by_query_and_run(tmp_path: Path) -> None:
@@ -90,3 +88,48 @@ def test_saved_rankings_are_grouped_by_query_and_run(tmp_path: Path) -> None:
     save_run(run_path(tmp_path, "r2"), second, [query_result("q1", ["c"], {})])
     grouped = load_saved_rankings([run_path(tmp_path, "r1"), run_path(tmp_path, "r2")])
     assert grouped == {"q1": {"r1": ["a", "b"], "r2": ["c"]}}
+
+
+async def test_a_hand_edited_grade_survives_a_relabel(
+    settings: Settings, pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    ids = await lamp_ids(pool)
+    row = query_row(
+        "q1", query="black lamp", relevant={ids[0]: 0}, judged_text_sha=text_sha("black lamp")
+    )
+    llm = TraceLlm({JUDGE_TASK: [judged(("c1", TOP))]})
+    cache = GradeCache(tmp_path / "grades.json", PROMPT_VERSION, settings.judge_model)
+    async with api_client(settings, pool, llm) as api:
+        context = LabelContext(api.deps, cache, RUN_ID, None)
+        labelled = await label_row(context, row, {"h": [ids[0], ids[1]]})
+    assert labelled.relevant == {ids[0]: 0, ids[1]: TOP}
+    assert len(llm.traces) == 1
+
+
+async def test_ungraded_pairs_leave_a_first_label_open_for_a_retry(
+    settings: Settings, pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    ids = await lamp_ids(pool)
+    row = query_row("q1", query="black lamp", relevant={ids[0]: TOP})
+    llm = TraceLlm({JUDGE_TASK: [judged(), judged()]})
+    cache = GradeCache(tmp_path / "grades.json", PROMPT_VERSION, settings.judge_model)
+    async with api_client(settings, pool, llm) as api:
+        context = LabelContext(api.deps, cache, RUN_ID, None)
+        labelled = await label_row(context, row, {"h": [ids[0], ids[1]]})
+    assert labelled.relevant == {ids[0]: TOP}
+    assert labelled.judged_text_sha is None
+
+
+async def test_ungraded_pairs_keep_the_marker_on_an_already_labelled_row(
+    settings: Settings, pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    ids = await lamp_ids(pool)
+    sha = text_sha("black lamp")
+    row = query_row("q1", query="black lamp", relevant={ids[0]: 0}, judged_text_sha=sha)
+    llm = TraceLlm({JUDGE_TASK: [judged(), judged()]})
+    cache = GradeCache(tmp_path / "grades.json", PROMPT_VERSION, settings.judge_model)
+    async with api_client(settings, pool, llm) as api:
+        context = LabelContext(api.deps, cache, RUN_ID, None)
+        labelled = await label_row(context, row, {"h": [ids[0], ids[1]]})
+    assert labelled.relevant == {ids[0]: 0}
+    assert labelled.judged_text_sha == sha
