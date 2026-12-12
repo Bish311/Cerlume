@@ -110,6 +110,13 @@ SHAPE = (
     OTHER,
 )
 
+COLOUR_SYNONYMS = {
+    "gray": "grey",
+    "ivory": "cream",
+    "multi": "multicolour",
+    "multi-colored": "multicolour",
+}
+
 VocabField = Literal["category", "colour", "material", "style", "shape"]
 
 VOCAB: dict[VocabField, tuple[str, ...]] = {
@@ -125,6 +132,8 @@ def map_to_vocab(field: VocabField, value: str | None) -> str:
     if value is None:
         return OTHER
     cleaned = SEPARATORS.sub("-", value.strip().lower())
+    if field == "colour":
+        cleaned = COLOUR_SYNONYMS.get(cleaned, cleaned)
     if cleaned in VOCAB[field]:
         return cleaned
     return OTHER
