@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatPrice } from './format'
+import { formatDate, formatPrice, formatPriceInput, parsePriceCents } from './format'
 
 describe('formatPrice', () => {
   it('formats cents as dollars with grouping', () => {
@@ -14,5 +14,26 @@ describe('formatPrice', () => {
 describe('formatDate', () => {
   it('formats an iso timestamp as a medium utc date', () => {
     expect(formatDate('2026-12-12T23:30:00Z')).toBe('Dec 12, 2026')
+  })
+})
+
+describe('parsePriceCents', () => {
+  it.each([
+    ['1299', 129900],
+    ['1299.5', 129950],
+    ['0.07', 7],
+    [' 12.10 ', 1210],
+  ])('reads %s as %i cents', (text, cents) => {
+    expect(parsePriceCents(text)).toBe(cents)
+  })
+
+  it.each(['', 'abc', '-3', '1.234', '1,299'])('rejects %s', (text) => {
+    expect(parsePriceCents(text)).toBeNull()
+  })
+})
+
+describe('formatPriceInput', () => {
+  it('writes cents as an editable decimal', () => {
+    expect(formatPriceInput(129900)).toBe('1299.00')
   })
 })

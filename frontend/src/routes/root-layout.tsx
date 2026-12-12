@@ -15,7 +15,12 @@ export function RootLayout() {
           <Link to="/" className="font-display text-2xl text-accent">
             Cerlume
           </Link>
-          <ThemeToggle />
+          <nav aria-label="Site" className="flex items-center gap-4">
+            <Link to="/dashboard" className="text-sm text-muted">
+              Dashboard
+            </Link>
+            <ThemeToggle />
+          </nav>
         </div>
       </header>
       <main className="mx-auto max-w-page p-4">

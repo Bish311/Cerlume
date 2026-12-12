@@ -1,0 +1,87 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEMO_SESSION } from '../../test/fake-supabase'
+import { UploadPage } from './upload-page'
+
+vi.mock('../../lib/supabase', async () => {
+  const { fakeSupabase } = await import('../../test/fake-supabase')
+  return { getSupabase: () => fakeSupabase(DEMO_SESSION) }
+})
+
+const STEPS = ['validate', 'compress', 'dedupe', 'enrich', 'embed', 'upsert']
+
+function frames(): string {
+  let body = ''
+  for (const step of STEPS) {
+    body += `event: step\ndata: ${JSON.stringify({ step, status: 'done', detail: '' })}\n\n`
+  }
+  return `${body}event: done\ndata: {"product_id":"p-new"}\n\n`
+}
+
+function renderPage() {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <UploadPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+function fillAndSubmit() {
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Bish1 walnut chair' } })
+  fireEvent.change(screen.getByLabelText('Price (USD)'), { target: { value: '1299' } })
+  fireEvent.change(screen.getByLabelText('Stock'), { target: { value: '3' } })
+  const file = new File(['x'], 'chair.jpg', { type: 'image/jpeg' })
+  fireEvent.change(screen.getByLabelText('Photo'), { target: { files: [file] } })
+  fireEvent.click(screen.getByRole('button', { name: 'Upload' }))
+}
+
+beforeEach(() => {
+  vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000')
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+})
+
+describe('UploadPage', () => {
+  it('shows all six steps, then a link to the new product', async () => {
+    const stub = vi.fn().mockResolvedValue(new Response(frames()))
+    vi.stubGlobal('fetch', stub)
+    renderPage()
+    fillAndSubmit()
+    const link = await screen.findByRole('link', { name: 'View product' })
+    expect(link.getAttribute('href')).toBe('/p/p-new')
+    expect(screen.getAllByText(/: done$/)).toHaveLength(6)
+    const [, init] = stub.mock.calls[0] as [string, RequestInit]
+    const form = init.body as FormData
+    expect(form.get('price_cents')).toBe('129900')
+    expect(form.get('inventory_count')).toBe('3')
+  })
+
+  it('shows the message of a 409 duplicate', async () => {
+    const body = { error: 'duplicate_image', message: 'this image is already in the catalogue', trace_id: 't1' }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(body, { status: 409 })))
+    renderPage()
+    fillAndSubmit()
+    expect((await screen.findByRole('alert')).textContent).toContain('already in the catalogue')
+    expect(screen.queryByRole('link', { name: 'View product' })).toBeNull()
+  })
+
+  it('blocks a submit without a photo', () => {
+    const stub = vi.fn()
+    vi.stubGlobal('fetch', stub)
+    renderPage()
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Bish1 chair' } })
+    fireEvent.change(screen.getByLabelText('Price (USD)'), { target: { value: '10' } })
+    fireEvent.change(screen.getByLabelText('Stock'), { target: { value: '1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Upload' }))
+    expect(screen.getByRole('alert').textContent).toMatch(/photo/i)
+    expect(stub).not.toHaveBeenCalled()
+  })
+})

@@ -1,4 +1,5 @@
 import { apiBaseUrl } from '../lib/config'
+import { readSse, type OnEvent } from './sse-reader'
 
 const TRACE_HEADER = 'X-Trace-Id'
 const FALLBACK_CODE = 'http_error'
@@ -51,7 +52,7 @@ async function toApiError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, FALLBACK_CODE, response.statusText, headerTrace)
 }
 
-export async function apiFetch<T>(path: string, init: RequestInit, token?: string): Promise<T> {
+export async function apiRequest(path: string, init: RequestInit, token?: string): Promise<Response> {
   const headers = new Headers(init.headers)
   if (token) {
     headers.set('Authorization', `Bearer ${token}`)
@@ -60,6 +61,20 @@ export async function apiFetch<T>(path: string, init: RequestInit, token?: strin
   if (!response.ok) {
     throw await toApiError(response)
   }
+  return response
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit, token?: string): Promise<T> {
+  const response = await apiRequest(path, init, token)
   const body: unknown = await response.json()
   return body as T
+}
+
+export async function apiStream(
+  path: string,
+  init: RequestInit,
+  token: string,
+  onEvent: OnEvent,
+): Promise<void> {
+  await readSse(await apiRequest(path, init, token), onEvent)
 }

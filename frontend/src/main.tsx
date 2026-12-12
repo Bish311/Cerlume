@@ -6,8 +6,13 @@ import './index.css'
 import { queryClient } from './api/query-client'
 import { applyTheme, readTheme } from './lib/theme'
 import { BrowsePage } from './routes/browse-page'
+import { DashboardLayout } from './routes/dashboard/dashboard-layout'
+import { EditPage } from './routes/dashboard/edit-page'
+import { ProductsPage as DashboardProductsPage } from './routes/dashboard/products-page'
+import { UploadPage } from './routes/dashboard/upload-page'
 import { LoginPage } from './routes/login-page'
 import { ProductPage } from './routes/product-page'
+import { RequireAuth } from './routes/require-auth'
 import { RootLayout } from './routes/root-layout'
 
 const router = createBrowserRouter([
@@ -17,6 +22,20 @@ const router = createBrowserRouter([
       { path: '/', element: <BrowsePage /> },
       { path: '/p/:id', element: <ProductPage /> },
       { path: '/login', element: <LoginPage /> },
+      {
+        element: <RequireAuth />,
+        children: [
+          {
+            path: '/dashboard',
+            element: <DashboardLayout />,
+            children: [
+              { index: true, element: <DashboardProductsPage /> },
+              { path: 'upload', element: <UploadPage /> },
+              { path: 'edit/:id', element: <EditPage /> },
+            ],
+          },
+        ],
+      },
     ],
   },
 ])

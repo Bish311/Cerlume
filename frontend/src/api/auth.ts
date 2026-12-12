@@ -2,6 +2,9 @@ import { useMutation } from '@tanstack/react-query'
 import type { Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
 import { getSupabase } from '../lib/supabase'
+import { ApiError } from './client'
+
+const UNAUTHORIZED = 401
 
 interface SessionState {
   session: Session | null
@@ -44,4 +47,12 @@ export function useSignIn() {
 
 export function useSignOut() {
   return useMutation({ mutationFn: () => getSupabase().auth.signOut() })
+}
+
+export async function requireToken(): Promise<string> {
+  const token = await accessToken()
+  if (!token) {
+    throw new ApiError(UNAUTHORIZED, 'unauthorized', 'Sign in to continue', '')
+  }
+  return token
 }

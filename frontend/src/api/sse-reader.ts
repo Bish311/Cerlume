@@ -2,7 +2,7 @@ const EVENT_BREAK = /\r?\n\r?\n/
 const LINE_BREAK = /\r?\n/
 const DEFAULT_EVENT = 'message'
 
-type OnEvent = (event: string, data: unknown) => void
+export type OnEvent = (event: string, data: unknown) => void
 
 function dispatchBlock(block: string, onEvent: OnEvent): void {
   let event = DEFAULT_EVENT

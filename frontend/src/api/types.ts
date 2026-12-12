@@ -10,3 +10,4 @@ export type SearchResponse = Schemas['SearchResponse']
 export type SearchConfig = Schemas['Body_run_search_api_search_post']['config']
 export type FilterField = keyof SearchFilters
 export type SoftField = SearchResponse['relaxed'][number]
+export type ProductPatch = Schemas['ProductPatch']
