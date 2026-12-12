@@ -1,13 +1,15 @@
 import re
 from uuid import UUID
 
+from app.assistant.amounts import extract_prices_cents, has_stock_claim
 from app.assistant.schemas import ChatMessage, GroundingContext
 
 MAX_HISTORY_TURNS = 10
-CENTS_PER_DOLLAR = 100
 REF_OPENER = "[[product:"
 PRODUCT_REF = re.compile(r"\[\[product:([0-9a-f-]{36})\]\]")
-PRICE_PATTERN = re.compile(r"\$\s?(\d{1,3}(?:,\d{3})*|\d+)(?:\.(\d{2}))?")
+SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+|\n+")
+
+__all__ = ["extract_prices_cents", "extract_product_ids", "is_grounded", "trim_history"]
 
 
 def extract_product_ids(text: str) -> list[UUID]:
@@ -20,20 +22,26 @@ def extract_product_ids(text: str) -> list[UUID]:
     return ids
 
 
-def extract_prices_cents(text: str) -> list[int]:
-    prices: list[int] = []
-    for dollars, cents in PRICE_PATTERN.findall(text):
-        prices.append(int(dollars.replace(",", "")) * CENTS_PER_DOLLAR + int(cents or 0))
-    return prices
+def allowed_prices(sentence: str, ctx: GroundingContext) -> set[int]:
+    ids = extract_product_ids(sentence)
+    if not ids:
+        return set(ctx.prices.values())
+    allowed: set[int] = set()
+    for id in ids:
+        allowed.add(ctx.prices[id])
+    return allowed
 
 
 def is_grounded(answer: str, ctx: GroundingContext) -> bool:
     ids = extract_product_ids(answer)
-    if len(ids) != answer.count(REF_OPENER):
+    if len(ids) != answer.count(REF_OPENER) or not set(ids) <= ctx.ids:
         return False
-    if not set(ids) <= ctx.ids:
+    if has_stock_claim(answer):
         return False
-    return set(extract_prices_cents(answer)) <= ctx.prices_cents
+    for sentence in SENTENCE_BREAK.split(answer):
+        if not set(extract_prices_cents(sentence)) <= allowed_prices(sentence, ctx):
+            return False
+    return True
 
 
 def trim_history(history: list[ChatMessage]) -> list[ChatMessage]:

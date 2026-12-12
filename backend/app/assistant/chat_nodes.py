@@ -55,7 +55,7 @@ async def agent(state: ChatState) -> ChatUpdate:
     exhausted = state.executed >= MAX_TOOL_CALLS
     sent = list(state.messages)
     if exhausted:
-        sent.append({"role": "system", "content": TOOL_LIMIT_NOTICE})
+        sent.append({"role": "user", "content": TOOL_LIMIT_NOTICE})
     turn = await deps.llm.chat_with_tools(build_request(deps, sent))
     if turn.tool_calls and not exhausted:
         assistant: dict[str, object] = {
@@ -77,8 +77,7 @@ async def tools(state: ChatState) -> ChatUpdate:
         if executed < MAX_TOOL_CALLS:
             result = await run_tool(deps, call)
             executed += 1
-            ctx.ids.update(result.ids)
-            ctx.prices_cents.update(result.prices_cents)
+            ctx.prices.update(result.prices)
             emit(("status", result.status.model_dump()))
             content = result.payload
         messages.append({"role": "tool", "tool_call_id": call.id, "content": content})

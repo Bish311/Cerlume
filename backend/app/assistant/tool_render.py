@@ -42,21 +42,19 @@ def describe(error: ValidationError) -> str:
 
 def failure(tool: str, message: str, count: int | None = None) -> ToolResult:
     status = ToolStatus(tool=tool, result_count=count)
-    return ToolResult(payload=message, ids=set(), prices_cents=set(), status=status)
+    return ToolResult(payload=message, prices={}, status=status)
 
 
 def render_result(
     tool: str, products: list[Product], status: ToolStatus, note: str = ""
 ) -> ToolResult:
-    ids: set[UUID] = set()
-    prices: set[int] = set()
+    prices: dict[UUID, int] = {}
     blocks: list[str] = []
     for product in products:
-        ids.add(product.id)
-        prices.add(product.price_cents)
+        prices[product.id] = product.price_cents
         blocks.append(render_product(product))
     if note:
         blocks.append(note)
     payload = "\n".join(blocks) if blocks else NO_MATCH_MESSAGE
     done = status.model_copy(update={"tool": tool, "result_count": len(products)})
-    return ToolResult(payload=payload, ids=ids, prices_cents=prices, status=done)
+    return ToolResult(payload=payload, prices=prices, status=done)
