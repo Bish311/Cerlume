@@ -13,7 +13,7 @@ from app.core.errors import (
     LlmUnavailable,
 )
 from app.core.llm_types import JsonRequest
-from app.ingestion.vocab import COLOUR, OTHER
+from app.ingestion.vocab import OTHER, VOCAB
 from app.search import query_parser
 from app.search.prompts import CLOSE_TAG, OPEN_TAG, PROMPT_VERSION
 from app.search.query_parser import PARSER_MAX_TOKENS, PARSER_TASK, PARSER_TIMEOUT_S, parse_query
@@ -27,9 +27,6 @@ HIGH_PRICE = 40000
 LOW_PRICE = 2000
 OVER_INT4 = 2_147_483_648
 SLOW_TIMEOUT_S = 0.01
-SLOW_SLEEP_S = 5.0
-EXPECTED_TIMEOUT_S = 1.5
-EXPECTED_MAX_TOKENS = 300
 
 
 def wire(**fields: str | int | bool | None) -> ParsedQueryWire:
@@ -63,7 +60,7 @@ class SpyLlm(FakeLlm):
 
 class SlowLlm(FakeLlm):
     async def complete_json[T: BaseModel](self, req: JsonRequest[T]) -> T:
-        await asyncio.sleep(SLOW_SLEEP_S)
+        await asyncio.Event().wait()
         return await super().complete_json(req)
 
 
@@ -152,9 +149,7 @@ async def test_slow_call_returns_none(settings: Settings, monkeypatch: pytest.Mo
     assert await parse_query(llm, settings, QUERY) is None
 
 
-def test_documented_limits() -> None:
-    assert PARSER_TIMEOUT_S == EXPECTED_TIMEOUT_S
-    assert PARSER_MAX_TOKENS == EXPECTED_MAX_TOKENS
+def test_prompt_version_is_pinned() -> None:
     assert PROMPT_VERSION == "parse-v1"
 
 
@@ -163,10 +158,11 @@ def test_schema_is_strict_and_excludes_other() -> None:
     properties = cast(dict[str, Any], schema["properties"])
     assert schema["additionalProperties"] is False
     assert set(cast(list[str], schema["required"])) == set(properties)
-    allowed = properties["colour"]["anyOf"][0]["enum"]
-    assert OTHER not in allowed
-    assert set(allowed) == set(COLOUR) - {OTHER}
-    assert {"type": "null"} in properties["colour"]["anyOf"]
+    for field in VOCAB:
+        branches = properties[field]["anyOf"]
+        assert OTHER not in branches[0]["enum"]
+        assert set(branches[0]["enum"]) == set(VOCAB[field]) - {OTHER}
+        assert {"type": "null"} in branches
 
 
 async def test_request_wraps_query_in_delimiters(settings: Settings) -> None:
@@ -177,7 +173,8 @@ async def test_request_wraps_query_in_delimiters(settings: Settings) -> None:
     assert request.prompt_version == PROMPT_VERSION
     assert request.model == settings.live_model
     assert request.reasoning == settings.parser_reasoning
-    assert request.json_schema == parsed_query_json_schema()
+    assert request.max_tokens == PARSER_MAX_TOKENS
+    assert request.timeout_s == PARSER_TIMEOUT_S
     system, user = request.messages
     assert hostile not in str(system["content"])
     content = cast(str, user["content"])

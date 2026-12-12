@@ -1,4 +1,4 @@
-from app.ingestion.prompts import escape_text
+from app.core.prompt_text import escape_text
 
 PROMPT_VERSION = "parse-v1"
 OPEN_TAG = "<user_query>"
