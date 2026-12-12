@@ -9,7 +9,12 @@ from app.core.errors import NotFound
 
 UPDATE_TEXT_SQL = """
 update products
-set title = $2, brand = $3, details = $4, description = $5, embedding = $6, updated_at = now()
+set title = coalesce($2, title),
+    brand = coalesce($3, brand),
+    details = coalesce($4, details),
+    description = coalesce($5, description),
+    embedding = $6,
+    updated_at = now()
 where id = $1
 returning id
 """

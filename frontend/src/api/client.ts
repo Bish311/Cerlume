@@ -4,6 +4,8 @@ import { readSse, type OnEvent } from './sse-reader'
 const TRACE_HEADER = 'X-Trace-Id'
 const FALLBACK_CODE = 'http_error'
 const NETWORK_CODE = 'network_error'
+const INVALID_CODE = 'invalid_response'
+const INVALID_MESSAGE = 'The server sent an unexpected response'
 const NETWORK_MESSAGE = 'Could not reach the server'
 
 export class ApiError extends Error {
@@ -77,10 +79,18 @@ export async function apiRequest(path: string, init: RequestInit, token?: string
   return response
 }
 
-export async function apiFetch<T>(path: string, init: RequestInit, token?: string): Promise<T> {
+export async function apiFetch<T>(
+  path: string,
+  init: RequestInit,
+  isT: (value: unknown) => value is T,
+  token?: string,
+): Promise<T> {
   const response = await apiRequest(path, init, token)
   const body: unknown = await response.json()
-  return body as T
+  if (!isT(body)) {
+    throw new ApiError(response.status, INVALID_CODE, INVALID_MESSAGE, response.headers.get(TRACE_HEADER) ?? '')
+  }
+  return body
 }
 
 export async function apiStream(

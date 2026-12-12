@@ -14,9 +14,14 @@ from tests.db import RedisClient
 from tests.ingest_support import SlowEmbedLlm, enrich_script, enrichment, make_image
 
 Message = MutableMapping[str, Any]
-SETTLE_S = 0.3
+SETTLE_YIELDS = 50
 RUN_LIMIT_S = 20
 LOGGERS = ("app.core.sse", "app.core.logging", "asyncio")
+
+
+async def settle() -> None:
+    for _ in range(SETTLE_YIELDS):
+        await asyncio.sleep(0)
 
 
 def upload_scope(headers: list[tuple[bytes, bytes]]) -> dict[str, Any]:
@@ -84,9 +89,9 @@ async def test_disconnect_cancels_embed_and_logs_no_error(
         async with api_client(settings, pool, llm) as api:
             await drop_after_embed_starts(api, llm)
             gc.collect()
-            await asyncio.sleep(SETTLE_S)
+            await settle()
             gc.collect()
-            await asyncio.sleep(SETTLE_S)
+            await settle()
     finally:
         for name in LOGGERS:
             logging.getLogger(name).removeHandler(caplog.handler)

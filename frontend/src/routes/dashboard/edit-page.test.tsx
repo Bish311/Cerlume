@@ -2,8 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Product } from '../../api/types'
 import { ADMIN_SESSION, DEMO_SESSION } from '../../test/fake-supabase'
+import { makeProduct } from '../../test/product-fixture'
+import { sentJson } from '../../test/request'
 import { EditPage } from './edit-page'
 
 let session: unknown = ADMIN_SESSION
@@ -13,21 +14,17 @@ vi.mock('../../lib/supabase', async () => {
   return { getSupabase: () => fakeSupabase(session) }
 })
 
-const PRODUCT = {
-  id: 'p1',
+const PRODUCT = makeProduct({
   title: 'Bish1 walnut chair',
-  brand: null,
   price_cents: 129900,
-  inventory_count: 3,
-  details: null,
   description: 'A low chair.',
   created_by: 'someone-else',
-} as Product
+})
 
-let stub = vi.fn()
+let stub = vi.fn<typeof fetch>()
 
 function respond(patchBody: string) {
-  stub = vi.fn((_url: string, init?: RequestInit) =>
+  stub = vi.fn<typeof fetch>((_url, init) =>
     Promise.resolve(init?.method === 'PATCH' ? new Response(patchBody) : Response.json(PRODUCT)),
   )
   vi.stubGlobal('fetch', stub)
@@ -57,8 +54,8 @@ afterEach(() => {
 })
 
 function patchBody(): unknown {
-  const call = stub.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'PATCH')
-  return JSON.parse((call?.[1] as RequestInit).body as string)
+  const call = stub.mock.calls.find(([, init]) => init?.method === 'PATCH')
+  return sentJson(call?.[1])
 }
 
 describe('EditPage', () => {

@@ -150,7 +150,7 @@ Two causes recur across the failures. The parser misses its 2.5 s timeout on 5% 
 - **Labels.** Judge-only and unverified until the 20-row hand check. Every number above depends on them. The judge model (`openai/gpt-6.1-terra`) comes from the same provider as the search model (`openai/gpt-6-luna`).
 - **Sample size.** 45 scored test queries, 5 to 10 per slice. Intervals are wide, and one run per configuration was saved, so run-to-run model variation is not measured.
 - **Query set.** Semi-synthetic. Brand, attribute, price and no-answer queries come from catalogue data and templates, paraphrases were written by the live model, and image queries use a second photo of a catalogue product. No real shopper queries were used.
-- **Judged coverage.** In the test rows above, 97.7% to 100% of the top 10 results had a judge grade, because candidates are pooled from the top 10 of every configuration. Items outside the pool count as not relevant.
+- **Judged coverage.** In the `all` test rows above, 97.7% to 100% of the top 10 results had a judge grade (down to 92.0% for hybrid_parser on the image_text slice), because candidates are pooled from the top 10 of every configuration. Items outside the pool count as not relevant.
 - **Abstention.** Of the 8 no-answer test queries, 2 returned an empty list (abstain 0.250 in every test configuration). The other 6 returned results.
 - **Timeouts.** Parser fallbacks make the parser rows DEGRADED.
 - **Latency and cost.** Measured from one machine over the public network to the model provider. They show the order of magnitude, not a production figure.
@@ -229,6 +229,10 @@ uv run python -m eval.run_eval --config hybrid_parser --split test
 
 Options: `--config {vector_only,hybrid,hybrid_parser}`, `--split {dev,test}`, `--parser-reasoning {low,medium}`, `--cache {on,off}`, `--replay N`, `--slice ...`. Each run appends rows to `backend/eval/results.md`.
 
+## Deployment
+
+The backend deploy workflow (`.github/workflows/deploy-backend.yml`) is manual: run it with `workflow_dispatch`. Nothing deploys on push.
+
 ## Repository layout
 
 ```
@@ -244,3 +248,7 @@ tools/              repository checks used by CI
 ## Data and attribution
 
 The catalogue is built from the [Amazon Berkeley Objects (ABO)](https://amazon-berkeley-objects.s3.amazonaws.com/index.html) dataset, released under CC BY 4.0. The 997 products in this demo are a sample of ABO listings (chairs, sofas, tables, lamps, rugs, shelves, beds, desks, ottomans and mirrors), with their photos. The enrichment text (category, colour, material, style, shape, details, description) and the embeddings were generated from that sample by this project's pipeline, and prices and stock are generated as described above. These are not part of ABO.
+
+## Licence
+
+The code is MIT licensed (see LICENSE); the ABO data stays CC BY 4.0, as attributed above.

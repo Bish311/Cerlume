@@ -2,14 +2,16 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.responses import StreamingResponse
+from pydantic import AfterValidator
 
-from app.assistant.service import ensure_budget
 from app.catalog.schemas import MAX_BRAND_CHARS, MAX_INT4, MAX_TITLE_CHARS
 from app.catalog.service import ensure_demo_capacity
 from app.core.auth import AuthUser, require_user
+from app.core.budget import ensure_budget
 from app.core.deps import AppDeps, get_deps
 from app.core.ratelimit import rate_limit
 from app.core.sse import sse_response
+from app.core.text import reject_nul
 from app.ingestion.images import MAX_UPLOAD_BYTES, validate_upload
 from app.ingestion.schemas import IngestInput, UploadFields
 from app.ingestion.service import ensure_new_image, ingest_events
@@ -18,10 +20,14 @@ router = APIRouter(prefix="/products", tags=["products"])
 
 
 def read_fields(
-    title: Annotated[str, Form(min_length=1, max_length=MAX_TITLE_CHARS)],
+    title: Annotated[
+        str, Form(min_length=1, max_length=MAX_TITLE_CHARS), AfterValidator(reject_nul)
+    ],
     price_cents: Annotated[int, Form(ge=0, le=MAX_INT4)],
     inventory_count: Annotated[int, Form(ge=0, le=MAX_INT4)],
-    brand: Annotated[str | None, Form(max_length=MAX_BRAND_CHARS)] = None,
+    brand: Annotated[
+        str | None, Form(max_length=MAX_BRAND_CHARS), AfterValidator(reject_nul)
+    ] = None,
 ) -> UploadFields:
     return UploadFields(
         title=title, brand=brand or None, price_cents=price_cents, inventory_count=inventory_count

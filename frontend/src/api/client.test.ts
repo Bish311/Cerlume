@@ -18,7 +18,20 @@ function stubResponse(response: Response): ReturnType<typeof vi.fn> {
   return stub
 }
 
+function isOk(value: unknown): value is { ok: boolean } {
+  return typeof value === 'object' && value !== null && 'ok' in value && typeof value.ok === 'boolean'
+}
+
 describe('apiFetch', () => {
+  it('throws invalid_response when the guard rejects the body', async () => {
+    stubResponse(Response.json({ ok: 'yes' }))
+    await expect(apiFetch('/api/products', {}, isOk)).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 200,
+      code: 'invalid_response',
+    })
+  })
+
   it('maps a 429 json body to an ApiError', async () => {
     stubResponse(
       Response.json(
@@ -26,7 +39,7 @@ describe('apiFetch', () => {
         { status: 429 },
       ),
     )
-    const failure: unknown = await apiFetch('/api/search', {}).catch((error: unknown) => error)
+    const failure: unknown = await apiFetch('/api/search', {}, isOk).catch((error: unknown) => error)
     expect(failure).toBeInstanceOf(ApiError)
     expect(failure).toMatchObject({
       status: 429,
@@ -38,7 +51,7 @@ describe('apiFetch', () => {
 
   it('falls back to the trace header when the error body is not json', async () => {
     stubResponse(new Response('bad gateway', { status: 502, headers: { 'X-Trace-Id': 'abc' } }))
-    await expect(apiFetch('/api/products', {})).rejects.toMatchObject({
+    await expect(apiFetch('/api/products', {}, isOk)).rejects.toMatchObject({
       status: 502,
       code: 'http_error',
       traceId: 'abc',
@@ -47,7 +60,7 @@ describe('apiFetch', () => {
 
   it('sends the bearer token and returns the parsed body', async () => {
     const stub = stubResponse(Response.json({ ok: true }))
-    const body = await apiFetch<{ ok: boolean }>('/api/products', { method: 'GET' }, 'jwt-bish1')
+    const body = await apiFetch('/api/products', { method: 'GET' }, isOk, 'jwt-bish1')
     expect(body).toEqual({ ok: true })
     const [url, init] = stub.mock.calls[0] as [string, RequestInit]
     expect(url).toBe(`${BASE}/api/products`)

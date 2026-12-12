@@ -16,7 +16,7 @@ from tests.db import RedisClient, insert_fixture_product, load_database_env, res
 
 PING_RESULT = 1
 SHORT_TIMEOUT_S = 0.2
-SLEEP_S = 5
+LOCK_KEY = 5150
 TEN_SECONDS = 10.0
 
 
@@ -94,11 +94,16 @@ def test_command_timeout_is_ten_seconds() -> None:
     assert COMMAND_TIMEOUT_S == TEN_SECONDS
 
 
-async def test_pool_enforces_command_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_pool_enforces_command_timeout(
+    pool: asyncpg.Pool, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(db, "COMMAND_TIMEOUT_S", SHORT_TIMEOUT_S)
     short_pool = await create_pool(load_database_env().test_database_url)
-    try:
-        with pytest.raises(TimeoutError):
-            await short_pool.fetchval("select pg_sleep($1)", SLEEP_S)
-    finally:
-        await short_pool.close()
+    async with pool.acquire() as holder:
+        await holder.execute("select pg_advisory_lock($1)", LOCK_KEY)
+        try:
+            with pytest.raises(TimeoutError):
+                await short_pool.fetchval("select pg_advisory_lock($1)", LOCK_KEY)
+        finally:
+            await holder.execute("select pg_advisory_unlock($1)", LOCK_KEY)
+            await short_pool.close()

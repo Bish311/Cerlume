@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.core.text import reject_nul
+
 ProductSource = Literal["abo", "upload"]
 
 MAX_INT4 = 2_147_483_647
@@ -62,10 +64,10 @@ class NewProduct(BaseModel):
 
 
 class TextUpdate(BaseModel):
-    title: str
+    title: str | None
     brand: str | None
-    details: str
-    description: str
+    details: str | None
+    description: str | None
     embedding: list[float]
 
 
@@ -76,6 +78,11 @@ class ProductPatch(BaseModel):
     description: str | None = Field(default=None, max_length=MAX_DESCRIPTION_CHARS)
     price_cents: int | None = Field(default=None, ge=0, le=MAX_INT4)
     inventory_count: int | None = Field(default=None, ge=0, le=MAX_INT4)
+
+    @field_validator("title", "brand", "details", "description")
+    @classmethod
+    def without_nul(cls, value: str | None) -> str | None:
+        return reject_nul(value)
 
     @field_validator("brand")
     @classmethod

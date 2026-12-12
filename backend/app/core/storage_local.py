@@ -24,26 +24,37 @@ class LocalDiskStorage:
 
     async def put(self, key: str, data: bytes, content_type: str) -> str:
         path = self._path(key)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        await asyncio.to_thread(path.write_bytes, data)
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            await asyncio.to_thread(path.write_bytes, data)
+        except OSError as error:
+            raise StorageFailure(key) from error
         return f"{self._base_url}/{key}"
 
     async def get(self, key: str) -> bytes:
         path = self._path(key)
         if not path.is_file():
             raise NotFound(key)
-        return await asyncio.to_thread(path.read_bytes)
+        try:
+            return await asyncio.to_thread(path.read_bytes)
+        except FileNotFoundError as error:
+            raise NotFound(key) from error
+        except OSError as error:
+            raise StorageFailure(key) from error
 
     async def delete(self, key: str) -> None:
         path = self._path(key)
         try:
             if path.is_file():
-                path.unlink()
+                path.unlink(missing_ok=True)
         except OSError as error:
             raise StorageFailure(key) from error
 
     async def list_keys(self, prefix: str) -> list[str]:
-        return await asyncio.to_thread(self._scan, prefix)
+        try:
+            return await asyncio.to_thread(self._scan, prefix)
+        except OSError as error:
+            raise StorageFailure(prefix) from error
 
     def _scan(self, prefix: str) -> list[str]:
         keys: list[str] = []

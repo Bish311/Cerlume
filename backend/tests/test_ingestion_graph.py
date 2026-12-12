@@ -172,10 +172,8 @@ async def test_edit_text_reembeds_without_enrich(settings: Settings, pool: async
     deps = build_deps(settings, pool, llm)
     data = ingest_input(
         None,
-        title="Bish1 Oak Side Table",
-        brand=None,
         product_id=product_id,
-        known={"details": "Two shelves"},
+        known={"title": "Bish1 Oak Side Table", "details": "Two shelves"},
     )
     items = await collect(deps, data, "edit_text")
     assert llm.calls == ["embed"]
@@ -191,7 +189,7 @@ async def test_edit_text_reembeds_without_enrich(settings: Settings, pool: async
     ]
     product = await get_product(pool, product_id)
     assert product.title == "Bish1 Oak Side Table"
-    assert product.brand is None
+    assert product.brand == "Bishwayan2 Works"
     assert product.details == "Two shelves"
     assert product.description == "A small walnut side table"
     assert product.colour == "brown"

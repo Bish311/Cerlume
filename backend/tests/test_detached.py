@@ -7,13 +7,14 @@ import pytest
 from app.core import detached
 from app.core.detached import run_detached
 
-HANG_S = 30
 SHORT_TIMEOUT_S = 0.05
 STUBBORN_S = 0.4
 
 
 class Probe:
-    cancelled = False
+    def __init__(self) -> None:
+        self.cancelled = False
+        self.release = asyncio.Event()
 
 
 async def counting() -> AsyncGenerator[int]:
@@ -29,7 +30,7 @@ async def failing() -> AsyncGenerator[int]:
 async def hanging(probe: Probe) -> AsyncGenerator[int]:
     yield 1
     try:
-        await asyncio.sleep(HANG_S)
+        await asyncio.Event().wait()
     except asyncio.CancelledError:
         probe.cancelled = True
         raise
@@ -71,10 +72,10 @@ async def dying() -> AsyncGenerator[int]:
 async def stubborn(probe: Probe) -> AsyncGenerator[int]:
     yield 1
     try:
-        await asyncio.sleep(HANG_S)
+        await asyncio.Event().wait()
     except asyncio.CancelledError:
         probe.cancelled = True
-        await asyncio.sleep(STUBBORN_S)
+        await probe.release.wait()
 
 
 async def test_non_exception_death_reaches_consumer() -> None:
@@ -97,7 +98,9 @@ async def test_close_gives_up_on_a_source_that_ignores_cancel(
         started = asyncio.get_running_loop().time()
         await stream.aclose()
         waited = asyncio.get_running_loop().time() - started
-        await asyncio.sleep(STUBBORN_S * 2)
+        probe.release.set()
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
     finally:
         logger.removeHandler(caplog.handler)
     assert probe.cancelled

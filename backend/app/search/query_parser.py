@@ -7,11 +7,11 @@ from app.core.config import Settings
 from app.core.errors import BudgetExceeded, LlmOutputInvalid, LlmTimeout, LlmUnavailable
 from app.core.llm_types import JsonRequest, LlmClient
 from app.core.logging import get_logger
+from app.core.text import NUL_CHARACTER
 from app.ingestion.vocab import OTHER, VocabField, map_to_vocab
 from app.search.prompts import PROMPT_VERSION, build_parse_messages
 from app.search.schemas import (
     MAX_QUERY_CHARS,
-    NUL_CHARACTER,
     ParsedQuery,
     ParsedQueryWire,
     parsed_query_json_schema,

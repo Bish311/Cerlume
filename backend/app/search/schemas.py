@@ -3,14 +3,13 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 from app.catalog.schemas import MAX_INT4, Product
+from app.core.text import reject_nul
 from app.ingestion.vocab import CATEGORY, COLOUR, MATERIAL, OTHER, SHAPE, STYLE, VOCAB
 
 MAX_QUERY_CHARS = 300
 MAX_SESSION_ID_CHARS = 128
 INVERTED_PRICE_MESSAGE = "price_min_cents must not exceed price_max_cents"
 UNKNOWN_VALUE_MESSAGE = "value is not in the vocabulary"
-NUL_CHARACTER = "\x00"
-NUL_MESSAGE = "value must not contain NUL characters"
 MISSING_QUERY_MESSAGE = "provide text or an image"
 VOCAB_BY_FIELD: dict[str, tuple[str, ...]] = {
     "category": CATEGORY,
@@ -81,9 +80,7 @@ class SearchRequest(BaseModel):
     @field_validator("text", "session_id")
     @classmethod
     def without_nul(cls, value: str | None) -> str | None:
-        if value is not None and NUL_CHARACTER in value:
-            raise ValueError(NUL_MESSAGE)
-        return value
+        return reject_nul(value)
 
     @model_validator(mode="after")
     def has_query(self) -> Self:

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { Product } from '../api/types'
+import { makeProduct } from '../test/product-fixture'
 import { canModify } from './ownership'
 
-const ROW = { created_by: 'demo-id' } as Product
-const OTHER_ROW = { created_by: 'someone-else' } as Product
+const ROW = makeProduct({ created_by: 'demo-id' })
+const OTHER_ROW = makeProduct({ created_by: 'someone-else' })
 const DEMO = { id: 'demo-id', app_metadata: { role: 'demo' } }
 const ADMIN = { id: 'admin-id', app_metadata: { role: 'admin' } }
 

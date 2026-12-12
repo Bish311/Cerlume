@@ -231,12 +231,32 @@ async def test_update_text_changes_fields_and_advances_updated_at(pool: asyncpg.
     await update_text(pool, product_id, update)
     after = await get_product(pool, product_id)
     assert after.title == "Bish1 Oak Bench"
-    assert after.brand is None
+    assert after.brand == before.brand
     assert after.details == "Slatted seat"
     assert after.description == "An oak bench"
     assert after.price_cents == before.price_cents
     assert after.updated_at > before.updated_at
     assert after.created_at == before.created_at
+
+
+async def test_update_text_leaves_fields_that_were_not_given(pool: asyncpg.Pool) -> None:
+    product_id = await insert_product(pool, new_product())
+    before = await get_product(pool, product_id)
+    update = TextUpdate(
+        title="Bish1 Oak Bench",
+        brand=None,
+        details=None,
+        description=None,
+        embedding=embedding(),
+    )
+    await update_text(pool, product_id, update)
+    after = await get_product(pool, product_id)
+    assert after.title == "Bish1 Oak Bench"
+    assert (after.brand, after.details, after.description) == (
+        before.brand,
+        before.details,
+        before.description,
+    )
 
 
 async def test_update_text_missing_raises_not_found(pool: asyncpg.Pool) -> None:
