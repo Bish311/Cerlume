@@ -4,12 +4,12 @@ from datetime import date
 
 import asyncpg
 
-from app.core.errors import BudgetExceeded
+from app.core.budget import check_spend
 from app.core.llm_retry import Send
 from app.core.llm_types import CallSpec
 from app.core.llm_wire import ResponseMeta
 from app.core.logging import get_logger, trace_id_var
-from app.core.repo import LlmCallRow, insert_llm_call, spend_today_microusd
+from app.core.repo import LlmCallRow, insert_llm_call
 from app.core.shield import shielded
 
 MICROUSD_PER_USD = 1_000_000
@@ -77,6 +77,4 @@ class CallLog:
             logger.exception("could not record failed llm call")
 
     async def _check_budget(self) -> None:
-        spent = await spend_today_microusd(self._pool, self._today())
-        if spent >= self._budget:
-            raise BudgetExceeded(f"daily budget of {self._budget} microusd spent")
+        await check_spend(self._pool, self._budget, self._today())

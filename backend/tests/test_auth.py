@@ -8,7 +8,7 @@ from httpx import ASGITransport, AsyncClient
 from jwt import PyJWK, PyJWKClient, PyJWKClientError
 from jwt.algorithms import ECAlgorithm
 
-from app.core.auth import JWKS_TIMEOUT_S, AuthUser, TokenVerifier, require_admin, require_user
+from app.core.auth import JWKS_TIMEOUT_S, AuthUser, TokenVerifier, require_user
 from app.core.config import Settings
 from app.core.error_handlers import register_error_handlers
 from app.core.errors import Forbidden, Unauthorized
@@ -20,7 +20,6 @@ PAST_EXP = 1
 KEY_ID = "bish1-key"
 OK_STATUS = 200
 UNAUTHORIZED_STATUS = 401
-FORBIDDEN_STATUS = 403
 
 
 class StubJwkClient(PyJWKClient):
@@ -130,10 +129,6 @@ def build_app(settings: Settings) -> FastAPI:
     def me(user: Annotated[AuthUser, Depends(require_user)]) -> AuthUser:
         return user
 
-    @app.get("/admin")
-    def admin(user: Annotated[AuthUser, Depends(require_admin)]) -> AuthUser:
-        return user
-
     return app
 
 
@@ -152,10 +147,7 @@ async def test_missing_bearer_header_is_unauthorized(settings: Settings) -> None
     assert await get_status(app, "/me", "Bearer ") == UNAUTHORIZED_STATUS
 
 
-async def test_require_user_accepts_demo_and_require_admin_rejects_it(settings: Settings) -> None:
+async def test_require_user_accepts_demo(settings: Settings) -> None:
     app = build_app(settings)
     demo = f"Bearer {hs_token(claims('demo'))}"
-    admin = f"Bearer {hs_token(claims('admin'))}"
     assert await get_status(app, "/me", demo) == OK_STATUS
-    assert await get_status(app, "/admin", demo) == FORBIDDEN_STATUS
-    assert await get_status(app, "/admin", admin) == OK_STATUS

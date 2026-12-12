@@ -74,4 +74,4 @@ async def test_upload_then_chat_cites_the_uploaded_product(
     frames = parse_sse(chat.text)
     assert chat.status_code == OK_STATUS
     assert event_names(frames) == ["status", "answer", "done"]
-    assert frames[1].data["product_ids"] == [str(product_id)]
+    assert frames[1].data == {"text": f"Try [[product:{product_id}]]."}

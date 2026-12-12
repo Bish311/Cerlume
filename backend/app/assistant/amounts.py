@@ -3,7 +3,7 @@ import re
 CENTS_PER_DOLLAR = 100
 CENT_DIGITS = 2
 NUMBER = r"(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?"
-CURRENCY_WORDS = r"(?:dollars?|euros?|pounds?|rupees?|bucks|usd|eur|gbp|inr)"
+CURRENCY_WORDS = r"(?:dollars?|euros?|rupees?|bucks|usd|eur|gbp|inr)"
 SYMBOL_PRICE = re.compile(r"[$\uff04\u20ac\u00a3\u20b9]\s*" + NUMBER)
 CODE_PRICE = re.compile(r"\b(?:usd|eur|gbp|inr)\s*" + NUMBER, re.IGNORECASE)
 WORD_PRICE = re.compile(NUMBER + r"\s*" + CURRENCY_WORDS + r"\b", re.IGNORECASE)
@@ -11,7 +11,7 @@ PRICE_PATTERNS = (SYMBOL_PRICE, CODE_PRICE, WORD_PRICE)
 STOCK_CLAIM = re.compile(
     r"\b\d+\s+(?:\w+\s+)?(?:left|in stock|remaining)\b"
     r"|\bin stock:?\s*\d+"
-    r"|\b\d+\s+(?:units?|pieces?|items?)\b",
+    r"|\b\d+\s+units?\b",
     re.IGNORECASE,
 )
 

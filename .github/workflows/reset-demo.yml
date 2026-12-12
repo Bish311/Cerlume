@@ -11,12 +11,12 @@ jobs:
   reset:
     runs-on: ubuntu-latest
     env:
-      API_URL: ${{ secrets.API_URL }}
+      API_URL: ${{ vars.API_URL || secrets.API_URL }}
       RESET_SECRET: ${{ secrets.RESET_SECRET }}
     steps:
       - run: |
           if [ -z "$API_URL" ] || [ -z "$RESET_SECRET" ]; then
-            echo "skipped: API_URL or RESET_SECRET is not set"
-            exit 0
+            echo "API_URL or RESET_SECRET is not set"
+            exit 1
           fi
           curl -fsS --max-time 60 -X POST -H "X-Reset-Secret: $RESET_SECRET" "$API_URL/api/admin/reset-demo"

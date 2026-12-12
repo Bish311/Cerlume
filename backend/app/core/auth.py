@@ -22,7 +22,6 @@ ROLES: dict[str, Role] = {"admin": "admin", "demo": "demo"}
 INVALID_TOKEN = "invalid or expired token"
 MISSING_TOKEN = "missing bearer token"
 NO_ROLE = "account has no valid role"
-ADMIN_ONLY = "admin role required"
 
 
 class AuthUser(BaseModel):
@@ -83,10 +82,3 @@ def bearer_token(request: Request) -> str:
 def require_user(request: Request) -> AuthUser:
     verifier: TokenVerifier = request.app.state.token_verifier
     return verifier.verify(bearer_token(request))
-
-
-def require_admin(request: Request) -> AuthUser:
-    user = require_user(request)
-    if user.role != "admin":
-        raise Forbidden(ADMIN_ONLY)
-    return user

@@ -115,6 +115,18 @@ def test_stock_counts_are_rejected(text: str) -> None:
     assert not is_grounded(text, context())
 
 
+@pytest.mark.parametrize(
+    "text", ["I found 3 items", "holds up to 300 pounds", "a 2 pieces set", "a 5 piece set"]
+)
+def test_counts_and_weights_are_not_claims(text: str) -> None:
+    assert is_grounded(text, context())
+
+
+@pytest.mark.parametrize("text", ["It is £300", "It is 300 gbp"])
+def test_british_currency_is_still_checked(text: str) -> None:
+    assert not is_grounded(text, context())
+
+
 def test_plain_stock_status_is_allowed() -> None:
     assert is_grounded(f"[[product:{KNOWN_ID}]] is in stock.", context())
 

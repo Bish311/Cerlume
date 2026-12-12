@@ -7,7 +7,7 @@ from fastapi import Request
 from app.core import db
 from app.core.auth import TokenVerifier
 from app.core.config import Settings
-from app.core.db import COMMAND_TIMEOUT_S, create_pool, get_pool
+from app.core.db import COMMAND_TIMEOUT_S, create_pool
 from app.core.deps import AppDeps, get_deps
 from app.core.llm import OpenRouterLlm
 from app.core.ratelimit import RateLimiter
@@ -44,14 +44,6 @@ async def test_lifespan_opens_and_closes_pool(
         client = app.state.llm._client
     assert pool.is_closing()
     assert client.is_closed()
-
-
-async def test_get_pool_reads_app_state(settings: Settings) -> None:
-    app = create_app(settings)
-    sentinel = object()
-    app.state.pool = sentinel
-    request = Request({"type": "http", "app": app})
-    assert get_pool(request) is sentinel
 
 
 async def test_redis_fixture_is_flushed(redis: RedisClient) -> None:

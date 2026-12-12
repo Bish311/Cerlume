@@ -7,12 +7,10 @@ describe('buildSearchForm', () => {
       text: 'low sofa',
       filters: { colour: 'grey', price_max_cents: 90000 },
       cleared: ['style'],
-      sessionId: 'session-bish1',
     })
     expect(form.get('text')).toBe('low sofa')
     expect(form.get('filters')).toBe('{"colour":"grey","price_max_cents":90000}')
     expect(form.get('cleared')).toBe('["style"]')
-    expect(form.get('session_id')).toBe('session-bish1')
     expect(form.has('image')).toBe(false)
   })
 

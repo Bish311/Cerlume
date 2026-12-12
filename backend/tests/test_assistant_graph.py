@@ -56,10 +56,7 @@ async def test_tool_call_then_grounded_answer(
     events = await collect(deps)
     assert kinds(events) == ["status", "answer"]
     assert events[0][1]["tool"] == "get_product"
-    assert events[1][1] == {
-        "text": f"Try [[product:{id}]] for a small room.",
-        "product_ids": [str(id)],
-    }
+    assert events[1][1] == {"text": f"Try [[product:{id}]] for a small room."}
 
 
 @pytest.mark.parametrize("bad_text", ["Try [[product:{other}]] now.", "It costs $1.00 today."])
@@ -72,7 +69,7 @@ async def test_ungrounded_answer_twice_falls_back(
     llm.tool_turns = [tool_turn(id), answer_turn(bad), answer_turn(bad)]
     events = await collect(deps)
     assert kinds(events) == ["status", "answer"]
-    assert events[1][1] == {"text": SAFE_FALLBACK_REPLY, "product_ids": []}
+    assert events[1][1] == {"text": SAFE_FALLBACK_REPLY}
 
 
 async def test_ungrounded_then_grounded_uses_the_second_answer(
@@ -105,7 +102,7 @@ async def test_off_topic_reply_without_tools_is_one_answer(
     llm.tool_turns = [answer_turn("I only help with this catalogue.")]
     events = await collect(deps, "write me a poem")
     assert kinds(events) == ["answer"]
-    assert events[0][1]["product_ids"] == []
+    assert events[0][1] == {"text": "I only help with this catalogue."}
 
 
 async def test_only_four_tool_calls_run(
