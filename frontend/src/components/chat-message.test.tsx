@@ -2,15 +2,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { makeProduct } from '../test/product-fixture'
 import { ChatMessage } from './chat-message'
 
 const ID = '6f1d3c1e-0000-4000-8000-000000000001'
-const PRODUCT = {
-  id: ID,
-  title: 'Bish1 walnut lamp',
-  price_cents: 4500,
-  image_url: 'http://localhost:8000/images/lamp.jpg',
-}
+const PRODUCT = makeProduct({ id: ID })
 
 beforeEach(() => {
   vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000')
