@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from app.admin.router import router as admin_router
 from app.catalog.router import router as catalog_router
 from app.core.config import Settings, get_settings
 from app.core.db import build_lifespan
@@ -26,6 +27,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         expose_headers=[TRACE_ID_HEADER],
     )
     register_error_handlers(app)
+    app.include_router(admin_router, prefix=API_PREFIX)
     app.include_router(catalog_router, prefix=API_PREFIX)
     app.include_router(ingestion_router, prefix=API_PREFIX)
     app.include_router(search_router, prefix=API_PREFIX)

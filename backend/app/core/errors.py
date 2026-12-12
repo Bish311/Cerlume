@@ -117,3 +117,14 @@ class EvalFailure(CerlumeError):
 class CacheFlushFailure(CerlumeError):
     status_code = 503
     code = "cache_flush_failure"
+
+
+class SupabaseAdminFailure(CerlumeError):
+    status_code = 502
+    code = "supabase_admin_failure"
+    fixed_message = "the auth provider rejected the request"
+
+
+class InvalidDemoUser(CerlumeError):
+    code = "invalid_demo_user"
+    fixed_message = "the demo account is not configured"
