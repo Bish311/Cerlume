@@ -113,21 +113,16 @@ async def test_not_a_product_raises_and_writes_nothing(
 
 
 @pytest.mark.parametrize("failure", [LlmOutputInvalid("bad json"), LlmTimeout("slow")])
-async def test_enrich_failure_falls_back_to_other(
+async def test_enrich_failure_rejects_the_upload(
     settings: Settings, pool: asyncpg.Pool, failure: LlmOutputInvalid | LlmTimeout
 ) -> None:
     llm = FakeLlm(enrich_script(failure))
     deps = build_deps(settings, pool, llm)
-    items = await collect(deps, ingest_input(make_image(RED)))
-    product = await get_product(pool, UUID(str(items[-1])))
-    assert product.category == "other"
-    assert product.colour == "other"
-    assert product.material == "other"
-    assert product.style == "other"
-    assert product.shape == "other"
-    assert product.details == ""
-    assert product.description == ""
-    assert llm.calls == ["enrich", "embed"]
+    with pytest.raises(type(failure)):
+        await collect(deps, ingest_input(make_image(RED)))
+    assert await pool.fetchval(COUNT_SQL) == 0
+    assert llm.calls == ["enrich"]
+    assert await deps.storage.list_keys("catalog/") == []
 
 
 async def test_known_metadata_not_overwritten(settings: Settings, pool: asyncpg.Pool) -> None:
