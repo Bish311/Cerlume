@@ -76,9 +76,13 @@ def colour_image(index: int) -> bytes:
     return make_image((index * 30, 10, 10))
 
 
-async def seed_stored(api: Api, created_by: UUID | None, pool: asyncpg.Pool) -> UUID:
+async def seed_stored(
+    api: Api, created_by: UUID | None, pool: asyncpg.Pool, **overrides: object
+) -> UUID:
     await api.deps.storage.put(STORED_KEY, make_image((9, 9, 9)), "image/webp")
-    return await insert_fixture_product(pool, created_by=created_by, image_key=STORED_KEY)
+    return await insert_fixture_product(
+        pool, created_by=created_by, image_key=STORED_KEY, **overrides
+    )
 
 
 async def test_demo_upload_streams_steps_then_done(
@@ -303,7 +307,7 @@ async def test_patch_to_empty_string_clears_the_field(
     field: str, settings: Settings, pool: asyncpg.Pool, redis: RedisClient
 ) -> None:
     async with api_client(settings, pool, FakeLlm()) as api:
-        product_id = await seed_stored(api, DEMO_ID, pool)
+        product_id = await seed_stored(api, DEMO_ID, pool, details="old", description="old")
         response = await api.client.patch(
             f"/api/products/{product_id}", json={field: ""}, headers=demo_headers()
         )
