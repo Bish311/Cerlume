@@ -48,7 +48,7 @@ describe('AnalyticsPage', () => {
     expect(screen.getByText('38 ms')).toBeTruthy()
     expect(screen.getByText('bish1 teak bench')).toBeTruthy()
     expect(screen.getByText('$0.0007')).toBeTruthy()
-    expect(screen.getAllByRole('progressbar')).toHaveLength(3)
+    expect(screen.getAllByRole('meter')).toHaveLength(3)
     const init = fetchMock.mock.calls[0]?.[1] as RequestInit
     expect(new Headers(init.headers).get('Authorization')).toBe('Bearer bish1-token')
   })
@@ -63,6 +63,28 @@ describe('AnalyticsPage', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(empty)))
     renderPage()
     expect(await screen.findByText('No searches logged yet')).toBeTruthy()
+  })
+
+  it('shows dashes and section messages when only the spend log is empty', async () => {
+    const quiet: AnalyticsSummary = {
+      ...SUMMARY,
+      searches_per_day: [],
+      zero_result_rate: 0,
+      latency_p50_ms: 0,
+      latency_p95_ms: 0,
+      top_zero_result_queries: [],
+    }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(quiet)))
+    renderPage()
+    expect(await screen.findAllByText('–')).toHaveLength(3)
+    expect(screen.getByText('No searches in this window')).toBeTruthy()
+  })
+
+  it('shows a spend message when no model calls were logged', async () => {
+    const free: AnalyticsSummary = { ...SUMMARY, cost_per_day: [] }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(free)))
+    renderPage()
+    expect(await screen.findByText('No model spend in this window')).toBeTruthy()
   })
 
   it('shows the error state', async () => {

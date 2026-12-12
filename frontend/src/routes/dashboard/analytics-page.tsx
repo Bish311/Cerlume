@@ -1,13 +1,13 @@
+import type { ReactNode } from 'react'
 import { useAnalyticsSummary } from '../../api/analytics'
 import type { AnalyticsSummary } from '../../api/types'
 import { ViewState } from '../../components/view-state'
 import { peakOf } from '../../lib/analytics'
-import {
-  formatDate,
-  formatMicroUsd,
-  formatMillis,
-  formatPercent,
-} from '../../lib/format'
+import { formatDate, formatMillis, formatPercent } from '../../lib/format'
+import { CostPerDay } from './cost-per-day'
+import { ZeroResultQueries } from './zero-result-queries'
+
+const NO_VALUE = '–'
 
 interface AnalyticsPageProps {
   token?: string
@@ -22,7 +22,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   )
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
       <h2 className="font-display text-xl">{title}</h2>
@@ -32,16 +32,20 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function SearchesPerDay({ rows }: { rows: AnalyticsSummary['searches_per_day'] }) {
+  if (rows.length === 0) {
+    return <p className="text-muted">No searches in this window</p>
+  }
   const peak = peakOf(rows, 'count')
   return (
     <ul className="flex flex-col gap-2">
       {rows.map((row) => (
         <li key={row.day} className="grid grid-cols-[8rem_1fr_3rem] items-center gap-3">
           <span className="text-sm text-muted">{formatDate(row.day)}</span>
-          <progress
+          <meter
             aria-label={`Searches on ${formatDate(row.day)}`}
-            value={row.count}
+            min={0}
             max={peak}
+            value={row.count}
             className="h-2 w-full accent-accent"
           />
           <span className="text-right">{row.count}</span>
@@ -51,60 +55,14 @@ function SearchesPerDay({ rows }: { rows: AnalyticsSummary['searches_per_day'] }
   )
 }
 
-function CostPerDay({ rows }: { rows: AnalyticsSummary['cost_per_day'] }) {
-  const peak = peakOf(rows, 'cost_microusd')
+function Headline({ data }: { data: AnalyticsSummary }) {
+  const seen = data.searches_per_day.length > 0
   return (
-    <table className="w-full text-left">
-      <thead className="text-sm text-muted">
-        <tr>
-          <th className="py-1 font-normal">Day</th>
-          <th className="py-1 font-normal">Task</th>
-          <th className="w-1/2 py-1 font-normal">Spend</th>
-          <th className="py-1 text-right font-normal">Cost</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={`${row.day}-${row.task}`} className="border-t border-line">
-            <td className="py-1">{formatDate(row.day)}</td>
-            <td className="py-1">{row.task}</td>
-            <td className="py-1 pr-3">
-              <progress
-                aria-label={`${row.task} spend on ${formatDate(row.day)}`}
-                value={row.cost_microusd}
-                max={peak}
-                className="h-2 w-full accent-accent"
-              />
-            </td>
-            <td className="py-1 text-right">{formatMicroUsd(row.cost_microusd)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
-}
-
-function ZeroResultQueries({ rows }: { rows: AnalyticsSummary['top_zero_result_queries'] }) {
-  if (rows.length === 0) {
-    return <p className="text-muted">Every logged search returned results</p>
-  }
-  return (
-    <table className="w-full text-left">
-      <thead className="text-sm text-muted">
-        <tr>
-          <th className="py-1 font-normal">Query</th>
-          <th className="py-1 text-right font-normal">Searches</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.query_text} className="border-t border-line">
-            <td className="py-1">{row.query_text}</td>
-            <td className="py-1 text-right">{row.count}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <dl className="grid gap-4 sm:grid-cols-3">
+      <Stat label="Zero-result rate" value={seen ? formatPercent(data.zero_result_rate) : NO_VALUE} />
+      <Stat label="Latency p50" value={seen ? formatMillis(data.latency_p50_ms) : NO_VALUE} />
+      <Stat label="Latency p95" value={seen ? formatMillis(data.latency_p95_ms) : NO_VALUE} />
+    </dl>
   )
 }
 
@@ -120,11 +78,7 @@ export function AnalyticsPage({ token }: AnalyticsPageProps) {
       >
         {(data) => (
           <>
-            <dl className="grid gap-4 sm:grid-cols-3">
-              <Stat label="Zero-result rate" value={formatPercent(data.zero_result_rate)} />
-              <Stat label="Latency p50" value={formatMillis(data.latency_p50_ms)} />
-              <Stat label="Latency p95" value={formatMillis(data.latency_p95_ms)} />
-            </dl>
+            <Headline data={data} />
             <Section title="Searches per day">
               <SearchesPerDay rows={data.searches_per_day} />
             </Section>
