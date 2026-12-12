@@ -1,5 +1,7 @@
 import base64
 
+from app.core.prompt_text import escape_text
+
 PROMPT_VERSION = "enrich-v1"
 IMAGE_DATA_URL_PREFIX = "data:image/webp;base64,"
 OPEN_TAG = "<product_data>"
@@ -16,11 +18,6 @@ SYSTEM_PROMPT = (
     "details: short visible specifics, at most 300 characters. "
     "description: plain text, at most 80 words, no marketing language."
 )
-
-
-def escape_text(text: str) -> str:
-    flat = text.replace("\r", " ").replace("\n", " ")
-    return flat.replace("<", "&lt;").replace(">", "&gt;")
 
 
 def build_product_block(title: str, brand: str | None, known: dict[str, str]) -> str:

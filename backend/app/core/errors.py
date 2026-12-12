@@ -93,3 +93,12 @@ class InvalidProductData(CerlumeError):
 class StorageFailure(CerlumeError):
     status_code = 502
     code = "storage_failure"
+
+
+class InvalidSearchLimit(CerlumeError):
+    code = "invalid_search_limit"
+
+
+class InvalidSearchRequest(CerlumeError):
+    status_code = 422
+    code = "invalid_search_request"

@@ -10,6 +10,7 @@ from app.core.llm_types import CallSpec
 from app.core.llm_wire import ResponseMeta
 from app.core.logging import get_logger, trace_id_var
 from app.core.repo import LlmCallRow, insert_llm_call, spend_today_microusd
+from app.core.shield import shielded
 
 MICROUSD_PER_USD = 1_000_000
 MS_PER_S = 1000
@@ -65,7 +66,7 @@ class CallLog:
             raise
         finally:
             latency_ms = round((time.monotonic() - started) * MS_PER_S)
-            await self._record(build_call_row(spec, meta, latency_ms, error))
+            await shielded(self._record(build_call_row(spec, meta, latency_ms, error)))
 
     async def _record(self, row: LlmCallRow) -> None:
         try:
