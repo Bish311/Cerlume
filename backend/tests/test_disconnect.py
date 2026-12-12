@@ -14,14 +14,25 @@ from tests.db import RedisClient
 from tests.ingest_support import SlowEmbedLlm, enrich_script, enrichment, make_image
 
 Message = MutableMapping[str, Any]
-SETTLE_YIELDS = 50
+SETTLE_TIMEOUT_S = 5
 RUN_LIMIT_S = 20
 LOGGERS = ("app.core.sse", "app.core.logging", "asyncio")
 
 
+def others_pending() -> bool:
+    current = asyncio.current_task()
+    pending = False
+    for task in asyncio.all_tasks():
+        if task is not current and not task.done():
+            pending = True
+    return pending
+
+
 async def settle() -> None:
-    for _ in range(SETTLE_YIELDS):
-        await asyncio.sleep(0)
+    async with asyncio.timeout(SETTLE_TIMEOUT_S):
+        while others_pending():
+            await asyncio.sleep(0)
+    gc.collect()
 
 
 def upload_scope(headers: list[tuple[bytes, bytes]]) -> dict[str, Any]:
