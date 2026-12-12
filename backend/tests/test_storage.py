@@ -116,6 +116,48 @@ async def test_local_delete_missing_is_silent(tmp_path: Path) -> None:
     await build_local(tmp_path).delete("catalog/missing.webp")
 
 
+async def test_local_put_into_a_blocked_directory_is_storage_failure(tmp_path: Path) -> None:
+    (tmp_path / "catalog").write_text("a file where a directory should be", encoding="utf-8")
+    with pytest.raises(StorageFailure):
+        await build_local(tmp_path).put("catalog/a.webp", PAYLOAD, WEBP)
+
+
+async def test_local_put_write_error_is_storage_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(self: Path, data: bytes) -> int:
+        raise PermissionError("bish1 disk is read-only")
+
+    monkeypatch.setattr(Path, "write_bytes", refuse)
+    with pytest.raises(StorageFailure):
+        await build_local(tmp_path).put("catalog/a.webp", PAYLOAD, WEBP)
+
+
+async def test_local_get_read_error_is_storage_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    storage = build_local(tmp_path)
+    await storage.put("catalog/a.webp", PAYLOAD, WEBP)
+
+    def refuse(self: Path) -> bytes:
+        raise PermissionError("bish1 file is locked")
+
+    monkeypatch.setattr(Path, "read_bytes", refuse)
+    with pytest.raises(StorageFailure):
+        await storage.get("catalog/a.webp")
+
+
+async def test_local_list_keys_scan_error_is_storage_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(self: Path, pattern: str) -> list[Path]:
+        raise PermissionError("bish1 directory is unreadable")
+
+    monkeypatch.setattr(Path, "rglob", refuse)
+    with pytest.raises(StorageFailure):
+        await build_local(tmp_path).list_keys("catalog/")
+
+
 BAD_KEYS = [
     "",
     ".",
