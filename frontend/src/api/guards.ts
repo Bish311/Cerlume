@@ -7,11 +7,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isArrayOf<T>(value: unknown, guard: Guard<T>): value is T[] {
-  return Array.isArray(value) && value.every(guard)
+  if (!Array.isArray(value)) return false
+  for (const item of value) {
+    if (!guard(item)) return false
+  }
+  return true
 }
 
 function isNullableString(value: unknown): boolean {
   return value === null || typeof value === 'string'
+}
+
+const TEXT_KEYS = ['brand', 'category', 'colour', 'description', 'details', 'material', 'shape', 'style']
+
+function hasNullableTextFields(value: Record<string, unknown>): boolean {
+  for (const key of TEXT_KEYS) {
+    if (!isNullableString(value[key])) return false
+  }
+  return true
 }
 
 export function isProduct(value: unknown): value is Product {
@@ -24,9 +37,7 @@ export function isProduct(value: unknown): value is Product {
     typeof value.inventory_count === 'number' &&
     typeof value.created_at === 'string' &&
     typeof value.updated_at === 'string' &&
-    ['brand', 'category', 'colour', 'description', 'details', 'material', 'shape', 'style'].every(
-      (key) => isNullableString(value[key]),
-    )
+    hasNullableTextFields(value)
   )
 }
 
@@ -52,12 +63,19 @@ type SummaryRow = AnalyticsSummary['cost_per_day'][number]
 type CountRow = AnalyticsSummary['searches_per_day'][number]
 type QueryRow = AnalyticsSummary['top_zero_result_queries'][number]
 
-const isCostRow = (v: unknown): v is SummaryRow =>
-  isRecord(v) && typeof v.day === 'string' && typeof v.task === 'string' && typeof v.cost_microusd === 'number'
-const isCountRow = (v: unknown): v is CountRow =>
-  isRecord(v) && typeof v.day === 'string' && typeof v.count === 'number'
-const isQueryRow = (v: unknown): v is QueryRow =>
-  isRecord(v) && typeof v.query_text === 'string' && typeof v.count === 'number'
+function isCostRow(v: unknown): v is SummaryRow {
+  return (
+    isRecord(v) && typeof v.day === 'string' && typeof v.task === 'string' && typeof v.cost_microusd === 'number'
+  )
+}
+
+function isCountRow(v: unknown): v is CountRow {
+  return isRecord(v) && typeof v.day === 'string' && typeof v.count === 'number'
+}
+
+function isQueryRow(v: unknown): v is QueryRow {
+  return isRecord(v) && typeof v.query_text === 'string' && typeof v.count === 'number'
+}
 
 export function isAnalyticsSummary(value: unknown): value is AnalyticsSummary {
   return (
