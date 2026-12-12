@@ -229,6 +229,10 @@ uv run python -m eval.run_eval --config hybrid_parser --split test
 
 Options: `--config {vector_only,hybrid,hybrid_parser}`, `--split {dev,test}`, `--parser-reasoning {low,medium}`, `--cache {on,off}`, `--replay N`, `--slice ...`. Each run appends rows to `backend/eval/results.md`.
 
+## Deployment
+
+The backend deploy workflow (`.github/workflows/deploy-backend.yml`) is manual: run it with `workflow_dispatch`. Nothing deploys on push.
+
 ## Repository layout
 
 ```
