@@ -88,14 +88,6 @@ class ToolResult(BaseModel):
     prices: dict[UUID, int]
     status: ToolStatus
 
-    @property
-    def ids(self) -> set[UUID]:
-        return set(self.prices)
-
-    @property
-    def prices_cents(self) -> set[int]:
-        return set(self.prices.values())
-
 
 MAX_TOOL_CALLS = 4
 CHAT_MAX_TOKENS = 600

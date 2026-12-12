@@ -4,7 +4,7 @@ from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontext
 
 import asyncpg
 import httpx
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from pgvector.asyncpg import register_vector
 
 from app.core.auth import TokenVerifier
@@ -28,10 +28,6 @@ async def create_pool(dsn: str) -> asyncpg.Pool:
     return await asyncpg.create_pool(
         dsn, statement_cache_size=0, init=init_connection, command_timeout=COMMAND_TIMEOUT_S
     )
-
-
-def get_pool(request: Request) -> asyncpg.Pool:
-    return request.app.state.pool
 
 
 def build_lifespan(
