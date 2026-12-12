@@ -1,0 +1,65 @@
+import { apiBaseUrl } from '../lib/config'
+
+const TRACE_HEADER = 'X-Trace-Id'
+const FALLBACK_CODE = 'http_error'
+
+export class ApiError extends Error {
+  readonly status: number
+  readonly code: string
+  readonly traceId: string
+
+  constructor(status: number, code: string, message: string, traceId: string) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.code = code
+    this.traceId = traceId
+  }
+}
+
+interface ErrorBody {
+  error: string
+  message: string
+  trace_id: string
+}
+
+function isErrorBody(value: unknown): value is ErrorBody {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'error' in value &&
+    typeof value.error === 'string' &&
+    'message' in value &&
+    typeof value.message === 'string' &&
+    'trace_id' in value &&
+    typeof value.trace_id === 'string'
+  )
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  const headerTrace = response.headers.get(TRACE_HEADER) ?? ''
+  try {
+    const body: unknown = await response.json()
+    if (isErrorBody(body)) {
+      return new ApiError(response.status, body.error, body.message, body.trace_id)
+    }
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) {
+      throw error
+    }
+  }
+  return new ApiError(response.status, FALLBACK_CODE, response.statusText, headerTrace)
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit, token?: string): Promise<T> {
+  const headers = new Headers(init.headers)
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`)
+  }
+  const response = await fetch(`${apiBaseUrl()}${path}`, { ...init, headers })
+  if (!response.ok) {
+    throw await toApiError(response)
+  }
+  const body: unknown = await response.json()
+  return body as T
+}

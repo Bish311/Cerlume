@@ -56,7 +56,21 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+        working-directory: backend
+      - run: uv run python -m app.export_openapi > ../frontend/openapi.json
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+          OPENROUTER_API_KEY: ci-key
+          LOCAL_STORAGE_DIR: ${{ runner.temp }}/images
+          PUBLIC_IMAGE_BASE_URL: http://localhost:8000/images
+          SUPABASE_URL: http://localhost:54321
+          CORS_ORIGINS: http://localhost:5173
+      - run: git diff --exit-code openapi.json
       - run: npm ci
+      - run: npm run schema:check
       - run: npm run check
 
   docker:
