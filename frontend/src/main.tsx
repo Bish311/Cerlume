@@ -6,6 +6,7 @@ import './index.css'
 import { queryClient } from './api/query-client'
 import { applyTheme, readTheme } from './lib/theme'
 import { BrowsePage } from './routes/browse-page'
+import { ProductPage } from './routes/product-page'
 import { RootLayout } from './routes/root-layout'
 
 const router = createBrowserRouter([
@@ -13,6 +14,7 @@ const router = createBrowserRouter([
     element: <RootLayout />,
     children: [
       { path: '/', element: <BrowsePage /> },
+      { path: '/p/:id', element: <ProductPage /> },
     ],
   },
 ])
