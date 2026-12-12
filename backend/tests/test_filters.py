@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.search.filters import merged, plan_filters, without_soft
+from app.search.filters import drop_soft, merged, plan_filters
 from app.search.schemas import (
     MAX_QUERY_CHARS,
     MAX_SESSION_ID_CHARS,
@@ -99,9 +99,18 @@ def test_missing_parsed_query_keeps_explicit_only() -> None:
     assert plan.soft == SearchFilters()
 
 
-def test_without_soft_is_hard_only() -> None:
-    plan = plan_filters(SearchFilters(colour="black"), parsed(material="wood"))
-    assert without_soft(plan) == plan.hard
+def test_drop_soft_clears_only_that_field() -> None:
+    plan = plan_filters(SearchFilters(), parsed(colour="black", style="modern"))
+    result = drop_soft(plan, "style")
+    assert result.soft.style is None
+    assert result.soft.colour == "black"
+    assert result.hard == plan.hard
+    assert plan.soft.style == "modern"
+
+
+def test_drop_soft_leaves_hard_values_alone() -> None:
+    plan = plan_filters(SearchFilters(colour="black"), parsed(style="modern"))
+    assert drop_soft(plan, "colour") == plan
 
 
 def test_cleared_soft_field_is_dropped() -> None:

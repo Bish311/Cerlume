@@ -3,16 +3,17 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from app.catalog.repo_read import Executor
-from app.search.filters import merged, without_soft
+from app.search.filters import drop_soft, merged
 from app.search.hybrid import (
     CANDIDATES_PER_LEG,
     IMAGE_ONLY_MIN_SIMILARITY,
     MIN_RESULTS_BEFORE_RELAX,
+    RELAX_ORDER,
     RESULT_LIMIT,
     rrf_merge,
 )
-from app.search.repo import FILTER_COLUMNS, keyword_ids, vector_ids
-from app.search.schemas import FilterPlan, SearchFilters
+from app.search.repo import keyword_ids, vector_ids
+from app.search.schemas import FilterPlan, SearchFilters, SoftField
 
 
 @dataclass(frozen=True)
@@ -25,15 +26,7 @@ class Legs:
 @dataclass(frozen=True)
 class Retrieved:
     hits: list[tuple[UUID, float]]
-    relaxed: list[str]
-
-
-def soft_names(soft: SearchFilters) -> list[str]:
-    names: list[str] = []
-    for column in FILTER_COLUMNS:
-        if getattr(soft, column) is not None:
-            names.append(column)
-    return names
+    relaxed: list[SoftField]
 
 
 async def keyword_leg(conn: Executor, legs: Legs, f: SearchFilters) -> list[UUID]:
@@ -65,7 +58,13 @@ async def run_legs(conn: Executor, legs: Legs, f: SearchFilters) -> list[tuple[U
 
 async def retrieve(conn: Executor, legs: Legs, plan: FilterPlan) -> Retrieved:
     hits = await run_legs(conn, legs, merged(plan))
-    names = soft_names(plan.soft)
-    if names and len(hits) < MIN_RESULTS_BEFORE_RELAX:
-        return Retrieved(await run_legs(conn, legs, without_soft(plan)), names)
-    return Retrieved(hits, [])
+    relaxed: list[SoftField] = []
+    for field in RELAX_ORDER:
+        if len(hits) >= MIN_RESULTS_BEFORE_RELAX:
+            break
+        if getattr(plan.soft, field) is None:
+            continue
+        plan = drop_soft(plan, field)
+        relaxed.append(field)
+        hits = await run_legs(conn, legs, merged(plan))
+    return Retrieved(hits, relaxed)

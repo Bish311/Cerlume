@@ -6,6 +6,7 @@ from app.search.hybrid import (
     CANDIDATES_PER_LEG,
     IMAGE_ONLY_MIN_SIMILARITY,
     MIN_RESULTS_BEFORE_RELAX,
+    RELAX_ORDER,
     RESULT_LIMIT,
     RRF_K,
     rrf_merge,
@@ -37,6 +38,7 @@ def test_constants_match_the_brief() -> None:
     assert RESULT_LIMIT == EXPECTED_LIMIT
     assert MIN_RESULTS_BEFORE_RELAX == EXPECTED_RELAX
     assert IMAGE_ONLY_MIN_SIMILARITY == 0.0
+    assert RELAX_ORDER == ("style", "shape", "material", "colour", "category")
 
 
 def test_rrf_orders_by_summed_reciprocal_rank() -> None:

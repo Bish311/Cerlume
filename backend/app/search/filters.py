@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-from app.search.schemas import FilterField, FilterPlan, ParsedQuery, SearchFilters
+from app.search.schemas import FilterField, FilterPlan, ParsedQuery, SearchFilters, SoftField
 
 
 def first[T](preferred: T | None, fallback: T | None) -> T | None:
@@ -43,8 +43,8 @@ def plan_filters(
     return FilterPlan(hard=hard, soft=soft)
 
 
-def without_soft(plan: FilterPlan) -> SearchFilters:
-    return plan.hard
+def drop_soft(plan: FilterPlan, field: SoftField) -> FilterPlan:
+    return plan.model_copy(update={"soft": plan.soft.model_copy(update={field: None})})
 
 
 def merged(plan: FilterPlan) -> SearchFilters:

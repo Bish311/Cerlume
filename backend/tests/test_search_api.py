@@ -9,6 +9,7 @@ from app.core.config import Settings
 from app.core.errors import BudgetExceeded, LlmTimeout, LlmUnavailable
 from app.ingestion.images import MAX_UPLOAD_BYTES, compress_image
 from app.search import retrieval, service
+from app.search.hybrid import MIN_RESULTS_BEFORE_RELAX
 from app.search.query_embed import cache_key
 from app.search.query_parser import PARSER_TASK
 from app.search.schemas import SearchRequest
@@ -452,3 +453,47 @@ async def test_cleared_price_max_drops_the_hard_filter(
     assert capped["parsed"]["price_max_cents"] == CHEAP_CENTS
     assert freed["parsed"]["price_max_cents"] is None
     assert len(freed["hits"]) == len(LAMP_TITLES)
+
+
+async def seed_black_lamps(pool: asyncpg.Pool, count: int, modern: int) -> None:
+    for index in range(count):
+        await insert_fixture_product(
+            pool,
+            title=f"Bish8 Black Lamp {index}",
+            colour="black",
+            category="lamp",
+            style="modern" if index < modern else None,
+            image_key=f"black-{index}.webp",
+        )
+
+
+async def test_relaxation_drops_soft_filters_one_at_a_time(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    await seed_lamps(pool)
+    await seed_black_lamps(pool, 1, 1)
+    await insert_fixture_product(
+        pool, title="Bish7 Black Lamp Stand", colour="black", category="side-table", image_key="s"
+    )
+    guess = wire("lamp", colour="black", style="modern", category="lamp")
+    async with api_client(settings, pool, parse_script(guess)) as api:
+        body = (await post_search(api, {"text": "modern black lamp"})).json()
+    assert body["relaxed"] == ["style", "colour"]
+    assert len(body["hits"]) == len(LAMP_TITLES) + 1
+    assert body["parsed"]["style"] == "modern"
+    for hit in body["hits"]:
+        assert hit["product"]["category"] == "lamp"
+
+
+async def test_relaxation_stops_once_enough_hits_are_found(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    await seed_lamps(pool)
+    await seed_black_lamps(pool, MIN_RESULTS_BEFORE_RELAX - 1, 1)
+    guess = wire("lamp", colour="black", style="modern", category="lamp")
+    async with api_client(settings, pool, parse_script(guess)) as api:
+        body = (await post_search(api, {"text": "modern black lamp"})).json()
+    assert body["relaxed"] == ["style"]
+    assert len(body["hits"]) == MIN_RESULTS_BEFORE_RELAX
+    for hit in body["hits"]:
+        assert hit["product"]["colour"] == "black"

@@ -21,6 +21,7 @@ VOCAB_BY_FIELD: dict[str, tuple[str, ...]] = {
 }
 
 SearchConfig = Literal["vector_only", "hybrid", "hybrid_parser"]
+SoftField = Literal["category", "colour", "material", "style", "shape"]
 FilterField = Literal[
     "category",
     "colour",
@@ -99,7 +100,7 @@ class SearchHit(BaseModel):
 class SearchResponse(BaseModel):
     hits: list[SearchHit]
     parsed: SearchFilters
-    relaxed: list[str]
+    relaxed: list[SoftField]
     trace_id: str
 
 

@@ -1,11 +1,14 @@
 from operator import itemgetter
 from uuid import UUID
 
+from app.search.schemas import SoftField
+
 RRF_K = 60
 CANDIDATES_PER_LEG = 50
 RESULT_LIMIT = 20
 MIN_RESULTS_BEFORE_RELAX = 5
 IMAGE_ONLY_MIN_SIMILARITY = 0.0
+RELAX_ORDER: tuple[SoftField, ...] = ("style", "shape", "material", "colour", "category")
 
 
 def rrf_merge(
