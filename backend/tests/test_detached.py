@@ -1,11 +1,15 @@
 import asyncio
+import logging
 from collections.abc import AsyncGenerator
 
 import pytest
 
+from app.core import detached
 from app.core.detached import run_detached
 
 HANG_S = 30
+SHORT_TIMEOUT_S = 0.05
+STUBBORN_S = 0.4
 
 
 class Probe:
@@ -53,3 +57,49 @@ async def test_closing_cancels_the_source() -> None:
     await asyncio.sleep(0)
     await stream.aclose()
     assert probe.cancelled
+
+
+class Fatal(BaseException):
+    pass
+
+
+async def dying() -> AsyncGenerator[int]:
+    yield 1
+    raise Fatal("bish1 fatal")
+
+
+async def stubborn(probe: Probe) -> AsyncGenerator[int]:
+    yield 1
+    try:
+        await asyncio.sleep(HANG_S)
+    except asyncio.CancelledError:
+        probe.cancelled = True
+        await asyncio.sleep(STUBBORN_S)
+
+
+async def test_non_exception_death_reaches_consumer() -> None:
+    with pytest.raises(Fatal):
+        async for _ in run_detached(dying()):
+            pass
+
+
+async def test_close_gives_up_on_a_source_that_ignores_cancel(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(detached, "DETACHED_CANCEL_TIMEOUT_S", SHORT_TIMEOUT_S)
+    probe = Probe()
+    logger = logging.getLogger("app.core.detached")
+    logger.addHandler(caplog.handler)
+    try:
+        stream = run_detached(stubborn(probe))
+        assert await anext(stream) == 1
+        await asyncio.sleep(0)
+        started = asyncio.get_running_loop().time()
+        await stream.aclose()
+        waited = asyncio.get_running_loop().time() - started
+        await asyncio.sleep(STUBBORN_S * 2)
+    finally:
+        logger.removeHandler(caplog.handler)
+    assert probe.cancelled
+    assert waited < STUBBORN_S
+    assert "did not stop" in caplog.text

@@ -5,7 +5,13 @@ from dataclasses import dataclass
 
 import anyio
 
+from app.core.logging import get_logger
+
 QUEUE_SIZE = 1
+DETACHED_CANCEL_TIMEOUT_S = 5.0
+STUCK_MESSAGE = "detached stream did not stop within %s seconds of cancellation"
+
+logger = get_logger(__name__)
 
 
 @dataclass(frozen=True)
@@ -15,12 +21,18 @@ class Item[T]:
 
 @dataclass(frozen=True)
 class Failed:
-    error: Exception
+    error: BaseException
 
 
 @dataclass(frozen=True)
 class Ended:
     pass
+
+
+def publish_death[T](queue: asyncio.Queue[Item[T] | Failed | Ended], error: BaseException) -> None:
+    while queue.full():
+        queue.get_nowait()
+    queue.put_nowait(Failed(error))
 
 
 async def pump[T](
@@ -33,6 +45,9 @@ async def pump[T](
     except Exception as error:
         await queue.put(Failed(error))
         return
+    except BaseException as error:
+        publish_death(queue, error)
+        raise
     await queue.put(Ended())
 
 
@@ -49,5 +64,9 @@ async def run_detached[T](source: AsyncGenerator[T]) -> AsyncGenerator[T]:
             yield message.value
     finally:
         worker.cancel()
-        with anyio.CancelScope(shield=True):
+        with anyio.move_on_after(DETACHED_CANCEL_TIMEOUT_S, shield=True) as scope:
             await asyncio.wait([worker])
+        if scope.cancelled_caught:
+            logger.warning(STUCK_MESSAGE, DETACHED_CANCEL_TIMEOUT_S)
+        elif not worker.cancelled():
+            worker.exception()
