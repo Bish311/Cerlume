@@ -1,14 +1,15 @@
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
+from botocore.exceptions import ClientError
 from httpx import ASGITransport, AsyncClient
+from types_aiobotocore_s3 import S3Client
 
 from app.core.config import Settings
 from app.core.errors import InvalidKey, NotFound, StorageFailure
 from app.core.storage import LocalDiskStorage, R2Storage, build_storage
-from app.core.storage_r2 import S3_ERROR
 from app.main import create_app
 
 BASE_URL = "http://localhost:8000/images"
@@ -43,7 +44,7 @@ class FakeS3:
 
     async def get_object(self, *, Bucket: str, Key: str) -> Mapping[str, Any]:
         if Key not in self.objects:
-            raise S3_ERROR({"Error": {"Code": "NoSuchKey", "Message": Key}}, "GetObject")
+            raise ClientError({"Error": {"Code": "NoSuchKey", "Message": Key}}, "GetObject")
         return {"Body": FakeBody(self.objects[Key])}
 
     async def delete_object(self, *, Bucket: str, Key: str) -> object:
@@ -70,17 +71,17 @@ class FakeS3:
 
 class ForbiddenS3(FakeS3):
     async def get_object(self, *, Bucket: str, Key: str) -> Mapping[str, Any]:
-        raise S3_ERROR({"Error": {"Code": "AccessDenied", "Message": Key}}, "GetObject")
+        raise ClientError({"Error": {"Code": "AccessDenied", "Message": Key}}, "GetObject")
 
 
 class FailingDeleteS3(FakeS3):
     async def delete_object(self, *, Bucket: str, Key: str) -> object:
-        raise S3_ERROR({"Error": {"Code": "InternalError", "Message": Key}}, "DeleteObject")
+        raise ClientError({"Error": {"Code": "InternalError", "Message": Key}}, "DeleteObject")
 
 
 def build_r2(settings: Settings, client: FakeS3) -> R2Storage:
     configured = settings.model_copy(update={"r2_bucket": BUCKET})
-    return R2Storage(configured, client)
+    return R2Storage(configured, cast(S3Client, client))
 
 
 async def test_local_put_get_round_trip(tmp_path: Path) -> None:
@@ -204,7 +205,7 @@ async def test_r2_missing_key_raises_not_found(settings: Settings) -> None:
 
 
 async def test_r2_other_client_errors_propagate(settings: Settings) -> None:
-    with pytest.raises(S3_ERROR):
+    with pytest.raises(ClientError):
         await build_r2(settings, ForbiddenS3()).get("catalog/a.webp")
 
 

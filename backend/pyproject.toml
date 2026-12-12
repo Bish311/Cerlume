@@ -35,7 +35,7 @@ select = ["E", "F", "I", "B", "UP", "T20", "ERA", "FIX", "PL", "SIM", "RUF"]
 [tool.pyright]
 typeCheckingMode = "strict"
 reportMissingTypeStubs = "none"
-include = ["app", "scripts", "tests", "../tools"]
+include = ["app", "scripts", "eval", "tests", "../tools"]
 extraPaths = [".."]
 venvPath = "."
 venv = ".venv"
@@ -54,4 +54,5 @@ dev = [
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.7",
+    "types-aioboto3[s3]>=15.5.0",
 ]

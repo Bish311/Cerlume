@@ -71,10 +71,10 @@ def embed_input_override(text: str, image_webp: bytes | None) -> dict[str, objec
     if image_webp is None:
         return {}
     encoded = base64.b64encode(image_webp).decode("ascii")
-    parts: list[dict[str, object]] = [
-        {"type": "text", "text": text},
-        {"type": "image_url", "image_url": {"url": IMAGE_DATA_URL_PREFIX + encoded}},
-    ]
+    parts: list[dict[str, object]] = []
+    if text.strip():
+        parts.append({"type": "text", "text": text})
+    parts.append({"type": "image_url", "image_url": {"url": IMAGE_DATA_URL_PREFIX + encoded}})
     return {"input": [{"content": parts}]}
 
 

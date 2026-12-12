@@ -1,7 +1,7 @@
 import hashlib
 import json
 from collections.abc import Awaitable
-from typing import Literal, Protocol
+from typing import Literal, Protocol, cast
 
 import redis.asyncio as aioredis
 from pydantic import BaseModel, ValidationError
@@ -10,11 +10,15 @@ from redis.backoff import NoBackoff
 from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import RedisError
 
+from app.core.errors import CacheFlushFailure
 from app.core.logging import get_logger
 
 CACHE_TIMEOUT_S = 0.2
 KEY_PREFIX = "qc:"
 DISABLED_MESSAGE = "redis is disabled"
+FLUSH_SCAN_COUNT = 500
+FLUSH_START_CURSOR = 0
+FLUSH_TIMEOUT_S = 5.0
 
 logger = get_logger(__name__)
 
@@ -33,6 +37,14 @@ class CacheClient(Protocol):
     def set(self, name: str, value: str, ex: int) -> Awaitable[object]: ...
 
     def pipeline(self, transaction: bool = True) -> CounterPipeline: ...
+
+    def aclose(self) -> Awaitable[None]: ...
+
+
+class FlushClient(Protocol):
+    def scan(self, cursor: int, match: str, count: int) -> Awaitable[tuple[int, list[str]]]: ...
+
+    def delete(self, *names: str) -> Awaitable[int]: ...
 
     def aclose(self) -> Awaitable[None]: ...
 
@@ -104,3 +116,22 @@ class QueryCache:
             await self._client.set(key, value.model_dump_json(), ex=self._ttl_s)
         except (RedisError, TimeoutError) as error:
             logger.warning("query cache put failed: %s", error)
+
+
+def create_flush_client(url: str) -> FlushClient:
+    client = aioredis.from_url(url, decode_responses=True, socket_timeout=FLUSH_TIMEOUT_S)
+    return cast(FlushClient, client)
+
+
+async def flush_query_cache(client: FlushClient) -> int:
+    removed = 0
+    cursor = FLUSH_START_CURSOR
+    try:
+        while True:
+            cursor, keys = await client.scan(cursor, KEY_PREFIX + "*", FLUSH_SCAN_COUNT)
+            if keys:
+                removed += await client.delete(*keys)
+            if cursor == FLUSH_START_CURSOR:
+                return removed
+    except (RedisError, TimeoutError) as error:
+        raise CacheFlushFailure(f"could not flush the query cache: {error}") from error
