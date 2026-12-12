@@ -24,6 +24,7 @@ JUST_BEFORE_WINDOW = datetime(2026, 11, 28, 23, 59, tzinfo=UTC)
 LATENCIES = (10, 20, 30, 40)
 RESULT_COUNTS = (0, 5, 5, 5)
 DAY_ONE_EVENTS = 2
+REAL_LATENCY_MS = 10
 P50_MS = 25
 P95_MS = 38
 ZERO_RATE = 0.25
@@ -154,7 +155,7 @@ async def test_eval_traffic_is_excluded(pool: asyncpg.Pool) -> None:
     assert pairs(summary.searches_per_day, "day", "count") == [(date(2026, 12, 10), 1)]
     assert pairs(summary.cost_per_day, "day", "cost_microusd") == [(date(2026, 12, 10), 5)]
     assert summary.zero_result_rate == 0.0
-    assert summary.latency_p95_ms == 10
+    assert summary.latency_p95_ms == REAL_LATENCY_MS
     assert summary.top_zero_result_queries == []
 
 
