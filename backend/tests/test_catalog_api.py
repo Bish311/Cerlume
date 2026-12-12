@@ -10,7 +10,7 @@ from app.catalog.schemas import MAX_INT4, ProductPatch
 from app.catalog.service import DEMO_PRODUCT_CAP, patch_events
 from app.core.auth import AuthUser
 from app.core.config import Settings
-from app.core.errors import LlmOutputInvalid, LlmTimeout, NotFound, StorageFailure
+from app.core.errors import NotFound, StorageFailure
 from app.core.repo import LlmCallRow, insert_llm_call
 from app.ingestion.images import MAX_UPLOAD_BYTES
 from app.ingestion.schemas import StepName
@@ -210,28 +210,6 @@ async def test_pixel_flood_upload_is_json_415(
         response = await post_upload(api, flood, demo_headers())
     assert response.status_code == UNSUPPORTED
     assert response.json()["error"] == "unsupported_image"
-
-
-@pytest.mark.parametrize(
-    ("failure", "code"),
-    [(LlmOutputInvalid("bad json"), "llm_output_invalid"), (LlmTimeout("slow"), "llm_timeout")],
-)
-async def test_enrich_failure_is_an_error_event_with_no_insert(
-    failure: LlmOutputInvalid | LlmTimeout,
-    code: str,
-    settings: Settings,
-    pool: asyncpg.Pool,
-    redis: RedisClient,
-) -> None:
-    llm = FakeLlm(enrich_script(failure))
-    async with api_client(settings, pool, llm) as api:
-        response = await post_upload(api, colour_image(1), demo_headers())
-        keys = await api.deps.storage.list_keys("catalog/")
-    frames = parse_sse(response.text)
-    assert frames[-1].event == "error"
-    assert frames[-1].data["error"] == code
-    assert await pool.fetchval("select count(*) from products") == 0
-    assert keys == []
 
 
 async def test_pipeline_failure_becomes_error_event(

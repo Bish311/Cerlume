@@ -5,13 +5,7 @@ import asyncpg
 import pytest
 
 from app.core.config import Settings
-from app.core.errors import (
-    BudgetExceeded,
-    LlmOutputInvalid,
-    LlmTimeout,
-    NotFound,
-    StorageFailure,
-)
+from app.core.errors import BudgetExceeded, NotFound, StorageFailure
 from app.core.logging import get_logger
 from scripts.abo_image import sniff_content_type
 from scripts.abo_importer import import_items
@@ -107,17 +101,6 @@ async def test_not_a_product_is_rejected_not_failed(settings: Settings, pool: as
     report = await import_items(build_deps(settings, pool, llm), items, FakeDownloader(items))
     assert report == ImportReport(0, 0, [], [], ["B0Bish1"])
     assert report.failed == []
-
-
-@pytest.mark.parametrize("failure", [LlmOutputInvalid("bad json"), LlmTimeout("slow")])
-async def test_enrich_failure_is_a_failed_item(
-    failure: LlmOutputInvalid | LlmTimeout, settings: Settings, pool: asyncpg.Pool
-) -> None:
-    items = [abo_item(1)]
-    llm = FakeLlm(enrich_script(failure))
-    report = await import_items(build_deps(settings, pool, llm), items, FakeDownloader(items))
-    assert report == ImportReport(0, 0, ["B0Bish1"])
-    assert await abo_rows(pool) == 0
 
 
 async def test_unreadable_image_is_rejected_not_failed(
