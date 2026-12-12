@@ -11,7 +11,8 @@ from app.core.logging import get_logger
 from scripts.abo_deps import open_deps
 from scripts.abo_download import HttpDownloader, listings_lines
 from scripts.abo_importer import ImportReport, import_items
-from scripts.abo_listings import AboItem, select_items
+from scripts.abo_listings import AboItem
+from scripts.abo_select import select_items
 from scripts.abo_settings import invalid_fields, load_settings
 
 Target = Literal["local", "cloud"]

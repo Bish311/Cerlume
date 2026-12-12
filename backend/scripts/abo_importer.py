@@ -11,7 +11,8 @@ from app.ingestion.graph import run_ingest
 from app.ingestion.schemas import IngestInput
 from scripts.abo_download import Downloader, image_url, images_index
 from scripts.abo_image import sniff_content_type
-from scripts.abo_listings import AboItem, price_and_stock
+from scripts.abo_listings import AboItem
+from scripts.abo_select import price_and_stock
 
 IMPORT_CONCURRENCY = 8
 PROGRESS_EVERY = 25

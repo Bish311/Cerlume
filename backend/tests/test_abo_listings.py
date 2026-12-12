@@ -1,26 +1,29 @@
 import json
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
 
 from app.catalog.schemas import MAX_TITLE_CHARS
 from app.ingestion.schemas import MAX_KNOWN_VALUE_CHARS
-from scripts.abo_listings import (
+from app.ingestion.vocab import CATEGORY
+from scripts.abo_known import PRODUCT_CATEGORY
+from scripts.abo_listings import TARGET_PRODUCT_TYPES, AboItem, parse_listing
+from scripts.abo_select import (
     PRICE_MAX_CENTS,
     PRICE_MIN_CENTS,
     STOCK_MAX,
-    TARGET_PRODUCT_TYPES,
-    AboItem,
-    parse_listing,
     price_and_stock,
     select_items,
+    spread_key,
 )
 
 FIXTURE = Path(__file__).parent / "fixtures" / "abo_listings_sample.json"
 SAMPLE_ITEM_COUNT = 7
-SAMPLE_ORDER = ["B0CH01", "B0SF01", "B0TB01", "B0LP01", "B0CH02", "B0SF02", "B0CH03"]
+SAMPLE_ORDER = ["B0CH02", "B0SF02", "B0TB01", "B0LP01", "B0CH03", "B0SF01", "B0CH01"]
 SAMPLE_PRICE_IDS = ("B07X", "B0CH01", "B0SF02", "", "Bish1")
 MANY_IDS = 300
+SHARED_IMAGE_IDS = ("B0Bish0", "B0Bish1", "B0Bish2", "B0Bish3", "B0Bish4")
 SELECT_LIMIT = 4
 MIN_TYPES = 2
 MIN_TARGETS = 6
@@ -178,3 +181,119 @@ def test_null_list_fields_are_treated_as_empty(field: str) -> None:
 def test_null_item_name_or_type_rejects_the_item() -> None:
     assert parse_listing(listing(item_name=None)) is None
     assert parse_listing(listing(product_type=None)) is None
+
+
+def test_standardized_colour_beats_the_free_text_value() -> None:
+    entry = {
+        "language_tag": "en_US",
+        "value": "Dark Walnut Finish",
+        "standardized_values": ["Brown"],
+    }
+    item = parse_listing(listing(color=[entry]))
+    assert item is not None
+    assert item.known == {"colour": "Brown"}
+
+
+def test_standardized_colour_is_found_in_a_later_english_entry() -> None:
+    plain = {"language_tag": "en_GB", "value": "Walnut"}
+    rich = {"language_tag": "en_US", "value": "Walnut", "standardized_values": ["Brown"]}
+    other = {"language_tag": "es_US", "standardized_values": ["Azul"]}
+    item = parse_listing(listing(color=[other, plain, rich]))
+    assert item is not None
+    assert item.known == {"colour": "Brown"}
+
+
+def test_non_english_standardized_colour_is_ignored() -> None:
+    other = {"language_tag": "es_US", "value": "Azul", "standardized_values": ["Azul"]}
+    plain = {"language_tag": "en_US", "value": "Navy"}
+    item = parse_listing(listing(color=[other, plain]))
+    assert item is not None
+    assert item.known == {"colour": "Navy"}
+
+
+def test_empty_standardized_values_fall_back_to_the_value() -> None:
+    entry: dict[str, object] = {"language_tag": "en_US", "value": "Navy", "standardized_values": []}
+    item = parse_listing(listing(color=[entry]))
+    assert item is not None
+    assert item.known == {"colour": "Navy"}
+
+
+def test_style_outside_the_vocab_is_not_passed_on() -> None:
+    item = parse_listing(listing(style=[{"language_tag": "en_US", "value": "Zigzag Loops"}]))
+    assert item is not None
+    assert item.known == {}
+
+
+def test_style_inside_the_vocab_is_passed_on() -> None:
+    item = parse_listing(listing(style=[{"language_tag": "en_US", "value": "Mid Century"}]))
+    assert item is not None
+    assert item.known == {"style": "Mid Century"}
+
+
+@pytest.mark.parametrize(
+    ("kind", "category"),
+    [
+        ("SOFA", "sofa"),
+        ("RUG", "rug"),
+        ("LAMP", "lamp"),
+        ("BED", "bed"),
+        ("DESK", "desk"),
+        ("SHELF", "shelf"),
+        ("HOME_MIRROR", "mirror"),
+    ],
+)
+def test_one_to_one_product_types_set_the_category(kind: str, category: str) -> None:
+    item = parse_listing(listing(product_type=[{"value": kind}]))
+    assert item is not None
+    assert item.known == {"category": category}
+
+
+@pytest.mark.parametrize("kind", ["CHAIR", "TABLE", "OTTOMAN"])
+def test_ambiguous_product_types_leave_the_category_to_the_model(kind: str) -> None:
+    item = parse_listing(listing(product_type=[{"value": kind}]))
+    assert item is not None
+    assert "category" not in item.known
+
+
+def test_category_map_uses_target_types_and_real_vocab_names() -> None:
+    for kind, category in PRODUCT_CATEGORY.items():
+        assert kind in TARGET_PRODUCT_TYPES
+        assert category in CATEGORY
+
+
+def chair_lines(count: int, shared_image: bool = False) -> list[str]:
+    lines: list[str] = []
+    for number in range(count):
+        image = "imgsame" if shared_image else f"img{number}"
+        lines.append(listing(item_id=f"B0Bish{number}", main_image_id=image))
+    return lines
+
+
+def test_order_inside_a_type_follows_the_hash_of_the_item_id() -> None:
+    ids = ids_of(select_items(chair_lines(30), 30))
+    assert ids == sorted(ids, key=spread_key)
+    assert ids != sorted(ids)
+
+
+def test_spread_key_is_the_sha256_hex_of_the_item_id() -> None:
+    assert spread_key("B0Bish1") == sha256(b"B0Bish1").hexdigest()
+
+
+def test_smaller_limit_is_a_prefix_of_a_larger_one() -> None:
+    lines = sample_lines() + chair_lines(40)
+    small = select_items(lines, 6)
+    large = select_items(lines, 30)
+    assert small == large[:6]
+    assert small == select_items(list(reversed(lines)), 6)
+
+
+def test_items_sharing_a_main_image_are_chosen_once() -> None:
+    items = select_items(chair_lines(5, shared_image=True), 5)
+    assert len(items) == 1
+    assert items[0].item_id == min(SHARED_IMAGE_IDS, key=spread_key)
+
+
+def test_image_dedupe_looks_across_types() -> None:
+    sofa = listing(item_id="B0Sofa", product_type=[{"value": "SOFA"}], main_image_id="imgsame")
+    chair = listing(item_id="B0Chair", main_image_id="imgsame")
+    assert len(select_items([sofa, chair], 5)) == 1
