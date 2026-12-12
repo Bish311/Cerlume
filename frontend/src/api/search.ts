@@ -8,7 +8,6 @@ export interface SearchInput {
   image?: File
   filters: SearchFilters
   cleared?: FilterField[]
-  sessionId?: string
 }
 
 export function buildSearchForm(input: SearchInput): FormData {
@@ -21,9 +20,6 @@ export function buildSearchForm(input: SearchInput): FormData {
   }
   form.set('filters', JSON.stringify(input.filters))
   form.set('cleared', JSON.stringify(input.cleared ?? []))
-  if (input.sessionId) {
-    form.set('session_id', input.sessionId)
-  }
   return form
 }
 

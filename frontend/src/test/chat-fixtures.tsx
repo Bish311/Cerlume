@@ -11,7 +11,7 @@ const PRODUCT = makeProduct({ id: ID, image_url: 'http://x/l.jpg' })
 const STATUS = { tool: 'search_products', query: 'lamps', price_max_cents: 5000, result_count: 8 }
 
 export function turn(text: string): string {
-  const answer = { text, product_ids: [ID] }
+  const answer = { text }
   return [
     `event: status\ndata: ${JSON.stringify(STATUS)}\n\n`,
     `event: answer\ndata: ${JSON.stringify(answer)}\n\n`,

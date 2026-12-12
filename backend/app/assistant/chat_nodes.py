@@ -1,7 +1,7 @@
 from langgraph.config import get_stream_writer
 from langgraph.runtime import get_runtime
 
-from app.assistant.guardrails import extract_product_ids, is_grounded
+from app.assistant.guardrails import is_grounded
 from app.assistant.prompts import (
     CORRECTION_MESSAGE,
     EMPTY_REPLY,
@@ -84,20 +84,12 @@ async def tools(state: ChatState) -> ChatUpdate:
     return {"messages": messages, "ctx": ctx, "executed": executed, "pending": []}
 
 
-def cited_ids(text: str) -> list[str]:
-    ids: list[str] = []
-    for id in extract_product_ids(text):
-        if str(id) not in ids:
-            ids.append(str(id))
-    return ids
-
-
 async def finalize(state: ChatState) -> ChatUpdate:
     if state.candidate and is_grounded(state.candidate, state.ctx):
-        emit(("answer", {"text": state.candidate, "product_ids": cited_ids(state.candidate)}))
+        emit(("answer", {"text": state.candidate}))
         return {"done": True}
     if state.retried:
-        emit(("answer", {"text": SAFE_FALLBACK_REPLY, "product_ids": []}))
+        emit(("answer", {"text": SAFE_FALLBACK_REPLY}))
         return {"done": True}
     rejected: dict[str, object] = {"role": "assistant", "content": state.candidate or EMPTY_REPLY}
     correction: dict[str, object] = {"role": "user", "content": CORRECTION_MESSAGE}
