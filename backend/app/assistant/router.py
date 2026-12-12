@@ -4,7 +4,8 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 
 from app.assistant.schemas import ChatRequest
-from app.assistant.service import chat_events, ensure_budget
+from app.assistant.service import chat_events
+from app.core.budget import ensure_budget
 from app.core.deps import AppDeps, get_deps
 from app.core.ratelimit import rate_limit
 from app.core.sse import sse_response

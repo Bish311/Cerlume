@@ -3,10 +3,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.responses import StreamingResponse
 
-from app.assistant.service import ensure_budget
 from app.catalog.schemas import MAX_BRAND_CHARS, MAX_INT4, MAX_TITLE_CHARS
 from app.catalog.service import ensure_demo_capacity
 from app.core.auth import AuthUser, require_user
+from app.core.budget import ensure_budget
 from app.core.deps import AppDeps, get_deps
 from app.core.ratelimit import rate_limit
 from app.core.sse import sse_response
