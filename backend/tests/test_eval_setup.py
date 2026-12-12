@@ -21,6 +21,7 @@ from tests.import_support import FakeDownloader, abo_item
 
 REPLAY_SIZE = 12
 FAILED = 2
+SLICE_PAIR = 2
 INFO = RunInfo("run1", "2026-12-12", "7ae6910", "hybrid_parser", "dev", "off", None)
 
 
@@ -56,6 +57,17 @@ def test_choose_rows_filters_the_split_and_replays_with_repeats(tmp_path: Path) 
     assert replayed == choose_rows(path, "dev", REPLAY_SIZE)
     assert len(replayed) == REPLAY_SIZE
     assert EVAL_SEED
+
+
+def test_choose_rows_can_be_limited_to_slices(tmp_path: Path) -> None:
+    path = tmp_path / "queries.jsonl"
+    save_queries(path, [query_row("q1"), query_row("q2", "image"), query_row("q3", "no_answer")])
+    chosen = choose_rows(path, "dev", None, ["image", "no_answer"])
+    assert len(chosen) == SLICE_PAIR
+    assert chosen[0].slice == "image"
+    assert parse_args(["--config", "hybrid", "--split", "dev", "--slice", "image"]).slices == [
+        "image"
+    ]
 
 
 def test_eval_run_carries_models_prompts_and_degraded_total(settings: Settings) -> None:

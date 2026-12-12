@@ -21,17 +21,18 @@ from tests.eval_support import (
 MODEL = "test/judge"
 
 
-def test_merge_keeps_judge_grades_and_falls_back_to_seeds_for_ungraded() -> None:
+def test_merge_overrides_seeds_with_judge_grades_and_keeps_unpooled_history() -> None:
     merged = merge_relevant(
-        [PRODUCT_A, PRODUCT_B, PRODUCT_C],
+        [PRODUCT_A, PRODUCT_B],
         {PRODUCT_A: 0, PRODUCT_B: 1},
-        {PRODUCT_A: 2, PRODUCT_C: 2},
+        {PRODUCT_A: 2, PRODUCT_C: 1},
     )
-    assert merged == {PRODUCT_A: 0, PRODUCT_B: 1, PRODUCT_C: 2}
+    assert merged == {PRODUCT_A: 0, PRODUCT_B: 1, PRODUCT_C: 1}
 
 
-def test_merge_drops_ungraded_products_without_a_seed() -> None:
-    assert merge_relevant([PRODUCT_A, PRODUCT_B], {PRODUCT_A: 1}, {}) == {PRODUCT_A: 1}
+def test_merge_leaves_ungraded_seeds_and_skips_ungraded_others() -> None:
+    merged = merge_relevant([PRODUCT_A, PRODUCT_B, PRODUCT_C], {PRODUCT_A: 1}, {PRODUCT_B: 2})
+    assert merged == {PRODUCT_A: 1, PRODUCT_B: 2}
 
 
 def test_text_queries_are_judged_as_written() -> None:

@@ -30,12 +30,10 @@ def judge_text(row: QueryRow, source: Product | None) -> str:
 def merge_relevant(
     pooled: list[str], grades: dict[str, int], existing: dict[str, int]
 ) -> dict[str, int]:
-    merged: dict[str, int] = {}
+    merged = dict(existing)
     for product_id in pooled:
         if product_id in grades:
             merged[product_id] = grades[product_id]
-        elif product_id in existing:
-            merged[product_id] = existing[product_id]
     return merged
 
 

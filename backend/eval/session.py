@@ -57,7 +57,7 @@ async def execute(
 
 async def run(args: argparse.Namespace) -> str:
     settings = tuned_settings(load_local_settings(), args.parser_model, args.parser_reasoning)
-    rows = choose_rows(args.queries, args.split, args.replay)
+    rows = choose_rows(args.queries, args.split, args.replay, args.slices)
     run_id = uuid4().hex[:RUN_ID_CHARS]
     if args.cache == CACHE_ON:
         await flush_cache(settings)
