@@ -46,7 +46,7 @@ class LocalDiskStorage:
         path = self._path(key)
         try:
             if path.is_file():
-                path.unlink()
+                path.unlink(missing_ok=True)
         except OSError as error:
             raise StorageFailure(key) from error
 
