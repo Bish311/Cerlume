@@ -108,3 +108,8 @@ class SupabaseAdminFailure(CerlumeError):
     status_code = 502
     code = "supabase_admin_failure"
     fixed_message = "the auth provider rejected the request"
+
+
+class InvalidDemoUser(CerlumeError):
+    code = "invalid_demo_user"
+    fixed_message = "the demo account is not configured"

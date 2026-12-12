@@ -17,6 +17,7 @@ Admin = Annotated[SupabaseAdmin, Depends(get_supabase_admin)]
 
 
 def secret_matches(expected: str, given: str | None) -> bool:
+    expected = expected.strip()
     if not expected or given is None:
         return False
     return hmac.compare_digest(expected.encode(), given.encode())

@@ -5,10 +5,12 @@ on:
     - cron: "17 3 * * *"
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   reset:
     runs-on: ubuntu-latest
     env:
       API_URL: ${{ secrets.API_URL }}
     steps:
-      - run: curl -fsS -X POST -H "X-Reset-Secret: ${{ secrets.RESET_SECRET }}" $API_URL/api/admin/reset-demo
+      - run: curl -fsS --max-time 60 -X POST -H "X-Reset-Secret: ${{ secrets.RESET_SECRET }}" "$API_URL/api/admin/reset-demo"

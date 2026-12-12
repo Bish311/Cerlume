@@ -11,6 +11,7 @@ USER_ID = "00000000-0000-4000-8000-0000000000d2"
 PASSWORD = "bishwayan2-demo-password"
 SERVICE_KEY = "bish1-service-key"
 SERVER_ERROR = 500
+OK_STATUS = 200
 
 
 async def test_set_password_puts_to_admin_endpoint(settings: Settings) -> None:
@@ -18,7 +19,7 @@ async def test_set_password_puts_to_admin_endpoint(settings: Settings) -> None:
 
     def respond(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        return httpx.Response(200, json={})
+        return httpx.Response(OK_STATUS, json={})
 
     keyed = settings.model_copy(update={"supabase_service_role_key": SERVICE_KEY})
     async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
