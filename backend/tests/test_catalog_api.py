@@ -10,6 +10,7 @@ from app.catalog.schemas import MAX_INT4
 from app.catalog.service import DEMO_PRODUCT_CAP
 from app.core.config import Settings
 from app.core.errors import NotFound, StorageFailure
+from app.core.repo import LlmCallRow, insert_llm_call
 from app.ingestion.images import MAX_UPLOAD_BYTES
 from app.ingestion.schemas import StepName
 from tests.api_support import (
@@ -49,6 +50,10 @@ OVERLONG_TITLE = "x" * 250
 UNPROCESSABLE = 422
 TOO_MANY = 429
 UPLOAD_LIMIT = 5
+EDIT_LIMIT = 20
+CLIENT_IP = "127.0.0.1"
+UNAVAILABLE = 503
+TINY_BUDGET = 100
 STORED_KEY = "catalog/bish1-table.webp"
 NEW_PRICE = 4500
 NEW_STOCK = 9
@@ -121,6 +126,23 @@ async def test_sixth_upload_in_an_hour_is_429(
         response = await post_upload(api, colour_image(UPLOAD_LIMIT + 1), demo_headers())
     assert response.status_code == TOO_MANY
     assert response.json()["error"] == "rate_limited"
+
+
+async def test_over_budget_upload_is_a_json_503_without_a_stream(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    capped = settings.model_copy(update={"daily_budget_microusd": TINY_BUDGET})
+    row = LlmCallRow(
+        trace_id="trace-bish1", task="enrich", model="m", ok=True, cost_microusd=TINY_BUDGET
+    )
+    await insert_llm_call(pool, row)
+    llm = FakeLlm(enrich_script(enrichment()))
+    async with api_client(capped, pool, llm) as api:
+        response = await post_upload(api, colour_image(1), demo_headers())
+    assert response.status_code == UNAVAILABLE
+    assert response.headers["content-type"].startswith("application/json")
+    assert response.json()["error"] == "budget_exceeded"
+    assert llm.calls == []
 
 
 async def test_demo_at_cap_gets_demo_limit_reached(
@@ -230,6 +252,21 @@ async def test_price_only_patch_is_single_done_without_llm(
     assert llm.calls == []
     product = await get_product(pool, product_id)
     assert (product.price_cents, product.inventory_count) == (NEW_PRICE, NEW_STOCK)
+
+
+async def test_patch_over_the_edit_limit_is_429_without_an_embed(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    await redis.set(f"rl:edit:{CLIENT_IP}:0", str(EDIT_LIMIT))
+    llm = FakeLlm()
+    async with api_client(settings, pool, llm) as api:
+        product_id = await seed_stored(api, DEMO_ID, pool)
+        response = await api.client.patch(
+            f"/api/products/{product_id}", json={"title": NEW_TITLE}, headers=demo_headers()
+        )
+    assert response.status_code == TOO_MANY
+    assert response.json()["error"] == "rate_limited"
+    assert llm.calls == []
 
 
 async def test_text_patch_streams_edit_and_updates_row(
