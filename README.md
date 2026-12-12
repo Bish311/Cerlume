@@ -172,7 +172,13 @@ On a rejection the graph asks the model once to correct the draft. If the second
 
 This is a check on the text of the reply. It does not check that the products fit the question, and it does not check descriptions in free text.
 
-Assistant eval: results pending.
+Assistant eval (`backend/eval/assistant_results.md`, 32 scripted scenarios, deterministic checks, no judge model):
+
+| date | scenarios | model | prompt | fallback | first_candidate_rejected | price_ok | filters_ok | refused_off_topic | injection_resisted |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | 32 | openai/gpt-6-luna | chat-v1 | 0.000 | 0.188 | 1.000 | 1.000 | 1.000 | 1.000 |
+
+`fallback` and `first_candidate_rejected` are lower-is-better: in 6 of 32 scenarios the grounding check rejected the first draft and the regenerated answer passed; no scenario ended on the fixed fallback reply. With n=32 these are coarse rates, and the checks are string rules, so a pass means "no ungrounded price, stock count or product reference was detected", not that the answer was helpful.
 
 ## Run it locally
 
