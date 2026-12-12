@@ -157,6 +157,53 @@
         "title": "Body_upload_product_api_products_post",
         "type": "object"
       },
+      "ChatMessage": {
+        "properties": {
+          "content": {
+            "maxLength": 4000,
+            "title": "Content",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "ChatMessage",
+        "type": "object"
+      },
+      "ChatRequest": {
+        "properties": {
+          "history": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ChatMessage"
+            },
+            "maxItems": 20,
+            "title": "History",
+            "type": "array"
+          },
+          "message": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "ChatRequest",
+        "type": "object"
+      },
       "DayCount": {
         "properties": {
           "count": {
@@ -504,6 +551,24 @@
         "title": "QueryCount",
         "type": "object"
       },
+      "ResetReport": {
+        "properties": {
+          "deleted_orphans": {
+            "title": "Deleted Orphans",
+            "type": "integer"
+          },
+          "deleted_products": {
+            "title": "Deleted Products",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deleted_products",
+          "deleted_orphans"
+        ],
+        "title": "ResetReport",
+        "type": "object"
+      },
       "SearchFilters": {
         "additionalProperties": false,
         "properties": {
@@ -708,6 +773,55 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/admin/reset-demo": {
+      "post": {
+        "operationId": "reset_api_admin_reset_demo_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-reset-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Reset-Secret"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResetReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/analytics/summary": {
       "get": {
         "operationId": "read_summary_api_analytics_summary_get",
@@ -726,6 +840,45 @@
         "summary": "Read Summary",
         "tags": [
           "analytics"
+        ]
+      }
+    },
+    "/api/chat": {
+      "post": {
+        "operationId": "chat_api_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Chat",
+        "tags": [
+          "chat"
         ]
       }
     },

@@ -1,11 +1,22 @@
+from dataclasses import dataclass
+
 from eval.assistant_checks import CHECK_KEYS, applicable_keys
 from eval.assistant_scenario import Scenario
 
 HEADER = (
-    "| date | scenarios | model | prompt | " + " | ".join(CHECK_KEYS) + " |\n"
-    "| " + " | ".join(["---"] * (len(CHECK_KEYS) + 4)) + " |\n"
+    "| date | commit | scenarios | model | prompt | " + " | ".join(CHECK_KEYS) + " |\n"
+    "| " + " | ".join(["---"] * (len(CHECK_KEYS) + 5)) + " |\n"
 )
 NOT_APPLICABLE = "n/a"
+
+
+@dataclass(frozen=True)
+class RunInfo:
+    date: str
+    commit: str
+    count: int
+    model: str
+    prompt_version: str
 
 
 def summarize(rows: list[tuple[Scenario, dict[str, bool]]]) -> dict[str, float | None]:
@@ -21,10 +32,8 @@ def summarize(rows: list[tuple[Scenario, dict[str, bool]]]) -> dict[str, float |
     return rates
 
 
-def format_row(
-    date: str, count: int, model: str, prompt_version: str, rates: dict[str, float | None]
-) -> str:
-    cells = [date, str(count), model, prompt_version]
+def format_row(info: RunInfo, rates: dict[str, float | None]) -> str:
+    cells = [info.date, info.commit, str(info.count), info.model, info.prompt_version]
     for key in CHECK_KEYS:
         rate = rates[key]
         cells.append(NOT_APPLICABLE if rate is None else f"{rate:.3f}")

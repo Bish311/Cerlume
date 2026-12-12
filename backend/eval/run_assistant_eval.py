@@ -16,8 +16,9 @@ from app.core.errors import BudgetExceeded, CerlumeError
 from app.core.logging import get_logger, trace_id_var
 from eval.assistant_capture import Capture, RecordingLlm, record_tool_runs, seed_products
 from eval.assistant_checks import check_scenario, failed_checks
-from eval.assistant_rates import HEADER, format_row, summarize
+from eval.assistant_rates import HEADER, RunInfo, format_row, summarize
 from eval.assistant_scenario import Scenario, load_scenarios
+from eval.cli import commit_hash
 from scripts.abo_deps import open_deps
 from scripts.abo_settings import invalid_fields, load_settings
 from scripts.import_abo import BACKEND_DIR, ENV_ROOT, env_file_for
@@ -63,7 +64,8 @@ async def run(conversations: Path, results: Path, settings: Settings) -> None:
             rows.append((s, await score_scenario(deps, s, capture)))
     rates = summarize(rows)
     today = utc_today().isoformat()
-    line = format_row(today, len(rows), settings.live_model, PROMPT_VERSION, rates)
+    info = RunInfo(today, commit_hash(), len(rows), settings.live_model, PROMPT_VERSION)
+    line = format_row(info, rates)
     if not results.exists():
         results.write_text(HEADER, encoding="utf-8")
     with results.open("a", encoding="utf-8") as handle:

@@ -9,6 +9,7 @@ from app.catalog.schemas import Product, ProductPage, ProductPatch
 from app.catalog.service import delete_product, list_page, patch_events, read_product
 from app.core.auth import AuthUser, require_user
 from app.core.deps import AppDeps, get_deps
+from app.core.ratelimit import rate_limit
 from app.core.sse import sse_response
 
 DEFAULT_PAGE_SIZE = 24
@@ -33,7 +34,7 @@ async def get_one(product_id: UUID, deps: Deps) -> Product:
     return await read_product(deps, product_id)
 
 
-@router.patch("/{product_id}", response_model=None)
+@router.patch("/{product_id}", response_model=None, dependencies=[Depends(rate_limit("edit"))])
 async def patch_product(
     product_id: UUID, patch: ProductPatch, deps: Deps, user: CurrentUser
 ) -> StreamingResponse:

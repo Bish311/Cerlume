@@ -8,14 +8,15 @@ from app.core.cache import CacheClient
 from app.core.errors import RateLimited
 from app.core.logging import get_logger
 
-Bucket = Literal["chat", "search", "upload"]
+Bucket = Literal["chat", "edit", "search", "upload"]
 
 LIMITS: dict[Bucket, tuple[int, int]] = {
     "chat": (20, 3600),
+    "edit": (20, 3600),
     "search": (60, 3600),
     "upload": (5, 3600),
 }
-FAIL_CLOSED: frozenset[Bucket] = frozenset({"chat", "upload"})
+FAIL_CLOSED: frozenset[Bucket] = frozenset({"chat", "edit", "upload"})
 KEY_PREFIX = "rl"
 FORWARDED_HEADER = "x-forwarded-for"
 UNKNOWN_IP = "unknown"

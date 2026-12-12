@@ -1,6 +1,6 @@
-import type { ChatRequest } from '../lib/chat-events'
 import { apiRequest } from './client'
 import { readSse, type OnEvent } from './sse-reader'
+import type { ChatRequest } from './types'
 
 export async function streamChat(
   req: ChatRequest,
