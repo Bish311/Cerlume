@@ -1,8 +1,12 @@
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 from pydantic import BaseModel, ValidationError
 
 from app.core.logging import get_logger
+from scripts.abo_known import english
+from scripts.abo_listings import TARGET_PRODUCT_TYPES, Listing
+from scripts.abo_select import spread_key
 
 logger = get_logger(__name__)
 
@@ -31,3 +35,39 @@ def alt_image_ids(lines: Iterable[str], wanted: set[str]) -> dict[str, list[str]
         if len(found) == len(wanted):
             break
     return found
+
+
+@dataclass(frozen=True)
+class OffCatalogImage:
+    item_id: str
+    image_id: str
+    title: str
+
+
+def offcatalog_candidate(line: str, index: dict[str, str]) -> OffCatalogImage | None:
+    try:
+        listing = Listing.model_validate_json(line)
+    except ValidationError:
+        return None
+    kind = listing.product_type[0].value if listing.product_type else ""
+    title = english(listing.item_name)
+    image = listing.main_image_id
+    if not kind or kind in TARGET_PRODUCT_TYPES or title is None or image not in index:
+        return None
+    return OffCatalogImage(listing.item_id, image, title)
+
+
+def offcatalog_images(
+    lines: Iterable[str], index: dict[str, str], count: int
+) -> list[OffCatalogImage]:
+    found: dict[str, OffCatalogImage] = {}
+    for line in lines:
+        candidate = offcatalog_candidate(line, index)
+        if candidate is not None:
+            found.setdefault(candidate.item_id, candidate)
+    ordered = sorted(found.values(), key=item_order)
+    return ordered[:count]
+
+
+def item_order(image: OffCatalogImage) -> str:
+    return spread_key(image.item_id)

@@ -6,21 +6,24 @@ import pytest
 from app.core.config import Settings
 from app.core.errors import EvalFailure, NotFound
 from app.core.llm import EMBED_PROMPT_VERSION
+from app.search import hybrid
 from eval.build_queries import DEFAULT_TOTAL, with_paraphrases
 from eval.build_queries import parse_args as parse_build_args
 from eval.cli_args import choose_rows, parse_args, tuned_settings
 from eval.images import open_image_source
 from eval.paraphrase import PARAPHRASE_TASK, build_request, paraphrase
-from eval.queries_io import save_queries
+from eval.queries_io import load_queries, save_queries
 from eval.run_summary import LABELS_UNVERIFIED, RunInfo, build_eval_run
 from eval.schemas import EVAL_SEED, ParaphraseOutput
 from tests.api_support import api_client
-from tests.eval_support import PRODUCT_A, query_result, query_row
+from tests.eval_support import PRODUCT_A, RATES, query_result, query_row
 from tests.fakes import FakeLlm
 from tests.import_support import FakeDownloader, abo_item
 
 REPLAY_SIZE = 12
 FAILED = 2
+RRF_OVERRIDE = 40
+FLOOR_OVERRIDE = 0.25
 SLICE_PAIR = 2
 INFO = RunInfo("run1", "2026-12-12", "7ae6910", "hybrid_parser", "dev", "off", None)
 
@@ -75,7 +78,7 @@ def test_eval_run_carries_models_prompts_and_degraded_total(settings: Settings) 
         query_result("q1", [PRODUCT_A], {PRODUCT_A: 1}).model_copy(update={"degraded_calls": 1}),
         query_result("q2", [PRODUCT_A], {PRODUCT_A: 1}).model_copy(update={"degraded_calls": 1}),
     ]
-    run = build_eval_run(INFO, settings, results)
+    run = build_eval_run(INFO, settings, results, RATES)
     assert run.degraded_calls == FAILED
     assert run.labels == LABELS_UNVERIFIED
     assert run.live_model == settings.live_model
@@ -89,9 +92,31 @@ def test_eval_run_carries_models_prompts_and_degraded_total(settings: Settings) 
     assert run.slices[0].slice == "attribute"
 
 
+def test_eval_run_records_tuning_constants_and_call_rates(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(hybrid, "RRF_K", 40)
+    monkeypatch.setattr(hybrid, "IMAGE_ONLY_MIN_SIMILARITY", 0.25)
+    run = build_eval_run(INFO, settings, [query_result("q1", [PRODUCT_A], {PRODUCT_A: 1})], RATES)
+    assert run.rrf_k == RRF_OVERRIDE
+    assert run.floor == FLOOR_OVERRIDE
+    assert run.judge_reasoning == settings.judge_reasoning
+    assert run.paraphrase_version == "paraphrase-v1"
+    assert run.parse_rate == RATES.parse
+    assert run.embed_rate == RATES.embed
+
+
+def test_slice_filtered_run_names_its_slices_instead_of_all(settings: Settings) -> None:
+    info = RunInfo(
+        "run1", "2026-12-12", "7ae6910", "hybrid", "dev", "off", None, slices=["image", "no_answer"]
+    )
+    results = [query_result("q1", [PRODUCT_A], {PRODUCT_A: 1}, "image")]
+    assert build_eval_run(info, settings, results, RATES).overall.slice == "image+no_answer"
+
+
 def test_parser_prompt_is_listed_only_for_the_parser_config(settings: Settings) -> None:
     info = RunInfo("run1", "2026-12-12", "7ae6910", "hybrid", "dev", "off", None)
-    run = build_eval_run(info, settings, [query_result("q1", [PRODUCT_A], {PRODUCT_A: 1})])
+    run = build_eval_run(info, settings, [query_result("q1", [PRODUCT_A], {PRODUCT_A: 1})], RATES)
     assert "parse" not in run.prompt_versions
 
 
@@ -112,10 +137,12 @@ async def test_paraphrase_returns_clean_text_and_rejects_copies(settings: Settin
         await paraphrase(llm, settings, "black metal lamp")
 
 
-async def test_only_paraphrase_rows_are_rewritten(settings: Settings, pool: asyncpg.Pool) -> None:
+async def test_only_paraphrase_rows_are_rewritten(
+    settings: Settings, pool: asyncpg.Pool, tmp_path: Path
+) -> None:
     rows = [query_row("a1"), query_row("p1", "paraphrase", query="black metal lamp")]
     async with api_client(settings, pool, scripted("dark metallic lamp")) as api:
-        rewritten = await with_paraphrases(api.deps, rows)
+        rewritten = await with_paraphrases(api.deps, rows, tmp_path / "queries.jsonl")
     assert rewritten[0] == rows[0]
     assert rewritten[1].query == "dark metallic lamp"
     assert rewritten[1].id == "p1"
@@ -133,3 +160,40 @@ async def test_image_source_downloads_once_and_rejects_unknown_ids() -> None:
     assert len(downloader.requested) == len(set(downloader.requested))
     with pytest.raises(NotFound):
         await source.load("missing")
+
+
+async def test_a_repeated_paraphrase_is_retried_once(
+    settings: Settings, pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    rows = [query_row("p1", "paraphrase", query="black metal lamp")]
+    llm = scripted("Black metal lamp", "dark metallic lamp")
+    async with api_client(settings, pool, llm) as api:
+        rewritten = await with_paraphrases(api.deps, rows, tmp_path / "queries.jsonl")
+    assert rewritten[0].query == "dark metallic lamp"
+    assert llm.calls == [PARAPHRASE_TASK, PARAPHRASE_TASK]
+
+
+async def test_a_row_that_keeps_repeating_is_skipped_not_fatal(
+    settings: Settings, pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    rows = [
+        query_row("p1", "paraphrase", query="black metal lamp"),
+        query_row("a1"),
+        query_row("p2", "paraphrase", query="white wood bed"),
+    ]
+    llm = scripted("black metal lamp", "BLACK METAL LAMP", "pale timber bed")
+    async with api_client(settings, pool, llm) as api:
+        rewritten = await with_paraphrases(api.deps, rows, tmp_path / "queries.jsonl")
+    assert rewritten[0].id == "a1"
+    assert rewritten[1].query == "pale timber bed"
+    assert len(rewritten) == SLICE_PAIR
+
+
+async def test_paraphrase_progress_is_written_after_every_row(
+    settings: Settings, pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    path = tmp_path / "queries.jsonl"
+    rows = [query_row("p1", "paraphrase", query="black metal lamp")]
+    async with api_client(settings, pool, scripted("dark metallic lamp")) as api:
+        await with_paraphrases(api.deps, rows, path)
+    assert load_queries(path)[0].query == "dark metallic lamp"

@@ -13,7 +13,9 @@ from eval.split import rows_in_split
 
 CONFIGS = get_args(SearchConfig)
 SPLITS = get_args(QuerySplit)
-PARSER_MODELS = ("luna", "terra")
+PARSER_LUNA = "luna"
+PARSER_TERRA = "terra"
+PARSER_MODELS = (PARSER_LUNA, PARSER_TERRA)
 REASONING_LEVELS = ("low", "medium")
 CACHE_MODES = ("on", "off")
 CACHE_ON = "on"
@@ -23,7 +25,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="run_eval")
     parser.add_argument("--config", choices=CONFIGS, required=True)
     parser.add_argument("--split", choices=SPLITS, required=True)
-    parser.add_argument("--parser-model", choices=PARSER_MODELS, default="luna")
+    parser.add_argument("--parser-model", choices=PARSER_MODELS, default=PARSER_LUNA)
     parser.add_argument("--parser-reasoning", choices=REASONING_LEVELS)
     parser.add_argument("--cache", choices=CACHE_MODES, default="off")
     parser.add_argument("--replay", type=int)
@@ -35,7 +37,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
 
 def tuned_settings(settings: Settings, parser_model: str, reasoning: str | None) -> Settings:
     changes: dict[str, str] = {}
-    if parser_model == "terra":
+    if parser_model == PARSER_TERRA:
         changes["live_model"] = settings.judge_model
     if reasoning is not None:
         changes["parser_reasoning"] = reasoning

@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 
@@ -11,8 +12,12 @@ KEY_JOINER = "|"
 GRADES_ADAPTER = TypeAdapter(dict[str, int])
 
 
-def grade_key(query_id: str, product_id: str, prompt_version: str, model: str) -> str:
-    return KEY_JOINER.join([query_id, product_id, prompt_version, model])
+def text_digest(query_text: str) -> str:
+    return hashlib.sha256(query_text.encode(TEXT_ENCODING)).hexdigest()
+
+
+def grade_key(query_text: str, product_id: str, prompt_version: str, model: str) -> str:
+    return KEY_JOINER.join([text_digest(query_text), product_id, prompt_version, model])
 
 
 def read_grades(path: Path) -> dict[str, int]:
@@ -35,11 +40,13 @@ class GradeCache:
         self._model = model
         self._grades = read_grades(path)
 
-    def get(self, query_id: str, product_id: str) -> int | None:
-        return self._grades.get(grade_key(query_id, product_id, self._prompt_version, self._model))
+    def get(self, query_text: str, product_id: str) -> int | None:
+        return self._grades.get(
+            grade_key(query_text, product_id, self._prompt_version, self._model)
+        )
 
-    def put(self, query_id: str, product_id: str, grade: int) -> None:
-        key = grade_key(query_id, product_id, self._prompt_version, self._model)
+    def put(self, query_text: str, product_id: str, grade: int) -> None:
+        key = grade_key(query_text, product_id, self._prompt_version, self._model)
         self._grades[key] = grade
 
     def save(self) -> None:

@@ -5,7 +5,15 @@ from app.core.logging import trace_id_var
 from app.core.repo import LlmCallRow, insert_llm_call
 from eval.aggregate import apply_costs, total_degraded
 from eval.repo import trace_costs
-from eval.runner import RunContext, build_search_request, needs_image, run_search, trace_id_for
+from eval.runner import (
+    RunContext,
+    build_search_request,
+    is_image_only,
+    needs_image,
+    run_search,
+    trace_id_for,
+    warm_up,
+)
 from tests.api_support import api_client
 from tests.eval_support import query_row
 from tests.fakes import FakeLlm
@@ -124,3 +132,40 @@ async def test_image_query_reaches_search_as_bytes(settings: Settings, pool: asy
     assert result.query_id == "q9"
     assert result.slice == "image"
     assert result.ranked
+
+
+def test_off_catalogue_no_answer_rows_search_by_image_only() -> None:
+    row = query_row("n1", "no_answer", query="Bish1 Garden Hose", image_id="offimg1")
+    assert is_image_only(row)
+    assert needs_image(row)
+    request = build_search_request(row, "hybrid", False, RUN_ID, b"bytes")
+    assert request.text is None
+    assert request.image == b"bytes"
+    text_row = query_row("n2", "no_answer", query="pink glass bed")
+    assert not is_image_only(text_row)
+    assert not needs_image(text_row)
+
+
+async def test_results_keep_scores_and_the_image_only_flag(
+    settings: Settings, pool: asyncpg.Pool
+) -> None:
+    await seed_lamps(pool)
+    async with api_client(settings, pool, FakeLlm()) as api:
+        context = RunContext(api.deps, "hybrid", False, RUN_ID)
+        row = query_row("q9", "image", query="Bish1 Oak Lamp", image_id="alt1")
+        result = await run_search(context, row, 1, make_image(IMAGE_COLOUR))
+    assert result.image_only
+    assert len(result.scores) == len(result.ranked)
+
+
+async def test_warm_up_searches_under_its_own_trace_and_leaves_no_result(
+    settings: Settings, pool: asyncpg.Pool
+) -> None:
+    await seed_lamps(pool)
+    async with api_client(settings, pool, FakeLlm()) as api:
+        await warm_up(RunContext(api.deps, "hybrid", True, RUN_ID))
+    events = await pool.fetch("select trace_id, session_id from search_events")
+    assert len(events) == 1
+    assert events[0]["trace_id"] == "eval-run1-warmup"
+    assert events[0]["session_id"] == "eval:run1"
+    assert trace_id_var.get() == ""

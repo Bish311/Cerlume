@@ -1,10 +1,16 @@
 from pathlib import Path
 
-from eval.schemas import EvalRun, MetricCi, SliceResult
+from eval.results_cells import (
+    cache_cell,
+    degraded_cell,
+    dollars,
+    models_cell,
+    prompts_cell,
+    ranking_cells,
+)
+from eval.schemas import EvalRun, SliceResult
 
 TEXT_ENCODING = "utf-8"
-MICRO_PER_USD = 1_000_000
-NO_PROVIDERS = "-"
 COLUMNS = (
     "date",
     "commit",
@@ -17,6 +23,7 @@ COLUMNS = (
     "recall@10",
     "nDCG@10",
     "MRR",
+    "judged@10",
     "abstain",
     "p50 ms",
     "p95 ms",
@@ -36,40 +43,6 @@ RESULTS_HEADER = (
 )
 
 
-def interval(metric: MetricCi) -> str:
-    return f"{metric.mean:.3f} [{metric.low:.3f}, {metric.high:.3f}]"
-
-
-def dollars(micro: int) -> str:
-    whole, rest = divmod(micro, MICRO_PER_USD)
-    return f"${whole}.{rest:06d}"
-
-
-def cache_cell(run: EvalRun) -> str:
-    if run.replay is None:
-        return run.cache
-    return f"{run.cache} replay={run.replay}"
-
-
-def degraded_cell(count: int) -> str:
-    return f"{count} DEGRADED" if count else "0"
-
-
-def models_cell(run: EvalRun) -> str:
-    providers = ",".join(run.providers) if run.providers else NO_PROVIDERS
-    return (
-        f"live={run.live_model} reasoning={run.parser_reasoning} embed={run.embed_model} "
-        f"judge={run.judge_model} providers={providers}"
-    )
-
-
-def prompts_cell(run: EvalRun) -> str:
-    parts: list[str] = []
-    for name, version in run.prompt_versions.items():
-        parts.append(f"{name}={version}")
-    return " ".join(parts)
-
-
 def format_row(run: EvalRun, result: SliceResult) -> str:
     cells = [
         run.date,
@@ -80,14 +53,12 @@ def format_row(run: EvalRun, result: SliceResult) -> str:
         result.slice,
         str(result.queries),
         str(result.scored),
-        interval(result.recall),
-        interval(result.ndcg),
-        interval(result.mrr),
+        *ranking_cells(result),
         f"{result.abstain_rate:.3f}",
         f"{result.p50_ms:.1f}",
         f"{result.p95_ms:.1f}",
         dollars(result.cost_per_1k_microusd),
-        degraded_cell(run.degraded_calls),
+        degraded_cell(run),
         models_cell(run),
         prompts_cell(run),
         run.labels,

@@ -1,3 +1,4 @@
+import hashlib
 from pathlib import Path
 
 import pytest
@@ -79,29 +80,40 @@ def test_pooling_unions_top_ten_of_every_config_once() -> None:
 
 
 def test_grade_key_joins_all_parts() -> None:
-    assert grade_key("q1", PRODUCT_A, VERSION, MODEL) == f"q1|{PRODUCT_A}|{VERSION}|{MODEL}"
+    digest = hashlib.sha256(b"black lamp").hexdigest()
+    assert grade_key("black lamp", PRODUCT_A, VERSION, MODEL) == (
+        f"{digest}|{PRODUCT_A}|{VERSION}|{MODEL}"
+    )
 
 
 def test_grade_cache_round_trips_and_leaves_no_partial_file(tmp_path: Path) -> None:
     path = tmp_path / "data" / "grades.json"
     cache = GradeCache(path, VERSION, MODEL)
-    assert cache.get("q1", PRODUCT_A) is None
-    cache.put("q1", PRODUCT_A, 2)
-    cache.put("q1", PRODUCT_B, 0)
+    assert cache.get("black lamp", PRODUCT_A) is None
+    cache.put("black lamp", PRODUCT_A, 2)
+    cache.put("black lamp", PRODUCT_B, 0)
     cache.save()
     reloaded = GradeCache(path, VERSION, MODEL)
-    assert reloaded.get("q1", PRODUCT_A) == TOP_GRADE
-    assert reloaded.get("q1", PRODUCT_B) == 0
+    assert reloaded.get("black lamp", PRODUCT_A) == TOP_GRADE
+    assert reloaded.get("black lamp", PRODUCT_B) == 0
     assert len(list(path.parent.iterdir())) == 1
 
 
 def test_grade_cache_misses_when_version_or_model_changes(tmp_path: Path) -> None:
     path = tmp_path / "grades.json"
     cache = GradeCache(path, VERSION, MODEL)
-    cache.put("q1", PRODUCT_A, 1)
+    cache.put("black lamp", PRODUCT_A, 1)
     cache.save()
-    assert GradeCache(path, "judge-v2", MODEL).get("q1", PRODUCT_A) is None
-    assert GradeCache(path, VERSION, "other-model").get("q1", PRODUCT_A) is None
+    assert GradeCache(path, "judge-v2", MODEL).get("black lamp", PRODUCT_A) is None
+    assert GradeCache(path, VERSION, "other-model").get("black lamp", PRODUCT_A) is None
+
+
+def test_grade_cache_misses_when_the_query_text_changes(tmp_path: Path) -> None:
+    path = tmp_path / "grades.json"
+    cache = GradeCache(path, VERSION, MODEL)
+    cache.put("black lamp", PRODUCT_A, 1)
+    assert cache.get("black lamp", PRODUCT_A) == 1
+    assert cache.get("white lamp", PRODUCT_A) is None
 
 
 def test_read_grades_rejects_bad_files(tmp_path: Path) -> None:
@@ -118,7 +130,7 @@ def test_read_grades_rejects_bad_files(tmp_path: Path) -> None:
 def test_queries_round_trip_and_reject_bad_lines(tmp_path: Path) -> None:
     path = tmp_path / "queries.jsonl"
     rows = [
-        query_row("q1", relevant={PRODUCT_A: 2}),
+        query_row("black lamp", relevant={PRODUCT_A: 2}),
         query_row("q2", "image", image_product_id=PRODUCT_C, image_id="img1"),
     ]
     save_queries(path, rows)

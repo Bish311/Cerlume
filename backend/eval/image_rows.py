@@ -1,6 +1,6 @@
 import random
 
-from eval.schemas import AboProduct, QueryRow
+from eval.schemas import SLICE_IMAGE, SLICE_IMAGE_TEXT, AboProduct, QueryRow
 from eval.templates import attribute_text, combo_of, graded, make_row, take_products
 
 
@@ -21,10 +21,10 @@ def image_rows(
 ) -> list[QueryRow]:
     rng = random.Random(seed)
     rows: list[QueryRow] = []
-    for index, product in enumerate(take_products(with_alt(products, alt_ids), count, "image")):
+    for index, product in enumerate(take_products(with_alt(products, alt_ids), count, SLICE_IMAGE)):
         rows.append(
             make_row(
-                "image",
+                SLICE_IMAGE,
                 index,
                 product.title,
                 graded([product]),
@@ -44,13 +44,13 @@ def image_text_rows(
         if combo_of(product) is not None:
             with_combo.append(product)
     rows: list[QueryRow] = []
-    for index, product in enumerate(take_products(with_combo, count, "image_text")):
+    for index, product in enumerate(take_products(with_combo, count, SLICE_IMAGE_TEXT)):
         combo = combo_of(product)
         if combo is None:
             continue
         rows.append(
             make_row(
-                "image_text",
+                SLICE_IMAGE_TEXT,
                 index,
                 attribute_text(combo),
                 graded([product]),

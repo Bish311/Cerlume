@@ -1,10 +1,24 @@
 import pytest
 
 from app.core.errors import EvalFailure
-from eval.planner import SLICE_WEIGHTS, WEIGHT_TOTAL, plan_queries, slice_counts
+from eval.planner import (
+    NO_ANSWER_IMAGE_COUNT,
+    SLICE_WEIGHTS,
+    WEIGHT_TOTAL,
+    Catalog,
+    plan_queries,
+    slice_counts,
+)
 from eval.schemas import SLICES, AboProduct, QueryRow
-from scripts.abo_alt_images import alt_image_ids
-from tests.eval_support import COLOURS, MATERIALS, abo_products, alt_images, product_combos
+from scripts.abo_alt_images import OffCatalogImage, alt_image_ids, offcatalog_images
+from tests.eval_support import (
+    COLOURS,
+    MATERIALS,
+    abo_products,
+    alt_images,
+    off_catalog_images,
+    product_combos,
+)
 
 SEED = 11
 OTHER_SEED = 12
@@ -14,9 +28,14 @@ PRICE_STEP_CENTS = 1000
 TOP_GRADE = 2
 
 
+def catalog_for(products: list[AboProduct], off: list[OffCatalogImage] | None = None) -> Catalog:
+    images = off_catalog_images() if off is None else off
+    return Catalog(products, product_combos(products), alt_images(products), images)
+
+
 def planned(total: int = TOTAL, seed: int = SEED) -> list[QueryRow]:
     products = abo_products()
-    return plan_queries(products, product_combos(products), alt_images(products), total, seed)
+    return plan_queries(catalog_for(products), total, seed)
 
 
 def rows_of(rows: list[QueryRow], name: str) -> list[QueryRow]:
@@ -37,11 +56,12 @@ def test_plan_builds_every_slice_with_unique_ids() -> None:
     rows = planned()
     counts = slice_counts(TOTAL)
     for name in SLICES:
-        assert len(rows_of(rows, name)) == counts[name]
+        extra = NO_ANSWER_IMAGE_COUNT if name == "no_answer" else 0
+        assert len(rows_of(rows, name)) == counts[name] + extra
     ids: set[str] = set()
     for row in rows:
         ids.add(row.id)
-    assert len(ids) == TOTAL
+    assert len(ids) == TOTAL + NO_ANSWER_IMAGE_COUNT
 
 
 def test_plan_is_deterministic_and_seed_sensitive() -> None:
@@ -86,6 +106,8 @@ def test_no_answer_rows_match_no_existing_combination() -> None:
     products = abo_products()
     existing = product_combos(products)
     for row in rows_of(planned(), "no_answer"):
+        if row.image_id is not None:
+            continue
         colour, material, category = row.query.split(" ", 2)
         assert (category.replace(" ", "-"), colour, material) not in existing
         assert row.relevant == {}
@@ -94,7 +116,7 @@ def test_no_answer_rows_match_no_existing_combination() -> None:
 def test_plan_fails_early_when_a_slice_cannot_be_filled() -> None:
     products = abo_products()[:10]
     with pytest.raises(EvalFailure):
-        plan_queries(products, product_combos(products), alt_images(products), TOTAL, SEED)
+        plan_queries(catalog_for(products), TOTAL, SEED)
 
 
 def test_no_answer_needs_enough_absent_combinations() -> None:
@@ -105,7 +127,9 @@ def test_no_answer_needs_enough_absent_combinations() -> None:
             for material in ("wood", "metal", "fabric", "leather"):
                 everything.add((category, colour, material))
     with pytest.raises(EvalFailure):
-        plan_queries(products, everything, alt_images(products), TOTAL, SEED)
+        plan_queries(
+            Catalog(products, everything, alt_images(products), off_catalog_images()), TOTAL, SEED
+        )
 
 
 def test_alt_image_ids_exclude_the_main_image_and_stop_when_done() -> None:
@@ -118,3 +142,49 @@ def test_alt_image_ids_exclude_the_main_image_and_stop_when_done() -> None:
     ]
     found = alt_image_ids(lines, {"A1", "B2"})
     assert found == {"A1": ["x1", "x2"], "B2": []}
+
+
+def test_off_catalogue_image_rows_have_no_product_and_no_relevant_items() -> None:
+    rows: list[QueryRow] = []
+    for row in rows_of(planned(), "no_answer"):
+        if row.image_id is not None:
+            rows.append(row)
+    assert len(rows) == NO_ANSWER_IMAGE_COUNT
+    for row in rows:
+        assert row.image_product_id is None
+        assert row.relevant == {}
+        assert row.image_id is not None
+        assert row.image_id.startswith("offimg")
+
+
+def test_too_few_off_catalogue_images_fail_early() -> None:
+    products = abo_products()
+    with pytest.raises(EvalFailure):
+        plan_queries(catalog_for(products, off_catalog_images()[:1]), TOTAL, SEED)
+
+
+def listing(item_id: str, kind: str, image: str | None) -> str:
+    image_part = "" if image is None else f', "main_image_id": "{image}"'
+    return (
+        f'{{"item_id": "{item_id}", "product_type": [{{"value": "{kind}"}}], '
+        f'"item_name": [{{"language_tag": "en_US", "value": "Bish {item_id}"}}]{image_part}}}'
+    )
+
+
+def test_off_catalogue_images_skip_target_types_and_unknown_images() -> None:
+    lines = [
+        listing("T1", "CHAIR", "t1img"),
+        listing("O1", "GARDEN_HOSE", "o1img"),
+        listing("O2", "BOOT", "o2img"),
+        listing("O3", "BOOT", None),
+        listing("O4", "BOOT", "missing"),
+        "not json",
+    ]
+    index = {"t1img": "a/t1", "o1img": "a/o1", "o2img": "a/o2"}
+    found = offcatalog_images(lines, index, 5)
+    found_ids: list[str] = []
+    for item in found:
+        found_ids.append(item.item_id)
+    assert sorted(found_ids) == ["O1", "O2"]
+    assert offcatalog_images(lines, index, 1) == offcatalog_images(list(reversed(lines)), index, 1)
+    assert found[0].title.startswith("Bish ")

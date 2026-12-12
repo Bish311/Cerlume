@@ -14,6 +14,17 @@ def is_scored(result: QueryResult) -> bool:
     return max(result.relevant.values(), default=0) >= MIN_RELEVANT_GRADE
 
 
+def judged_share(result: QueryResult) -> float:
+    top = result.ranked[:RESULT_K]
+    if not top:
+        return 0.0
+    known = 0
+    for product_id in top:
+        if product_id in result.relevant:
+            known += 1
+    return known / len(top)
+
+
 def ci_of(values: list[float]) -> MetricCi:
     if not values:
         return EMPTY_CI
@@ -52,6 +63,7 @@ def summarize(name: str, results: list[QueryResult]) -> SliceResult:
     recalls: list[float] = []
     ndcgs: list[float] = []
     mrrs: list[float] = []
+    judged: list[float] = []
     latencies: list[float] = []
     costs: list[int] = []
     empty = 0
@@ -64,6 +76,7 @@ def summarize(name: str, results: list[QueryResult]) -> SliceResult:
             recalls.append(recall_at_k(result.ranked, result.relevant, RESULT_K))
             ndcgs.append(ndcg_at_k(result.ranked, result.relevant, RESULT_K))
             mrrs.append(mrr(result.ranked, result.relevant))
+            judged.append(judged_share(result))
     return SliceResult(
         slice=name,
         queries=len(results),
@@ -71,6 +84,7 @@ def summarize(name: str, results: list[QueryResult]) -> SliceResult:
         recall=ci_of(recalls),
         ndcg=ci_of(ndcgs),
         mrr=ci_of(mrrs),
+        judged=sum(judged) / len(judged) if judged else 0.0,
         abstain_rate=empty / len(results),
         p50_ms=percentile(latencies, MEDIAN),
         p95_ms=percentile(latencies, TAIL),
@@ -78,7 +92,9 @@ def summarize(name: str, results: list[QueryResult]) -> SliceResult:
     )
 
 
-def summarize_run(results: list[QueryResult]) -> tuple[SliceResult, list[SliceResult]]:
+def summarize_run(
+    results: list[QueryResult], label: str = ALL_LABEL
+) -> tuple[SliceResult, list[SliceResult]]:
     by_slice: dict[str, list[QueryResult]] = {}
     for result in results:
         by_slice.setdefault(result.slice, []).append(result)
@@ -86,4 +102,4 @@ def summarize_run(results: list[QueryResult]) -> tuple[SliceResult, list[SliceRe
     for name in SLICES:
         if name in by_slice:
             parts.append(summarize(name, by_slice[name]))
-    return summarize(ALL_LABEL, results), parts
+    return summarize(label, results), parts

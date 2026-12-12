@@ -1,5 +1,6 @@
 from typing import Any
 
+import asyncpg
 from pydantic import BaseModel
 
 from app.catalog.schemas import Product
@@ -7,6 +8,8 @@ from app.core.errors import CerlumeError
 from app.core.llm_types import JsonRequest
 from eval.schemas import (
     AboProduct,
+    CallRate,
+    CallRates,
     EvalRun,
     JudgeGrade,
     JudgeOutput,
@@ -15,7 +18,9 @@ from eval.schemas import (
     QueryRow,
     SliceResult,
 )
+from scripts.abo_alt_images import OffCatalogImage
 from tests.fakes import FakeLlm
+from tests.search_support import seed_lamps
 
 DAY = "2026-12-12"
 COMMIT = "7ae6910"
@@ -40,6 +45,7 @@ def slice_result(name: str, cost: int = 800_000) -> SliceResult:
         recall=metric(0.812, 0.7, 0.9),
         ndcg=metric(0.7, 0.6, 0.8),
         mrr=metric(0.6, 0.5, 0.7),
+        judged=0.95,
         abstain_rate=0.1,
         p50_ms=120.0,
         p95_ms=340.5,
@@ -60,13 +66,25 @@ def eval_run(degraded: int = 0) -> EvalRun:
         parser_reasoning="low",
         embed_model=EMBED_MODEL,
         judge_model=JUDGE_MODEL,
+        judge_reasoning="medium",
         providers=[],
+        rrf_k=60,
+        floor=0.0,
+        paraphrase_version="paraphrase-v1",
+        parse_rate=CallRate(failed=0, total=38),
+        embed_rate=CallRate(failed=0, total=50),
         prompt_versions={"parse": "parse-v1", "judge": "judge-v1"},
         labels=LABELS,
         degraded_calls=degraded,
         overall=slice_result("all"),
         slices=[slice_result("attribute", 12_345)],
     )
+
+
+RATES = CallRates(
+    parse=CallRate(failed=0, total=38),
+    embed=CallRate(failed=0, total=50),
+)
 
 
 def query_result(
@@ -100,6 +118,7 @@ MATERIALS = ("wood", "metal", "fabric", "leather")
 SKIP_EVERY = 8
 BRAND_COUNT = 24
 PRODUCT_TOTAL = 80
+OFF_CATALOG_TOTAL = 9
 
 
 def abo_products() -> list[AboProduct]:
@@ -130,6 +149,15 @@ def alt_images(products: list[AboProduct]) -> dict[str, list[str]]:
             f"{product.source_id}-alt-b",
         ]
     return alternatives
+
+
+def off_catalog_images() -> list[OffCatalogImage]:
+    images: list[OffCatalogImage] = []
+    for index in range(OFF_CATALOG_TOTAL):
+        images.append(
+            OffCatalogImage(f"B0Off{index}", f"offimg{index}", f"Bish{index} Garden Hose")
+        )
+    return images
 
 
 def product_combos(products: list[AboProduct]) -> set[tuple[str, str, str]]:
@@ -176,6 +204,13 @@ class RecordingLlm(FakeLlm):
 
 def judged(*pairs: tuple[str, int]) -> JudgeOutput:
     grades: list[JudgeGrade] = []
-    for product_id, grade in pairs:
-        grades.append(JudgeGrade(product_id=product_id, grade=grade))
+    for candidate, grade in pairs:
+        grades.append(JudgeGrade(candidate=candidate, grade=grade))
     return JudgeOutput(grades=grades)
+
+
+async def lamp_ids(pool: asyncpg.Pool) -> list[str]:
+    ids: list[str] = []
+    for item in await seed_lamps(pool):
+        ids.append(str(item))
+    return ids

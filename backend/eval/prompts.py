@@ -7,13 +7,13 @@ QUERY_OPEN = "<search_query>"
 QUERY_CLOSE = "</search_query>"
 CANDIDATES_OPEN = "<candidates>"
 CANDIDATES_CLOSE = "</candidates>"
-DESCRIPTION_CHARS = 200
+ALIAS_PREFIX = "c"
 CENTS_PER_DOLLAR = 100
 ABSENT = "none"
 
 JUDGE_SYSTEM_PROMPT = (
     "You grade how well catalogue products answer one shopper search. "
-    "Return one grade for every candidate, using each candidate id exactly as given. "
+    "Return one grade for every candidate, using each candidate id (c1, c2, ...) exactly as given. "
     "Grade 2: the product matches everything the search asks for, including category, "
     "colour, material, brand and any price limit. "
     "Grade 1: the product is the right kind of item but misses one stated attribute, or is "
@@ -44,17 +44,19 @@ def field(value: str | None) -> str:
     return escape_text(value) if value else ABSENT
 
 
-def candidate_block(product: Product) -> str:
-    description = (product.description or "")[:DESCRIPTION_CHARS]
+def candidate_alias(position: int) -> str:
+    return f"{ALIAS_PREFIX}{position}"
+
+
+def candidate_block(alias: str, product: Product) -> str:
     lines = [
-        f'<candidate id="{escape_text(str(product.id))}">',
+        f'<candidate id="{alias}">',
         f"title: {escape_text(product.title)}",
         f"brand: {field(product.brand)}",
         f"category: {field(product.category)}",
         f"colour: {field(product.colour)}",
         f"material: {field(product.material)}",
         f"price: {money(product.price_cents)}",
-        f"description: {field(description)}",
         "</candidate>",
     ]
     return "\n".join(lines)
@@ -62,8 +64,8 @@ def candidate_block(product: Product) -> str:
 
 def build_judge_messages(query_text: str, products: list[Product]) -> list[dict[str, object]]:
     blocks = [QUERY_OPEN, escape_text(query_text), QUERY_CLOSE, CANDIDATES_OPEN]
-    for product in products:
-        blocks.append(candidate_block(product))
+    for position, product in enumerate(products, start=1):
+        blocks.append(candidate_block(candidate_alias(position), product))
     blocks.append(CANDIDATES_CLOSE)
     return [
         {"role": "system", "content": JUDGE_SYSTEM_PROMPT},

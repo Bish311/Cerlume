@@ -78,3 +78,17 @@ def test_apply_costs_attaches_trace_costs_and_failures() -> None:
 def test_summarize_rejects_a_slice_without_results() -> None:
     with pytest.raises(InvalidMetricInput):
         summarize("attribute", [])
+
+
+def test_judged_share_counts_grade_zero_entries_as_judged() -> None:
+    results = [
+        query_result("q1", [PRODUCT_A, PRODUCT_B, PRODUCT_C], {PRODUCT_A: 2, PRODUCT_B: 0}),
+        query_result("q2", [PRODUCT_A], {PRODUCT_A: 1}),
+        query_result("q3", [PRODUCT_A], {}),
+    ]
+    summary = summarize("attribute", results)
+    assert summary.judged == pytest.approx((2 / 3 + 1.0) / 2)
+
+
+def test_judged_share_is_zero_without_scored_queries() -> None:
+    assert summarize("no_answer", [query_result("q1", [PRODUCT_A], {})]).judged == 0.0

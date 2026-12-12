@@ -5,7 +5,7 @@ from app.core.config import Settings
 from app.core.errors import EvalFailure, LlmOutputInvalid, LlmTimeout
 from app.core.llm_types import JsonRequest, LlmClient
 from app.core.logging import get_logger
-from eval.prompts import JUDGE_PROMPT_VERSION, build_judge_messages
+from eval.prompts import JUDGE_PROMPT_VERSION, build_judge_messages, candidate_alias
 from eval.schemas import JUDGE_JSON_SCHEMA, JudgeOutput
 
 PROMPT_VERSION = JUDGE_PROMPT_VERSION
@@ -40,27 +40,31 @@ def build_request(
     )
 
 
-def accept_grades(output: JudgeOutput, asked: list[str]) -> dict[str, int]:
-    wanted = set(asked)
+def alias_map(products: list[Product]) -> dict[str, str]:
+    aliases: dict[str, str] = {}
+    for position, product in enumerate(products, start=1):
+        aliases[candidate_alias(position)] = str(product.id)
+    return aliases
+
+
+def accept_grades(output: JudgeOutput, aliases: dict[str, str]) -> dict[str, int]:
     accepted: dict[str, int] = {}
     for item in output.grades:
-        if item.product_id in wanted and item.product_id not in accepted:
-            accepted[item.product_id] = item.grade
+        product_id = aliases.get(item.candidate)
+        if product_id is not None and product_id not in accepted:
+            accepted[product_id] = item.grade
     return accepted
 
 
 async def grade_batch(
     llm: LlmClient, settings: Settings, query_text: str, products: list[Product]
 ) -> dict[str, int]:
-    asked: list[str] = []
-    for product in products:
-        asked.append(str(product.id))
     try:
         output = await llm.complete_json(build_request(settings, query_text, products))
     except JUDGE_ERRORS as error:
         logger.warning("judge batch of %d failed: %s", len(products), type(error).__name__)
         return {}
-    return accept_grades(output, asked)
+    return accept_grades(output, alias_map(products))
 
 
 def unresolved(products: list[Product], grades: dict[str, int]) -> list[Product]:
