@@ -6,8 +6,9 @@ import pytest
 from PIL import Image
 
 from app.catalog.repo import get_product
-from app.catalog.schemas import MAX_INT4
-from app.catalog.service import DEMO_PRODUCT_CAP
+from app.catalog.schemas import MAX_INT4, ProductPatch
+from app.catalog.service import DEMO_PRODUCT_CAP, patch_events
+from app.core.auth import AuthUser
 from app.core.config import Settings
 from app.core.errors import LlmOutputInvalid, LlmTimeout, NotFound, StorageFailure
 from app.core.repo import LlmCallRow, insert_llm_call
@@ -58,6 +59,7 @@ STORED_KEY = "catalog/bish1-table.webp"
 NEW_PRICE = 4500
 NEW_STOCK = 9
 NEW_TITLE = "Bishwayan2 Oak Side Table"
+NEW_BRAND = "Bish1 Joinery"
 NEW_DETAILS = "Two drawers"
 TOO_LONG_TITLE = "x" * 201
 OVER_PAGE_SIZE = 101
@@ -316,6 +318,24 @@ async def test_text_patch_streams_edit_and_updates_row(
         NEW_DETAILS,
         NEW_PRICE,
     )
+
+
+async def test_text_edits_from_the_same_stale_copy_both_survive(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    async with api_client(settings, pool, FakeLlm()) as api:
+        product_id = await seed_stored(api, ADMIN_ID, pool)
+        admin = AuthUser(id=ADMIN_ID, role="admin")
+        stale_brand_edit = await patch_events(
+            api.deps, admin, product_id, ProductPatch(brand=NEW_BRAND)
+        )
+        title_edit = await patch_events(api.deps, admin, product_id, ProductPatch(title=NEW_TITLE))
+        async for _ in title_edit:
+            pass
+        async for _ in stale_brand_edit:
+            pass
+    product = await get_product(pool, product_id)
+    assert (product.title, product.brand) == (NEW_TITLE, NEW_BRAND)
 
 
 async def test_admin_can_patch_anything(

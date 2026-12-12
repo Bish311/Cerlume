@@ -30,7 +30,7 @@ DEMO_PRODUCT_CAP = 20
 FOREIGN_MESSAGE = "demo accounts can only change their own products"
 CAP_MESSAGE = f"demo accounts can create at most {DEMO_PRODUCT_CAP} products"
 FALLBACK_SOURCE: ProductSource = "upload"
-TEXT_KNOWN_FIELDS = ("details", "description")
+TEXT_KNOWN_FIELDS = ("title", "brand", "details", "description")
 INVALID_EDIT_MESSAGE = "stored product values are not valid for editing"
 
 logger = get_logger(__name__)
@@ -71,8 +71,8 @@ def edit_input(product: Product, patch: ProductPatch) -> IngestInput:
             known[name] = value
     try:
         return IngestInput(
-            title=patch.title or product.title,
-            brand=product.brand if patch.brand is None else patch.brand,
+            title=product.title,
+            brand=product.brand,
             price_cents=product.price_cents,
             inventory_count=product.inventory_count,
             source=product.source or FALLBACK_SOURCE,

@@ -21,7 +21,9 @@ def require_product_id(data: IngestInput) -> UUID:
     return data.product_id
 
 
-async def load_stored(deps: AppDeps, data: IngestInput) -> tuple[Attributes, bytes]:
+async def load_stored(
+    deps: AppDeps, data: IngestInput
+) -> tuple[str, str | None, Attributes, bytes]:
     product_id = require_product_id(data)
     product = await get_product(deps.pool, product_id)
     image = await deps.storage.get(await get_image_key(deps.pool, product_id))
@@ -34,16 +36,19 @@ async def load_stored(deps: AppDeps, data: IngestInput) -> tuple[Attributes, byt
         details=data.known.get("details", product.details or ""),
         description=data.known.get("description", product.description or ""),
     )
-    return attributes, image
+    title = data.known.get("title", product.title)
+    brand = data.known.get("brand", product.brand)
+    return title, brand, attributes, image
 
 
 async def embed(state: IngestState) -> NodeUpdate:
     emit("embed", "running")
     deps = current_deps()
+    title, brand = state.data.title, state.data.brand
     attributes, image = state.attributes, state.full_webp
     if state.mode == "edit_text":
-        attributes, image = await load_stored(deps, state.data)
-    text = build_embed_text(state.data.title, state.data.brand, attributes)
+        title, brand, attributes, image = await load_stored(deps, state.data)
+    text = build_embed_text(title, brand, attributes)
     vector = await deps.llm.embed(text, image)
     emit("embed", "done")
     return {"attributes": attributes, "embedding": vector}
@@ -78,11 +83,12 @@ async def create_row(deps: AppDeps, state: IngestState) -> UUID:
 
 async def edit_row(deps: AppDeps, state: IngestState) -> UUID:
     product_id = require_product_id(state.data)
+    known = state.data.known
     update = TextUpdate(
-        title=state.data.title,
-        brand=state.data.brand,
-        details=state.attributes.details,
-        description=state.attributes.description,
+        title=known.get("title"),
+        brand=known.get("brand"),
+        details=known.get("details"),
+        description=known.get("description"),
         embedding=state.embedding,
     )
     await update_text(deps.pool, product_id, update)

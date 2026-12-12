@@ -64,10 +64,10 @@ class NewProduct(BaseModel):
 
 
 class TextUpdate(BaseModel):
-    title: str
+    title: str | None
     brand: str | None
-    details: str
-    description: str
+    details: str | None
+    description: str | None
     embedding: list[float]
 
 
