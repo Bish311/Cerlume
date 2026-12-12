@@ -107,3 +107,13 @@ class InvalidSearchRequest(CerlumeError):
 class InvalidMetricInput(CerlumeError):
     status_code = 422
     code = "invalid_metric_input"
+
+
+class EvalFailure(CerlumeError):
+    status_code = 500
+    code = "eval_failure"
+
+
+class CacheFlushFailure(CerlumeError):
+    status_code = 503
+    code = "cache_flush_failure"

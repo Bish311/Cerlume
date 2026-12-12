@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     embed_model: str = "google/gemini-embedding-2"
     embed_dim: int = 1024
     parser_reasoning: Literal["low", "medium"] = "low"
+    judge_reasoning: Literal["low", "medium"] = "medium"
     enrich_reasoning: Literal["low", "medium"] = "medium"
     chat_reasoning: Literal["low", "medium"] = "low"
     provider_order: Annotated[list[str], NoDecode] = Field(default_factory=list)

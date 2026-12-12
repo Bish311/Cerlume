@@ -1,0 +1,84 @@
+from pathlib import Path
+
+import asyncpg
+
+from app.core.config import Settings
+from app.core.deps import AppDeps
+from eval.grade_cache import GradeCache
+from eval.judge import JUDGE_TASK, PROMPT_VERSION
+from eval.labeler import judge_text, label_pool, merge_relevant, product_facts
+from tests.api_support import api_client
+from tests.eval_support import (
+    PRODUCT_A,
+    PRODUCT_B,
+    PRODUCT_C,
+    RecordingLlm,
+    catalog_product,
+    judged,
+    query_row,
+)
+
+MODEL = "test/judge"
+
+
+def test_merge_keeps_judge_grades_and_falls_back_to_seeds_for_ungraded() -> None:
+    merged = merge_relevant(
+        [PRODUCT_A, PRODUCT_B, PRODUCT_C],
+        {PRODUCT_A: 0, PRODUCT_B: 1},
+        {PRODUCT_A: 2, PRODUCT_C: 2},
+    )
+    assert merged == {PRODUCT_A: 0, PRODUCT_B: 1, PRODUCT_C: 2}
+
+
+def test_merge_drops_ungraded_products_without_a_seed() -> None:
+    assert merge_relevant([PRODUCT_A, PRODUCT_B], {PRODUCT_A: 1}, {}) == {PRODUCT_A: 1}
+
+
+def test_text_queries_are_judged_as_written() -> None:
+    row = query_row("q1", query="black metal lamp")
+    assert judge_text(row, None) == "black metal lamp"
+
+
+def test_image_queries_are_judged_against_the_source_product_facts() -> None:
+    source = catalog_product(PRODUCT_A, "Bish1 Oak Lamp")
+    image = query_row("q2", "image", query="Bish1 Oak Lamp", image_product_id=PRODUCT_A)
+    both = query_row("q3", "image_text", query="black lamp", image_product_id=PRODUCT_A)
+    assert judge_text(image, source).startswith("a photo of this product: Bish1 Oak Lamp")
+    assert judge_text(both, source).startswith("black lamp, shown with a photo of")
+    assert product_facts(source) == "Bish1 Oak Lamp; Bishwayan2 Works; lamp; black; metal"
+
+
+async def labelled(
+    deps: AppDeps, cache: GradeCache, llm: RecordingLlm
+) -> tuple[dict[str, int], list[str]]:
+    deps = AppDeps(deps.pool, llm, deps.storage, deps.settings, deps.limiter, deps.cache)
+    products = [catalog_product(PRODUCT_A), catalog_product(PRODUCT_B)]
+    result = await label_pool(deps, cache, query_row("q1"), "lamp", products)
+    return result.grades, result.missing
+
+
+async def test_cached_grades_are_not_judged_again_and_new_ones_are_saved(
+    settings: Settings, pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    path = tmp_path / "grades.json"
+    async with api_client(settings, pool, RecordingLlm({})) as api:
+        first = RecordingLlm({JUDGE_TASK: [judged((PRODUCT_A, 2), (PRODUCT_B, 1))]})
+        cache = GradeCache(path, PROMPT_VERSION, settings.judge_model)
+        assert await labelled(api.deps, cache, first) == ({PRODUCT_A: 2, PRODUCT_B: 1}, [])
+        second = RecordingLlm({})
+        reloaded = GradeCache(path, PROMPT_VERSION, settings.judge_model)
+        assert await labelled(api.deps, reloaded, second) == ({PRODUCT_A: 2, PRODUCT_B: 1}, [])
+        assert second.requests == []
+
+
+async def test_only_uncached_pairs_are_sent_to_the_judge(
+    settings: Settings, pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    cache = GradeCache(tmp_path / "grades.json", PROMPT_VERSION, settings.judge_model)
+    cache.put("q1", PRODUCT_A, 2)
+    async with api_client(settings, pool, RecordingLlm({})) as api:
+        llm = RecordingLlm({JUDGE_TASK: [judged((PRODUCT_B, 0))]})
+        grades, missing = await labelled(api.deps, cache, llm)
+    assert grades == {PRODUCT_A: 2, PRODUCT_B: 0}
+    assert missing == []
+    assert PRODUCT_A not in str(llm.requests[0].messages[1]["content"])

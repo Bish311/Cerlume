@@ -1,0 +1,123 @@
+from pathlib import Path
+
+import asyncpg
+import pytest
+
+from app.core.config import Settings
+from app.core.errors import EvalFailure, NotFound
+from app.core.llm import EMBED_PROMPT_VERSION
+from eval.build_queries import DEFAULT_TOTAL, with_paraphrases
+from eval.build_queries import parse_args as parse_build_args
+from eval.cli_args import choose_rows, parse_args, tuned_settings
+from eval.images import open_image_source
+from eval.paraphrase import PARAPHRASE_TASK, build_request, paraphrase
+from eval.queries_io import save_queries
+from eval.run_summary import LABELS_UNVERIFIED, RunInfo, build_eval_run
+from eval.schemas import EVAL_SEED, ParaphraseOutput
+from tests.api_support import api_client
+from tests.eval_support import PRODUCT_A, query_result, query_row
+from tests.fakes import FakeLlm
+from tests.import_support import FakeDownloader, abo_item
+
+REPLAY_SIZE = 12
+FAILED = 2
+INFO = RunInfo("run1", "2026-12-12", "7ae6910", "hybrid_parser", "dev", "off", None)
+
+
+def scripted(*texts: str) -> FakeLlm:
+    outputs: list[ParaphraseOutput] = []
+    for text in texts:
+        outputs.append(ParaphraseOutput(text=text))
+    return FakeLlm(json_responses={PARAPHRASE_TASK: list(outputs)})
+
+
+def test_run_arguments_parse_choices_and_defaults() -> None:
+    args = parse_args(["--config", "hybrid", "--split", "test"])
+    assert args.cache == "off"
+    assert args.parser_model == "luna"
+    assert args.replay is None
+    with pytest.raises(SystemExit):
+        parse_args(["--config", "rerank", "--split", "test"])
+
+
+def test_terra_parser_baseline_swaps_the_live_model(settings: Settings) -> None:
+    tuned = tuned_settings(settings, "terra", "medium")
+    assert tuned.live_model == settings.judge_model
+    assert tuned.parser_reasoning == "medium"
+    assert tuned_settings(settings, "luna", None) == settings
+
+
+def test_choose_rows_filters_the_split_and_replays_with_repeats(tmp_path: Path) -> None:
+    path = tmp_path / "queries.jsonl"
+    rows = [query_row("q1"), query_row("q2", split="test"), query_row("q3")]
+    save_queries(path, rows)
+    assert choose_rows(path, "dev", None) == [rows[0], rows[2]]
+    replayed = choose_rows(path, "dev", REPLAY_SIZE)
+    assert replayed == choose_rows(path, "dev", REPLAY_SIZE)
+    assert len(replayed) == REPLAY_SIZE
+    assert EVAL_SEED
+
+
+def test_eval_run_carries_models_prompts_and_degraded_total(settings: Settings) -> None:
+    results = [
+        query_result("q1", [PRODUCT_A], {PRODUCT_A: 1}).model_copy(update={"degraded_calls": 1}),
+        query_result("q2", [PRODUCT_A], {PRODUCT_A: 1}).model_copy(update={"degraded_calls": 1}),
+    ]
+    run = build_eval_run(INFO, settings, results)
+    assert run.degraded_calls == FAILED
+    assert run.labels == LABELS_UNVERIFIED
+    assert run.live_model == settings.live_model
+    assert run.judge_model == settings.judge_model
+    assert run.prompt_versions == {
+        "embed": EMBED_PROMPT_VERSION,
+        "judge": "judge-v1",
+        "parse": "parse-v1",
+    }
+    assert run.overall.slice == "all"
+    assert run.slices[0].slice == "attribute"
+
+
+def test_parser_prompt_is_listed_only_for_the_parser_config(settings: Settings) -> None:
+    info = RunInfo("run1", "2026-12-12", "7ae6910", "hybrid", "dev", "off", None)
+    run = build_eval_run(info, settings, [query_result("q1", [PRODUCT_A], {PRODUCT_A: 1})])
+    assert "parse" not in run.prompt_versions
+
+
+def test_paraphrase_request_uses_luna_low_with_the_strict_schema(settings: Settings) -> None:
+    request = build_request(settings, "black metal lamp")
+    assert request.task == PARAPHRASE_TASK == "eval_paraphrase"
+    assert request.model == settings.live_model
+    assert request.reasoning == "low"
+    assert request.json_schema is not None
+
+
+async def test_paraphrase_returns_clean_text_and_rejects_copies(settings: Settings) -> None:
+    llm = scripted("  dark metallic table light ", "Black Metal Lamp", "   ")
+    assert await paraphrase(llm, settings, "black metal lamp") == "dark metallic table light"
+    with pytest.raises(EvalFailure):
+        await paraphrase(llm, settings, "black metal lamp")
+    with pytest.raises(EvalFailure):
+        await paraphrase(llm, settings, "black metal lamp")
+
+
+async def test_only_paraphrase_rows_are_rewritten(settings: Settings, pool: asyncpg.Pool) -> None:
+    rows = [query_row("a1"), query_row("p1", "paraphrase", query="black metal lamp")]
+    async with api_client(settings, pool, scripted("dark metallic lamp")) as api:
+        rewritten = await with_paraphrases(api.deps, rows)
+    assert rewritten[0] == rows[0]
+    assert rewritten[1].query == "dark metallic lamp"
+    assert rewritten[1].id == "p1"
+
+
+def test_build_arguments_default_to_a_hundred_queries() -> None:
+    assert parse_build_args([]).n == DEFAULT_TOTAL
+
+
+async def test_image_source_downloads_once_and_rejects_unknown_ids() -> None:
+    downloader = FakeDownloader([abo_item(1)])
+    source = await open_image_source(downloader)
+    first = await source.load("img1")
+    assert await source.load("img1") == first
+    assert len(downloader.requested) == len(set(downloader.requested))
+    with pytest.raises(NotFound):
+        await source.load("missing")
