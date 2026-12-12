@@ -1,19 +1,14 @@
 import math
-import random
 
 from app.core.errors import InvalidMetricInput
+from eval.stats import bootstrap_ci, percentile
+
+__all__ = ["bootstrap_ci", "mrr", "ndcg_at_k", "percentile", "recall_at_k"]
 
 MIN_RELEVANT_GRADE = 1
 MIN_K = 1
-MIN_PERCENT = 0.0
-MAX_PERCENT = 100.0
-CI_LOWER_PCT = 2.5
-CI_UPPER_PCT = 97.5
-DEFAULT_SEED = 7
-DEFAULT_ROUNDS = 1000
-MIN_ROUNDS = 1
 FIRST_RANK = 1
-DISCOUNT_BASE_OFFSET = 1
+RANK_OFFSET = 2
 
 
 def check_k(k: int) -> None:
@@ -43,7 +38,7 @@ def relevant_grades(relevant: dict[str, int]) -> dict[str, int]:
 def dcg(grades: list[int]) -> float:
     total = 0.0
     for index, grade in enumerate(grades):
-        total += (2**grade - 1) / math.log2(index + DISCOUNT_BASE_OFFSET + FIRST_RANK)
+        total += (2**grade - 1) / math.log2(index + RANK_OFFSET)
     return total
 
 
@@ -80,34 +75,3 @@ def mrr(ranked: list[str], relevant: dict[str, int]) -> float:
             return 1 / rank
         rank += 1
     return 0.0
-
-
-def percentile(values: list[float], p: float) -> float:
-    if not values:
-        raise InvalidMetricInput("percentile needs at least one value")
-    if p < MIN_PERCENT or p > MAX_PERCENT:
-        raise InvalidMetricInput(f"p must be within {MIN_PERCENT} and {MAX_PERCENT}")
-    ordered = sorted(values)
-    position = p / MAX_PERCENT * (len(ordered) - 1)
-    lower = math.floor(position)
-    upper = math.ceil(position)
-    fraction = position - lower
-    return ordered[lower] + (ordered[upper] - ordered[lower]) * fraction
-
-
-def bootstrap_ci(
-    per_query: list[float], seed: int = DEFAULT_SEED, rounds: int = DEFAULT_ROUNDS
-) -> tuple[float, float]:
-    if not per_query:
-        raise InvalidMetricInput("bootstrap needs at least one value")
-    if rounds < MIN_ROUNDS:
-        raise InvalidMetricInput(f"rounds must be at least {MIN_ROUNDS}")
-    rng = random.Random(seed)
-    size = len(per_query)
-    means: list[float] = []
-    for _ in range(rounds):
-        total = 0.0
-        for _ in range(size):
-            total += per_query[rng.randrange(size)]
-        means.append(total / size)
-    return percentile(means, CI_LOWER_PCT), percentile(means, CI_UPPER_PCT)

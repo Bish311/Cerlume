@@ -3,6 +3,7 @@ import math
 import pytest
 
 from app.core.errors import InvalidMetricInput
+from eval import stats
 from eval.metrics import bootstrap_ci, mrr, ndcg_at_k, percentile, recall_at_k
 
 LARGE_K = 10
@@ -106,6 +107,16 @@ def test_percentile_rejects_empty_and_out_of_range() -> None:
         percentile([1.0], P_TOO_HIGH)
     with pytest.raises(InvalidMetricInput):
         percentile([1.0], P_TOO_LOW)
+
+
+def test_percentile_rejects_nan() -> None:
+    with pytest.raises(InvalidMetricInput):
+        percentile([1.0], math.nan)
+
+
+def test_metrics_reexports_stats_helpers() -> None:
+    assert percentile is stats.percentile
+    assert bootstrap_ci is stats.bootstrap_ci
 
 
 def test_bootstrap_same_seed_same_result() -> None:
