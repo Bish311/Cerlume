@@ -2,8 +2,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
-from app.analytics.repo import get_summary
 from app.analytics.schemas import AnalyticsSummary
+from app.analytics.service import get_summary
 from app.core.auth import require_user
 from app.core.deps import AppDeps, get_deps
 

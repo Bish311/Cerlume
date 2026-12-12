@@ -5,8 +5,9 @@ from typing import Any
 import asyncpg
 from pydantic import BaseModel
 
-from app.analytics.repo import ANALYTICS_DAYS, TOP_QUERIES, get_summary
+from app.analytics.repo import ANALYTICS_DAYS, TOP_QUERIES
 from app.analytics.schemas import AnalyticsSummary
+from app.analytics.service import get_summary
 from app.core.config import Settings
 from tests.api_support import Api, admin_headers, api_client, demo_headers
 from tests.fakes import FakeLlm
