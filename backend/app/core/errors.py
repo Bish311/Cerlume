@@ -102,3 +102,8 @@ class InvalidSearchLimit(CerlumeError):
 class InvalidSearchRequest(CerlumeError):
     status_code = 422
     code = "invalid_search_request"
+
+
+class InvalidMetricInput(CerlumeError):
+    status_code = 422
+    code = "invalid_metric_input"
