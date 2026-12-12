@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEMO_SESSION } from '../../test/fake-supabase'
+import { sentForm } from '../../test/request'
 import { UploadPage } from './upload-page'
 
 vi.mock('../../lib/supabase', async () => {
@@ -59,15 +60,14 @@ afterEach(() => {
 
 describe('UploadPage', () => {
   it('shows all six steps, then a link to the new product', async () => {
-    const stub = vi.fn().mockResolvedValue(new Response(frames()))
+    const stub = vi.fn<typeof fetch>().mockResolvedValue(new Response(frames()))
     vi.stubGlobal('fetch', stub)
     renderPage()
     fillAndSubmit()
     const link = await screen.findByRole('link', { name: 'View product' })
     expect(link.getAttribute('href')).toBe('/p/p-new')
     expect(screen.getAllByText(/: done$/)).toHaveLength(6)
-    const [, init] = stub.mock.calls[0] as [string, RequestInit]
-    const form = init.body as FormData
+    const form = sentForm(stub.mock.calls[0]?.[1])
     expect(form.get('price_cents')).toBe('129900')
     expect(form.get('inventory_count')).toBe('3')
   })

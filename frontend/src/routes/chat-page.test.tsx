@@ -33,8 +33,7 @@ describe('ChatPage', () => {
         expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false)
       })
     }
-    const last = chatBodies.at(-1) as { history: unknown[] }
-    expect(last.history).toHaveLength(20)
+    expect(chatBodies.at(-1)).toHaveProperty('history.length', 20)
     expect(chatBodies[1]).toEqual({
       message: 'question 1',
       history: [

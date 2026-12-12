@@ -4,6 +4,7 @@ import { vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import { ChatPage } from '../routes/chat-page'
 import { makeProduct } from './product-fixture'
+import { sentJson } from './request'
 
 export const ID = '6f1d3c1e-0000-4000-8000-000000000001'
 const PRODUCT = makeProduct({ id: ID, image_url: 'http://x/l.jpg' })
@@ -26,7 +27,7 @@ export function stubChat(respond: () => Response) {
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
       if (url.endsWith('/api/chat')) {
-        chatBodies.push(JSON.parse(init?.body as string))
+        chatBodies.push(sentJson(init))
         return Promise.resolve(respond())
       }
       return Promise.resolve(Response.json(PRODUCT))

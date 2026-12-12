@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import type { Product } from '../api/types'
+import { makeProduct } from '../test/product-fixture'
 import { buildPatch, uploadFormData, validateValues, valuesFromProduct } from './product-form'
 
-const PRODUCT = {
+const PRODUCT = makeProduct({
   title: 'Bish1 walnut chair',
   brand: 'Bishwayan2 Works',
   price_cents: 129900,
   inventory_count: 3,
   details: null,
   description: 'A low chair.',
-} as Product
+})
 
 describe('buildPatch', () => {
   it('sends only the price when only the price changed', () => {
