@@ -23,11 +23,8 @@ class TargetSettings(Settings):
 
 
 def load_settings(env_file: Path) -> Settings:
-    if env_file.is_file():
-        options: dict[str, Any] = {ENV_FILE_OPTION: env_file}
-        return TargetSettings(**options)
-    fallback: dict[str, Any] = {ENV_FILE_OPTION: None}
-    return Settings(**fallback)
+    options: dict[str, Any] = {ENV_FILE_OPTION: env_file}
+    return TargetSettings(**options)
 
 
 def invalid_fields(error: ValidationError) -> list[str]:

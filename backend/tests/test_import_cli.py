@@ -83,3 +83,22 @@ def test_invalid_settings_are_logged_by_field_name_only(
 def test_cloud_without_env_file_exits_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(import_abo, "ENV_ROOT", tmp_path / "env")
     assert import_abo.main(["--target", "cloud", "--dry-run"]) == 1
+
+
+def test_local_import_without_env_file_exits_one_without_touching_anything(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgres://localshell")
+    monkeypatch.setattr(import_abo, "ENV_ROOT", tmp_path / "env")
+
+    def refuse_deps(*args: object) -> None:
+        raise AssertionError("must not build dependencies")
+
+    monkeypatch.setattr(import_abo, "open_deps", refuse_deps)
+    recorder = record_logs()
+    try:
+        code = import_abo.main(["--target", "local", "--cache-dir", str(tmp_path / "cache")])
+    finally:
+        import_abo.logger.removeHandler(recorder)
+    assert code == 1
+    assert "does not exist" in " ".join(recorder.messages)

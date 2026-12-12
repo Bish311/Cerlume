@@ -27,8 +27,8 @@ logger = get_logger(__name__)
 
 def env_file_for(target: Target, root: Path) -> Path:
     path = root / target / ENV_FILE_NAME
-    if target == "cloud" and not path.is_file():
-        raise NotFound(f"cloud import needs {path}, which does not exist")
+    if not path.is_file():
+        raise NotFound(f"{target} import needs {path}, which does not exist")
     return path
 
 
@@ -49,8 +49,8 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
 
 
 async def run(target: Target, limit: int, dry_run: bool, cache_dir: Path) -> ImportReport:
-    env_file = env_file_for(target, ENV_ROOT)
-    settings = None if dry_run else load_settings(env_file)
+    env_file = None if dry_run and target == "local" else env_file_for(target, ENV_ROOT)
+    settings = None if dry_run or env_file is None else load_settings(env_file)
     with HttpDownloader(cache_dir) as downloader:
         items = await asyncio.to_thread(select_items, listings_lines(downloader), limit)
         logger.info("selected %d items: %s", len(items), count_by_type(items))

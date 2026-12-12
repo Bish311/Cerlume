@@ -169,8 +169,9 @@ def test_cloud_target_requires_its_env_file(tmp_path: Path) -> None:
     assert env_file_for("cloud", tmp_path) == tmp_path / "cloud" / ".env"
 
 
-def test_local_target_may_use_environment_only(tmp_path: Path) -> None:
-    assert env_file_for("local", tmp_path) == tmp_path / "local" / ".env"
+def test_local_target_without_env_file_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(NotFound):
+        env_file_for("local", tmp_path)
 
 
 async def test_trace_id_is_set_before_the_download(settings: Settings, pool: asyncpg.Pool) -> None:
