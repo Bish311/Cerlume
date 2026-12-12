@@ -7,7 +7,9 @@ ANALYTICS_DAYS = 14
 TOP_QUERIES = 10
 P50 = 0.5
 P95 = 0.95
-WINDOW = "created_at >= coalesce($2::timestamptz, now()) - make_interval(days => $1)"
+WINDOW = """created_at >= (
+  ((coalesce($2::timestamptz, now()) at time zone 'utc')::date - ($1::int - 1)) at time zone 'utc'
+) and trace_id not like 'eval-%'"""
 SEARCHES_PER_DAY_SQL = f"""
 select (created_at at time zone 'utc')::date as day, count(*)::int as count
 from search_events where {WINDOW} group by 1 order by 1

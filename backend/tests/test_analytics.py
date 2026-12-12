@@ -11,6 +11,7 @@ from app.core.config import Settings
 from tests.api_support import Api, admin_headers, api_client, demo_headers
 from tests.fakes import FakeLlm
 
+INDEX_SQL = "select indexname from pg_indexes where indexname like '%_created_at_idx'"
 OK_STATUS = 200
 UNAUTHORIZED = 401
 SUMMARY_PATH = "/api/analytics/summary"
@@ -18,6 +19,8 @@ NOW = datetime(2026, 12, 12, 12, 0, tzinfo=UTC)
 DAY_ONE = datetime(2026, 12, 10, 9, 0, tzinfo=UTC)
 DAY_TWO = datetime(2026, 12, 11, 9, 0, tzinfo=UTC)
 TOO_OLD = datetime(2026, 11, 1, 9, 0, tzinfo=UTC)
+OLDEST_DAY_START = datetime(2026, 11, 29, 6, 0, tzinfo=UTC)
+JUST_BEFORE_WINDOW = datetime(2026, 11, 28, 23, 59, tzinfo=UTC)
 LATENCIES = (10, 20, 30, 40)
 RESULT_COUNTS = (0, 5, 5, 5)
 DAY_ONE_EVENTS = 2
@@ -130,3 +133,34 @@ async def test_summary_route_allows_admin_and_demo(settings: Settings, pool: asy
     async with api_client(settings, pool, FakeLlm()) as api:
         assert await read_summary(api, admin_headers()) == OK_STATUS
         assert await read_summary(api, demo_headers()) == OK_STATUS
+
+
+async def test_window_is_whole_utc_days(pool: asyncpg.Pool) -> None:
+    await pool.execute(INSERT_EVENT_SQL, OLDEST_DAY_START, "trace-in", "bish1 in", 10, 1)
+    await pool.execute(INSERT_EVENT_SQL, JUST_BEFORE_WINDOW, "trace-out", "bish1 out", 10, 1)
+    await pool.execute(INSERT_CALL_SQL, OLDEST_DAY_START, "trace-in", "enrich", 10)
+    await pool.execute(INSERT_CALL_SQL, JUST_BEFORE_WINDOW, "trace-out", "enrich", 10)
+    summary = await get_summary(pool, now=NOW)
+    assert pairs(summary.searches_per_day, "day", "count") == [(date(2026, 11, 29), 1)]
+    assert pairs(summary.cost_per_day, "day", "cost_microusd") == [(date(2026, 11, 29), 10)]
+
+
+async def test_eval_traffic_is_excluded(pool: asyncpg.Pool) -> None:
+    await pool.execute(INSERT_EVENT_SQL, DAY_ONE, "eval-run-1", "bish1 eval", 900, 0)
+    await pool.execute(INSERT_CALL_SQL, DAY_ONE, "eval-run-1", "enrich", 9000)
+    await pool.execute(INSERT_EVENT_SQL, DAY_ONE, "trace-real", "bish1 real", 10, 3)
+    await pool.execute(INSERT_CALL_SQL, DAY_ONE, "trace-real", "enrich", 5)
+    summary = await get_summary(pool, now=NOW)
+    assert pairs(summary.searches_per_day, "day", "count") == [(date(2026, 12, 10), 1)]
+    assert pairs(summary.cost_per_day, "day", "cost_microusd") == [(date(2026, 12, 10), 5)]
+    assert summary.zero_result_rate == 0.0
+    assert summary.latency_p95_ms == 10
+    assert summary.top_zero_result_queries == []
+
+
+async def test_log_tables_have_time_indexes(pool: asyncpg.Pool) -> None:
+    names = await pool.fetch(INDEX_SQL)
+    found: list[str] = []
+    for record in names:
+        found.append(record["indexname"])
+    assert sorted(found) == ["llm_calls_created_at_idx", "search_events_created_at_idx"]
