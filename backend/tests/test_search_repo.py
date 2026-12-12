@@ -1,0 +1,218 @@
+from uuid import UUID
+
+import asyncpg
+import pytest
+
+from app.core.errors import InvalidSearchLimit
+from app.search.repo import (
+    SearchEventRow,
+    filter_clause,
+    insert_search_event,
+    keyword_ids,
+    vector_ids,
+)
+from app.search.schemas import SearchFilters
+from tests.db import EMBEDDING_DIM, insert_fixture_product
+
+LIMIT = 10
+FIRST_PARAM = 3
+LOW_PRICE = 5000
+MID_PRICE = 8000
+HIGH_PRICE = 12000
+SIMILARITY_TOLERANCE = 1e-6
+EVENT_LATENCY_MS = 42
+PRODUCT_COUNT = 3
+EVENT_COUNT = 2
+HOSTILE_TEXT = "o'brien; drop table products"
+
+
+def one_hot(index: int) -> list[float]:
+    vector = [0.0] * EMBEDDING_DIM
+    vector[index] = 1.0
+    return vector
+
+
+def hit_ids(hits: list[tuple[UUID, float]]) -> list[UUID]:
+    ids: list[UUID] = []
+    for hit in hits:
+        ids.append(hit[0])
+    return ids
+
+
+async def seed_lamps(pool: asyncpg.Pool) -> dict[str, UUID]:
+    ids: dict[str, UUID] = {}
+    ids["both"] = await insert_fixture_product(
+        pool,
+        title="Bish1 Oak Lamp",
+        colour="brown",
+        price_cents=LOW_PRICE,
+        inventory_count=2,
+        embedding=one_hot(0),
+    )
+    ids["lamp"] = await insert_fixture_product(
+        pool,
+        title="Bishwayan2 Brass Lamp",
+        colour="black",
+        price_cents=MID_PRICE,
+        inventory_count=0,
+        embedding=one_hot(1),
+    )
+    ids["chair"] = await insert_fixture_product(
+        pool,
+        title="Bish3 Oak Chair",
+        colour="black",
+        price_cents=HIGH_PRICE,
+        inventory_count=5,
+        embedding=one_hot(2),
+    )
+    return ids
+
+
+def test_filter_clause_single_column() -> None:
+    clause = filter_clause(SearchFilters(colour="black"), FIRST_PARAM)
+    assert clause == ("colour = $3", ["black"])
+
+
+def test_filter_clause_empty_matches_all() -> None:
+    assert filter_clause(SearchFilters(), FIRST_PARAM) == ("true", [])
+
+
+def test_filter_clause_in_stock_only_when_true() -> None:
+    assert filter_clause(SearchFilters(in_stock=True), 1) == ("inventory_count > 0", [])
+    assert filter_clause(SearchFilters(in_stock=False), 1) == ("true", [])
+
+
+def test_filter_clause_numbers_params_in_order() -> None:
+    f = SearchFilters(colour="black", price_min_cents=LOW_PRICE, price_max_cents=HIGH_PRICE)
+    clause = filter_clause(f, FIRST_PARAM)
+    assert clause == (
+        "colour = $3 and price_cents >= $4 and price_cents <= $5",
+        ["black", LOW_PRICE, HIGH_PRICE],
+    )
+
+
+async def test_keyword_or_semantics_and_ranking(pool: asyncpg.Pool) -> None:
+    ids = await seed_lamps(pool)
+    found = await keyword_ids(pool, "oak lamp", SearchFilters(), LIMIT)
+    assert found[0] == ids["both"]
+    assert ids["lamp"] in found
+
+
+@pytest.mark.parametrize("text", ["the", "???", ""])
+async def test_keyword_empty_query_returns_nothing(pool: asyncpg.Pool, text: str) -> None:
+    await seed_lamps(pool)
+    assert await keyword_ids(pool, text, SearchFilters(), LIMIT) == []
+
+
+async def test_keyword_hostile_text_is_safe(pool: asyncpg.Pool) -> None:
+    await seed_lamps(pool)
+    found = await keyword_ids(pool, HOSTILE_TEXT, SearchFilters(), LIMIT)
+    assert found == []
+    assert await pool.fetchval("select count(*) from products") == PRODUCT_COUNT
+
+
+async def test_keyword_colour_filter(pool: asyncpg.Pool) -> None:
+    ids = await seed_lamps(pool)
+    found = await keyword_ids(pool, "oak lamp", SearchFilters(colour="black"), LIMIT)
+    assert ids["both"] not in found
+    assert ids["lamp"] in found
+
+
+async def test_keyword_in_stock_true_excludes_empty_stock(pool: asyncpg.Pool) -> None:
+    ids = await seed_lamps(pool)
+    found = await keyword_ids(pool, "lamp", SearchFilters(in_stock=True), LIMIT)
+    assert found == [ids["both"]]
+
+
+async def test_keyword_in_stock_false_keeps_empty_stock(pool: asyncpg.Pool) -> None:
+    ids = await seed_lamps(pool)
+    found = await keyword_ids(pool, "lamp", SearchFilters(in_stock=False), LIMIT)
+    assert ids["lamp"] in found
+    assert ids["both"] in found
+
+
+async def test_keyword_empty_filters_return_all_matches(pool: asyncpg.Pool) -> None:
+    ids = await seed_lamps(pool)
+    found = await keyword_ids(pool, "oak", SearchFilters(), LIMIT)
+    assert sorted(found) == sorted([ids["both"], ids["chair"]])
+
+
+async def test_keyword_price_range_is_inclusive(pool: asyncpg.Pool) -> None:
+    ids = await seed_lamps(pool)
+    f = SearchFilters(price_min_cents=LOW_PRICE, price_max_cents=MID_PRICE)
+    found = await keyword_ids(pool, "oak lamp", f, LIMIT)
+    assert sorted(found) == sorted([ids["both"], ids["lamp"]])
+
+
+async def test_keyword_combined_colour_and_price(pool: asyncpg.Pool) -> None:
+    ids = await seed_lamps(pool)
+    f = SearchFilters(colour="black", price_min_cents=HIGH_PRICE)
+    assert await keyword_ids(pool, "oak lamp", f, LIMIT) == [ids["chair"]]
+
+
+async def test_keyword_limit(pool: asyncpg.Pool) -> None:
+    await seed_lamps(pool)
+    assert len(await keyword_ids(pool, "oak lamp", SearchFilters(), 1)) == 1
+
+
+@pytest.mark.parametrize("limit", [0, -1])
+async def test_non_positive_limit_is_rejected(pool: asyncpg.Pool, limit: int) -> None:
+    with pytest.raises(InvalidSearchLimit):
+        await keyword_ids(pool, "lamp", SearchFilters(), limit)
+    with pytest.raises(InvalidSearchLimit):
+        await vector_ids(pool, one_hot(0), SearchFilters(), limit)
+
+
+async def test_vector_closest_first(pool: asyncpg.Pool) -> None:
+    ids = await seed_lamps(pool)
+    hits = await vector_ids(pool, one_hot(1), SearchFilters(), LIMIT)
+    assert hits[0][0] == ids["lamp"]
+    assert hits[0][1] == pytest.approx(1.0, abs=SIMILARITY_TOLERANCE)
+    assert hits[1][1] < hits[0][1]
+
+
+async def test_vector_filters_apply(pool: asyncpg.Pool) -> None:
+    ids = await seed_lamps(pool)
+    hits = await vector_ids(pool, one_hot(1), SearchFilters(colour="brown"), LIMIT)
+    assert hit_ids(hits) == [ids["both"]]
+
+
+async def test_vector_skips_null_embedding(pool: asyncpg.Pool) -> None:
+    await seed_lamps(pool)
+    missing = await insert_fixture_product(pool, title="Bish4 Cane Stool", embedding=None)
+    hits = await vector_ids(pool, one_hot(0), SearchFilters(), LIMIT)
+    assert missing not in hit_ids(hits)
+    assert len(hits) == PRODUCT_COUNT
+
+
+async def test_insert_search_event_round_trip(pool: asyncpg.Pool) -> None:
+    ids = await seed_lamps(pool)
+    row = SearchEventRow(
+        trace_id="trace-bish1",
+        session_id="session-bishwayan2",
+        query_text="black oak lamp",
+        has_image=True,
+        parsed_filters=SearchFilters(colour="black", in_stock=True),
+        config="hybrid_parser",
+        result_ids=[ids["both"], ids["lamp"]],
+        latency_ms=EVENT_LATENCY_MS,
+        result_count=EVENT_COUNT,
+    )
+    await insert_search_event(pool, row)
+    stored = await pool.fetchrow("select * from search_events")
+    assert stored is not None
+    assert stored["trace_id"] == "trace-bish1"
+    assert stored["session_id"] == "session-bishwayan2"
+    assert stored["query_text"] == "black oak lamp"
+    assert stored["has_image"] is True
+    assert stored["config"] == "hybrid_parser"
+    assert stored["result_ids"] == [ids["both"], ids["lamp"]]
+    assert stored["latency_ms"] == EVENT_LATENCY_MS
+    assert stored["result_count"] == EVENT_COUNT
+    assert await pool.fetchval("select parsed_filters->>'colour' from search_events") == "black"
+
+
+async def test_insert_search_event_minimal_row(pool: asyncpg.Pool) -> None:
+    await insert_search_event(pool, SearchEventRow(trace_id="trace-bish1"))
+    assert await pool.fetchval("select count(*) from search_events") == 1
+    assert await pool.fetchval("select parsed_filters from search_events") is None
