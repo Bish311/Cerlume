@@ -3,7 +3,7 @@ from uuid import UUID
 
 from app.search.schemas import SoftField
 
-RRF_K = 60
+RRF_K = 20
 CANDIDATES_PER_LEG = 50
 RESULT_LIMIT = 20
 MIN_RESULTS_BEFORE_RELAX = 5
