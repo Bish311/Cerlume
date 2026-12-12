@@ -6,6 +6,7 @@ import './index.css'
 import { queryClient } from './api/query-client'
 import { applyTheme, readTheme } from './lib/theme'
 import { BrowsePage } from './routes/browse-page'
+import { ChatPage } from './routes/chat-page'
 import { DashboardLayout } from './routes/dashboard/dashboard-layout'
 import { EditPage } from './routes/dashboard/edit-page'
 import { ProductsPage as DashboardProductsPage } from './routes/dashboard/products-page'
@@ -21,6 +22,7 @@ const router = createBrowserRouter([
     children: [
       { path: '/', element: <BrowsePage /> },
       { path: '/p/:id', element: <ProductPage /> },
+      { path: '/chat', element: <ChatPage /> },
       { path: '/login', element: <LoginPage /> },
       {
         element: <RequireAuth />,

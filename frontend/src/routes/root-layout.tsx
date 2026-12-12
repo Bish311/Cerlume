@@ -16,6 +16,9 @@ export function RootLayout() {
             Cerlume
           </Link>
           <nav aria-label="Site" className="flex items-center gap-4">
+            <Link to="/chat" className="text-sm text-muted">
+              Chat
+            </Link>
             <Link to="/dashboard" className="text-sm text-muted">
               Dashboard
             </Link>
