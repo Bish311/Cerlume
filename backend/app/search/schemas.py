@@ -9,6 +9,8 @@ MAX_QUERY_CHARS = 300
 MAX_SESSION_ID_CHARS = 128
 INVERTED_PRICE_MESSAGE = "price_min_cents must not exceed price_max_cents"
 UNKNOWN_VALUE_MESSAGE = "value is not in the vocabulary"
+NUL_CHARACTER = "\x00"
+NUL_MESSAGE = "text must not contain NUL characters"
 VOCAB_BY_FIELD: dict[str, tuple[str, ...]] = {
     "category": CATEGORY,
     "colour": COLOUR,
@@ -61,6 +63,14 @@ class SearchRequest(BaseModel):
     filters: SearchFilters = Field(default_factory=SearchFilters)
     config: SearchConfig = "hybrid_parser"
     session_id: str | None = Field(default=None, max_length=MAX_SESSION_ID_CHARS)
+    use_cache: bool = True
+
+    @field_validator("text")
+    @classmethod
+    def without_nul(cls, value: str | None) -> str | None:
+        if value is not None and NUL_CHARACTER in value:
+            raise ValueError(NUL_MESSAGE)
+        return value
 
 
 class SearchHit(BaseModel):

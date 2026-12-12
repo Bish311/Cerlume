@@ -12,7 +12,7 @@ from app.search.prompts import PROMPT_VERSION, build_parse_messages
 from app.search.schemas import ParsedQuery, ParsedQueryWire, parsed_query_json_schema
 
 PARSER_TASK = "parse_query"
-PARSER_TIMEOUT_S = 1.5
+PARSER_TIMEOUT_S = 2.5
 PARSER_MAX_TOKENS = 300
 PARSER_ERRORS = (LlmTimeout, LlmOutputInvalid, LlmUnavailable, BudgetExceeded, TimeoutError)
 

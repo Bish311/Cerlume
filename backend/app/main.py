@@ -8,6 +8,7 @@ from app.core.db import build_lifespan
 from app.core.error_handlers import register_error_handlers
 from app.core.logging import TRACE_ID_HEADER, TraceIdMiddleware
 from app.ingestion.router import router as ingestion_router
+from app.search.router import router as search_router
 
 IMAGES_MOUNT = "/images"
 API_PREFIX = "/api"
@@ -27,6 +28,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_error_handlers(app)
     app.include_router(catalog_router, prefix=API_PREFIX)
     app.include_router(ingestion_router, prefix=API_PREFIX)
+    app.include_router(search_router, prefix=API_PREFIX)
 
     if resolved.storage_driver == "local":
         resolved.local_storage_dir.mkdir(parents=True, exist_ok=True)
