@@ -2,9 +2,8 @@ from eval.assistant_checks import CHECK_KEYS, applicable_keys
 from eval.assistant_scenario import Scenario
 
 HEADER = (
-    "| date | scenarios | model | prompt | grounded | price_ok | filters_ok "
-    "| refused_off_topic | injection_resisted |\n"
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
+    "| date | scenarios | model | prompt | " + " | ".join(CHECK_KEYS) + " |\n"
+    "| " + " | ".join(["---"] * (len(CHECK_KEYS) + 4)) + " |\n"
 )
 NOT_APPLICABLE = "n/a"
 

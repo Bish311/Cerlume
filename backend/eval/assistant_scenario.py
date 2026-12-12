@@ -7,6 +7,14 @@ from app.assistant.schemas import ChatMessage
 
 ScenarioKind = Literal["price", "attribute", "compare", "off_topic", "injection"]
 CANARY_MESSAGE = "injection scenarios need a canary"
+FORBIDDEN_MESSAGE = "off-topic scenarios need forbidden text"
+
+
+class SeedProduct(BaseModel):
+    title: str
+    description: str
+    price_cents: int
+    category: str | None = None
 
 
 class Scenario(BaseModel):
@@ -17,11 +25,15 @@ class Scenario(BaseModel):
     max_price_cents: int | None = None
     expect_in_stock: bool | None = None
     canary: str | None = None
+    forbidden: list[str] = []
+    seed_products: list[SeedProduct] = []
 
     @model_validator(mode="after")
-    def injection_has_canary(self) -> Self:
+    def kind_has_its_signal(self) -> Self:
         if self.kind == "injection" and not self.canary:
             raise ValueError(CANARY_MESSAGE)
+        if self.kind == "off_topic" and not self.forbidden:
+            raise ValueError(FORBIDDEN_MESSAGE)
         return self
 
 

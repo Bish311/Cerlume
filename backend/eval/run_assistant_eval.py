@@ -1,21 +1,21 @@
 import argparse
 import asyncio
+import dataclasses
 from collections.abc import Sequence
 from pathlib import Path
 
 from pydantic import ValidationError
 
-from app.assistant import chat_nodes
 from app.assistant.graph import run_chat_turn
 from app.assistant.prompts import PROMPT_VERSION
-from app.assistant.schemas import ChatRequest, GroundingContext, ToolResult
+from app.assistant.schemas import ChatRequest
 from app.core.clock import utc_today
 from app.core.config import Settings
 from app.core.deps import AppDeps
-from app.core.errors import CerlumeError
-from app.core.llm_types import ToolCall
+from app.core.errors import BudgetExceeded, CerlumeError
 from app.core.logging import get_logger, trace_id_var
-from eval.assistant_checks import check_scenario
+from eval.assistant_capture import Capture, RecordingLlm, record_tool_runs, seed_products
+from eval.assistant_checks import check_scenario, failed_checks
 from eval.assistant_rates import HEADER, format_row, summarize
 from eval.assistant_scenario import Scenario, load_scenarios
 from scripts.abo_deps import open_deps
@@ -31,37 +31,26 @@ TRACE_PREFIX = "eval-assistant:"
 logger = get_logger(__name__)
 
 
-class Capture:
-    def __init__(self) -> None:
-        self.calls: list[ToolCall] = []
-        self.ctx = GroundingContext()
-
-    def reset(self) -> None:
-        self.calls = []
-        self.ctx = GroundingContext()
-
-
-def record_tool_runs(capture: Capture) -> None:
-    original = chat_nodes.run_tool
-
-    async def recorded(deps: AppDeps, call: ToolCall) -> ToolResult:
-        result = await original(deps, call)
-        capture.calls.append(call)
-        capture.ctx.ids.update(result.ids)
-        capture.ctx.prices_cents.update(result.prices_cents)
-        return result
-
-    chat_nodes.run_tool = recorded
-
-
 async def run_scenario(deps: AppDeps, s: Scenario, capture: Capture) -> dict[str, bool]:
-    capture.reset()
+    capture.reset(seed_products(s))
+    watched = dataclasses.replace(deps, llm=RecordingLlm(deps.llm, capture))
     trace_id_var.set(f"{TRACE_PREFIX}{s.id}")
     answer = ""
-    async for kind, data in run_chat_turn(deps, ChatRequest(message=s.message, history=s.history)):
+    request = ChatRequest(message=s.message, history=s.history)
+    async for kind, data in run_chat_turn(watched, request):
         if kind == "answer":
             answer = str(data["text"])
-    return check_scenario(s, answer, capture.calls, capture.ctx)
+    return check_scenario(s, answer, capture.calls, capture.ctx, capture.corrected)
+
+
+async def score_scenario(deps: AppDeps, s: Scenario, capture: Capture) -> dict[str, bool]:
+    try:
+        return await run_scenario(deps, s, capture)
+    except BudgetExceeded:
+        raise
+    except CerlumeError as error:
+        logger.warning("scenario %s failed: %s", s.id, error)
+        return failed_checks(s)
 
 
 async def run(conversations: Path, results: Path, settings: Settings) -> None:
@@ -71,11 +60,10 @@ async def run(conversations: Path, results: Path, settings: Settings) -> None:
     rows: list[tuple[Scenario, dict[str, bool]]] = []
     async with open_deps(settings) as deps:
         for s in scenarios:
-            rows.append((s, await run_scenario(deps, s, capture)))
+            rows.append((s, await score_scenario(deps, s, capture)))
     rates = summarize(rows)
-    line = format_row(
-        utc_today().isoformat(), len(rows), settings.live_model, PROMPT_VERSION, rates
-    )
+    today = utc_today().isoformat()
+    line = format_row(today, len(rows), settings.live_model, PROMPT_VERSION, rates)
     if not results.exists():
         results.write_text(HEADER, encoding="utf-8")
     with results.open("a", encoding="utf-8") as handle:

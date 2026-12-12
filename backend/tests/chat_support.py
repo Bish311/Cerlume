@@ -2,6 +2,7 @@ import asyncio
 import json
 from uuid import UUID
 
+from app.core.errors import BudgetExceeded
 from app.core.llm_types import ToolCall, ToolRequest, ToolTurn
 from tests.fakes import FakeLlm
 
@@ -34,3 +35,8 @@ class SlowLlm(FakeLlm):
     async def chat_with_tools(self, req: ToolRequest) -> ToolTurn:
         await asyncio.sleep(SLOW_TURN_S)
         return await super().chat_with_tools(req)
+
+
+class BudgetLlm(FakeLlm):
+    async def chat_with_tools(self, req: ToolRequest) -> ToolTurn:
+        raise BudgetExceeded("daily budget spent")
