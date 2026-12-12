@@ -1,0 +1,81 @@
+import argparse
+import asyncio
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any, Literal
+
+from app.core.config import Settings
+from app.core.errors import CerlumeError, NotFound
+from app.core.logging import get_logger
+from scripts.abo_deps import open_deps
+from scripts.abo_download import HttpDownloader, listings_lines
+from scripts.abo_importer import ImportReport, import_items
+from scripts.abo_listings import AboItem, select_items
+
+Target = Literal["local", "cloud"]
+TARGETS: tuple[Target, ...] = ("local", "cloud")
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+ENV_ROOT = BACKEND_DIR / "env"
+DEFAULT_CACHE_DIR = BACKEND_DIR.parents[1] / "cerlume-data" / "abo"
+DEFAULT_LIMIT = 1000
+ENV_FILE_NAME = ".env"
+ENV_FILE_OPTION = "_env_file"
+
+logger = get_logger(__name__)
+
+
+def env_file_for(target: Target, root: Path = ENV_ROOT) -> Path:
+    path = root / target / ENV_FILE_NAME
+    if target == "cloud" and not path.is_file():
+        raise NotFound(f"cloud import needs {path}, which does not exist")
+    return path
+
+
+def count_by_type(items: list[AboItem]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for item in items:
+        counts[item.product_type] = counts.get(item.product_type, 0) + 1
+    return counts
+
+
+def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="import_abo")
+    parser.add_argument("--limit", type=int, default=DEFAULT_LIMIT)
+    parser.add_argument("--target", choices=TARGETS, required=True)
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE_DIR)
+    return parser.parse_args(argv)
+
+
+async def run(target: Target, limit: int, dry_run: bool, cache_dir: Path) -> ImportReport:
+    env_file = env_file_for(target)
+    downloader = HttpDownloader(cache_dir)
+    items = await asyncio.to_thread(select_items, listings_lines(downloader), limit)
+    logger.info("selected %d items: %s", len(items), count_by_type(items))
+    if dry_run:
+        return ImportReport()
+    options: dict[str, Any] = {ENV_FILE_OPTION: env_file if env_file.is_file() else None}
+    settings = Settings(**options)
+    async with open_deps(settings) as deps:
+        return await import_items(deps, items, downloader)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = parse_args(argv)
+    try:
+        report = asyncio.run(run(args.target, args.limit, args.dry_run, args.cache_dir))
+    except CerlumeError as error:
+        logger.error("import aborted: %s", error)
+        return 1
+    logger.info(
+        "imported %d, skipped %d, failed %s, not attempted %d",
+        report.imported,
+        report.skipped,
+        report.failed,
+        len(report.not_attempted),
+    )
+    return 1 if report.failed or report.not_attempted else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
