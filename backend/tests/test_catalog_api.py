@@ -298,6 +298,20 @@ async def test_text_patch_streams_edit_and_updates_row(
     )
 
 
+@pytest.mark.parametrize("field", ["details", "description"])
+async def test_patch_to_empty_string_clears_the_field(
+    field: str, settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    async with api_client(settings, pool, FakeLlm()) as api:
+        product_id = await seed_stored(api, DEMO_ID, pool)
+        response = await api.client.patch(
+            f"/api/products/{product_id}", json={field: ""}, headers=demo_headers()
+        )
+    assert parse_sse(response.text)[-1].event == "done"
+    stored = await pool.fetchval(f"select {field} from products where id = $1", product_id)
+    assert stored == ""
+
+
 async def test_text_edits_from_the_same_stale_copy_both_survive(
     settings: Settings, pool: asyncpg.Pool, redis: RedisClient
 ) -> None:
