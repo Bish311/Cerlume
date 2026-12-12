@@ -1,0 +1,42 @@
+:root {
+  --bg: #171210;
+  --surface: #221a16;
+  --surface-raised: #2d231d;
+  --line: #8a7466;
+  --fg: #f3e9e1;
+  --muted: #b3a398;
+  --accent: #e0794f;
+  --accent-ink: #171210;
+  --danger: #ff8a7a;
+}
+
+:root[data-theme='light'] {
+  --bg: #faf5f0;
+  --surface: #f1e8df;
+  --surface-raised: #e8dbcf;
+  --line: #7f6b5e;
+  --fg: #2a1d17;
+  --muted: #6b5a50;
+  --accent: #9c3a14;
+  --accent-ink: #ffffff;
+  --danger: #a3261a;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--surface-raised);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-danger: var(--danger);
+  --spacing-gutter: 1rem;
+  --spacing-section: 1.5rem;
+  --radius-card: 0.75rem;
+  --radius-chip: 999px;
+  --container-page: 72rem;
+  --font-sans: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+  --font-display: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+}

@@ -1,0 +1,37 @@
+interface PagerProps {
+  offset: number
+  total: number
+  pageSize: number
+  onOffset: (offset: number) => void
+}
+
+export function Pager({ offset, total, pageSize, onOffset }: PagerProps) {
+  const buttonClass = 'rounded-card border border-line px-4 py-1 disabled:opacity-40'
+  return (
+    <nav aria-label="Pages" className="mt-6 flex items-center justify-center gap-4 text-sm">
+      <button
+        type="button"
+        disabled={offset === 0}
+        onClick={() => {
+          onOffset(Math.max(0, offset - pageSize))
+        }}
+        className={buttonClass}
+      >
+        Previous
+      </button>
+      <span className="text-muted">
+        {offset + 1} to {Math.min(offset + pageSize, total)} of {total}
+      </span>
+      <button
+        type="button"
+        disabled={offset + pageSize >= total}
+        onClick={() => {
+          onOffset(offset + pageSize)
+        }}
+        className={buttonClass}
+      >
+        Next
+      </button>
+    </nav>
+  )
+}
