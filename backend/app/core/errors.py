@@ -102,3 +102,9 @@ class InvalidSearchLimit(CerlumeError):
 class InvalidSearchRequest(CerlumeError):
     status_code = 422
     code = "invalid_search_request"
+
+
+class SupabaseAdminFailure(CerlumeError):
+    status_code = 502
+    code = "supabase_admin_failure"
+    fixed_message = "the auth provider rejected the request"
