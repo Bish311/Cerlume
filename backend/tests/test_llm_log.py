@@ -12,7 +12,6 @@ from app.core.llm_wire import ResponseMeta
 from app.core.repo import LlmCallRow, insert_llm_call
 
 BUDGET_MICROUSD = 150_000
-INSERT_DELAY_S = 0.05
 TODAY = date(2026, 12, 12)
 
 
@@ -24,7 +23,7 @@ class SlowInsert:
     async def __call__(self, pool: asyncpg.Pool, row: LlmCallRow) -> None:
         if self.scope is not None:
             self.scope.reschedule(asyncio.get_running_loop().time())
-        await asyncio.sleep(INSERT_DELAY_S)
+        await asyncio.sleep(0)
         await insert_llm_call(self.pool, row)
 
 

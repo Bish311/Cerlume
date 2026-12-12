@@ -21,7 +21,6 @@ from tests.fakes import FakeLlm
 
 ENRICH_TASK = "enrich"
 CACHE_TTL_S = 60
-SLOW_EMBED_S = 30.0
 IMAGE_SIZE = (96, 64)
 Scripted = dict[str, list[BaseModel | CerlumeError]]
 STEP_ORDER = ("validate", "compress", "dedupe", "enrich", "embed", "upsert")
@@ -56,7 +55,7 @@ class SlowEmbedLlm(FakeLlm):
         self.calls.append("embed")
         self.started.set()
         try:
-            await asyncio.sleep(SLOW_EMBED_S)
+            await asyncio.Event().wait()
         except asyncio.CancelledError:
             self.cancelled = True
             raise

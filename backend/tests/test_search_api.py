@@ -43,7 +43,6 @@ UNSUPPORTED = 415
 BAD_GATEWAY = 502
 GATEWAY_TIMEOUT = 504
 TINY_TIMEOUT_S = 0.05
-SLOW_INSERT_S = 0.3
 OVER_QUERY_SIZE = (4001, 3000)
 UNAVAILABLE = 503
 UNREACHABLE_URL = "redis://localhost:1/0"
@@ -562,11 +561,12 @@ async def test_cancelled_search_still_records_its_event(
 ) -> None:
     await seed_lamps(pool)
     started = asyncio.Event()
+    release = asyncio.Event()
     real_insert = service.insert_search_event
 
     async def slow_insert(conn: asyncpg.Pool, row: SearchEventRow) -> None:
         started.set()
-        await asyncio.sleep(SLOW_INSERT_S)
+        await release.wait()
         await real_insert(conn, row)
 
     monkeypatch.setattr(service, "insert_search_event", slow_insert)
@@ -574,6 +574,7 @@ async def test_cancelled_search_still_records_its_event(
         task = asyncio.create_task(search(api.deps, SearchRequest(text="lamp")))
         await started.wait()
         task.cancel()
+        release.set()
         with pytest.raises(asyncio.CancelledError):
             await task
     assert len(await event_rows(pool)) == 1

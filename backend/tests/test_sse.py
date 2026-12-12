@@ -12,7 +12,6 @@ from app.ingestion.schemas import StepEvent
 from tests.api_support import BASE_URL, event_names, parse_sse
 
 TRACE_ID = "trace-bish1"
-CANCEL_HANG_S = 30
 
 
 async def failing_domain() -> AsyncGenerator[str]:
@@ -55,7 +54,7 @@ async def test_guard_never_yields_after_close(error: Exception) -> None:
 async def test_guard_lets_cancellation_through() -> None:
     async def hang() -> AsyncGenerator[str]:
         yield sse_event("status", {"text": "start"})
-        await asyncio.sleep(CANCEL_HANG_S)
+        await asyncio.Event().wait()
 
     async def drain() -> None:
         async for _ in guard_stream(hang(), TRACE_ID):

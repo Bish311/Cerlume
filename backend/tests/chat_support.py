@@ -6,8 +6,6 @@ from app.core.errors import BudgetExceeded
 from app.core.llm_types import ToolCall, ToolRequest, ToolTurn
 from tests.fakes import FakeLlm
 
-SLOW_TURN_S = 30.0
-
 
 def get_call(id: UUID, call_id: str = "call-bish1") -> ToolCall:
     return ToolCall(id=call_id, name="get_product", arguments_json=json.dumps({"id": str(id)}))
@@ -33,7 +31,7 @@ class RecordingLlm(FakeLlm):
 
 class SlowLlm(FakeLlm):
     async def chat_with_tools(self, req: ToolRequest) -> ToolTurn:
-        await asyncio.sleep(SLOW_TURN_S)
+        await asyncio.Event().wait()
         return await super().chat_with_tools(req)
 
 
