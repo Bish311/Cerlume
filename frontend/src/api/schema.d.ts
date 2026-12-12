@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/analytics/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Summary */
+        get: operations["read_summary_api_analytics_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -79,6 +96,21 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnalyticsSummary */
+        AnalyticsSummary: {
+            /** Cost Per Day */
+            cost_per_day: components["schemas"]["DayTaskCost"][];
+            /** Latency P50 Ms */
+            latency_p50_ms: number;
+            /** Latency P95 Ms */
+            latency_p95_ms: number;
+            /** Searches Per Day */
+            searches_per_day: components["schemas"]["DayCount"][];
+            /** Top Zero Result Queries */
+            top_zero_result_queries: components["schemas"]["QueryCount"][];
+            /** Zero Result Rate */
+            zero_result_rate: number;
+        };
         /** Body_run_search_api_search_post */
         Body_run_search_api_search_post: {
             /**
@@ -119,6 +151,28 @@ export interface components {
             price_cents: number;
             /** Title */
             title: string;
+        };
+        /** DayCount */
+        DayCount: {
+            /** Count */
+            count: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+        };
+        /** DayTaskCost */
+        DayTaskCost: {
+            /** Cost Microusd */
+            cost_microusd: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Task */
+            task: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -193,6 +247,13 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** QueryCount */
+        QueryCount: {
+            /** Count */
+            count: number;
+            /** Query Text */
+            query_text: string;
+        };
         /** SearchFilters */
         SearchFilters: {
             /** Category */
@@ -250,6 +311,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    read_summary_api_analytics_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsSummary"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;

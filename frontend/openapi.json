@@ -1,6 +1,53 @@
 {
   "components": {
     "schemas": {
+      "AnalyticsSummary": {
+        "properties": {
+          "cost_per_day": {
+            "items": {
+              "$ref": "#/components/schemas/DayTaskCost"
+            },
+            "title": "Cost Per Day",
+            "type": "array"
+          },
+          "latency_p50_ms": {
+            "title": "Latency P50 Ms",
+            "type": "integer"
+          },
+          "latency_p95_ms": {
+            "title": "Latency P95 Ms",
+            "type": "integer"
+          },
+          "searches_per_day": {
+            "items": {
+              "$ref": "#/components/schemas/DayCount"
+            },
+            "title": "Searches Per Day",
+            "type": "array"
+          },
+          "top_zero_result_queries": {
+            "items": {
+              "$ref": "#/components/schemas/QueryCount"
+            },
+            "title": "Top Zero Result Queries",
+            "type": "array"
+          },
+          "zero_result_rate": {
+            "title": "Zero Result Rate",
+            "type": "number"
+          }
+        },
+        "required": [
+          "searches_per_day",
+          "zero_result_rate",
+          "latency_p50_ms",
+          "latency_p95_ms",
+          "cost_per_day",
+          "top_zero_result_queries"
+        ],
+        "title": "AnalyticsSummary",
+        "type": "object"
+      },
       "Body_run_search_api_search_post": {
         "properties": {
           "cleared": {
@@ -108,6 +155,49 @@
           "inventory_count"
         ],
         "title": "Body_upload_product_api_products_post",
+        "type": "object"
+      },
+      "DayCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "count"
+        ],
+        "title": "DayCount",
+        "type": "object"
+      },
+      "DayTaskCost": {
+        "properties": {
+          "cost_microusd": {
+            "title": "Cost Microusd",
+            "type": "integer"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "task",
+          "cost_microusd"
+        ],
+        "title": "DayTaskCost",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -396,6 +486,24 @@
         "title": "ProductPatch",
         "type": "object"
       },
+      "QueryCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "query_text": {
+            "title": "Query Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query_text",
+          "count"
+        ],
+        "title": "QueryCount",
+        "type": "object"
+      },
       "SearchFilters": {
         "additionalProperties": false,
         "properties": {
@@ -600,6 +708,27 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/analytics/summary": {
+      "get": {
+        "operationId": "read_summary_api_analytics_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Summary",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "health_api_health_get",
