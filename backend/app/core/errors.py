@@ -96,5 +96,4 @@ class StorageFailure(CerlumeError):
 
 
 class InvalidSearchLimit(CerlumeError):
-    status_code = 400
     code = "invalid_search_limit"

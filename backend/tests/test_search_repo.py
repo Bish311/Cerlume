@@ -24,12 +24,30 @@ EVENT_LATENCY_MS = 42
 PRODUCT_COUNT = 3
 EVENT_COUNT = 2
 HOSTILE_TEXT = "o'brien; drop table products"
+SCALE = 3.0
+INTERNAL_ERROR_STATUS = 500
+LARGEST_ID = UUID("ffffffff-ffff-4fff-8fff-ffffffffffff")
+MIDDLE_ID = UUID("00000000-0000-4000-8000-000000000002")
+SMALLEST_ID = UUID("00000000-0000-4000-8000-000000000001")
+PIN_ID_SQL = "update products set id = $1 where id = $2"
 
 
 def one_hot(index: int) -> list[float]:
     vector = [0.0] * EMBEDDING_DIM
     vector[index] = 1.0
     return vector
+
+
+def scaled(vector: list[float], factor: float) -> list[float]:
+    scaled_vector: list[float] = []
+    for value in vector:
+        scaled_vector.append(value * factor)
+    return scaled_vector
+
+
+async def pin_id(pool: asyncpg.Pool, current: UUID, fixed: UUID) -> UUID:
+    await pool.execute(PIN_ID_SQL, fixed, current)
+    return fixed
 
 
 def hit_ids(hits: list[tuple[UUID, float]]) -> list[UUID]:
@@ -49,6 +67,7 @@ async def seed_lamps(pool: asyncpg.Pool) -> dict[str, UUID]:
         inventory_count=2,
         embedding=one_hot(0),
     )
+    ids["both"] = await pin_id(pool, ids["both"], MIDDLE_ID)
     ids["lamp"] = await insert_fixture_product(
         pool,
         title="Bishwayan2 Brass Lamp",
@@ -57,6 +76,7 @@ async def seed_lamps(pool: asyncpg.Pool) -> dict[str, UUID]:
         inventory_count=0,
         embedding=one_hot(1),
     )
+    ids["lamp"] = await pin_id(pool, ids["lamp"], LARGEST_ID)
     ids["chair"] = await insert_fixture_product(
         pool,
         title="Bish3 Oak Chair",
@@ -65,6 +85,7 @@ async def seed_lamps(pool: asyncpg.Pool) -> dict[str, UUID]:
         inventory_count=5,
         embedding=one_hot(2),
     )
+    ids["chair"] = await pin_id(pool, ids["chair"], SMALLEST_ID)
     return ids
 
 
@@ -96,6 +117,24 @@ async def test_keyword_or_semantics_and_ranking(pool: asyncpg.Pool) -> None:
     found = await keyword_ids(pool, "oak lamp", SearchFilters(), LIMIT)
     assert found[0] == ids["both"]
     assert ids["lamp"] in found
+
+
+async def seed_twins(pool: asyncpg.Pool) -> None:
+    for fixed in (MIDDLE_ID, SMALLEST_ID):
+        created = await insert_fixture_product(pool, title="Bish5 Cane Stool", embedding=one_hot(3))
+        await pin_id(pool, created, fixed)
+
+
+async def test_keyword_ties_break_by_ascending_id(pool: asyncpg.Pool) -> None:
+    await seed_twins(pool)
+    found = await keyword_ids(pool, "cane stool", SearchFilters(), LIMIT)
+    assert found == [SMALLEST_ID, MIDDLE_ID]
+
+
+async def test_vector_ties_break_by_ascending_id(pool: asyncpg.Pool) -> None:
+    await seed_twins(pool)
+    hits = await vector_ids(pool, one_hot(3), SearchFilters(), LIMIT)
+    assert hit_ids(hits) == [SMALLEST_ID, MIDDLE_ID]
 
 
 @pytest.mark.parametrize("text", ["the", "???", ""])
@@ -157,6 +196,7 @@ async def test_keyword_limit(pool: asyncpg.Pool) -> None:
 
 @pytest.mark.parametrize("limit", [0, -1])
 async def test_non_positive_limit_is_rejected(pool: asyncpg.Pool, limit: int) -> None:
+    assert InvalidSearchLimit.status_code == INTERNAL_ERROR_STATUS
     with pytest.raises(InvalidSearchLimit):
         await keyword_ids(pool, "lamp", SearchFilters(), limit)
     with pytest.raises(InvalidSearchLimit):
@@ -169,6 +209,13 @@ async def test_vector_closest_first(pool: asyncpg.Pool) -> None:
     assert hits[0][0] == ids["lamp"]
     assert hits[0][1] == pytest.approx(1.0, abs=SIMILARITY_TOLERANCE)
     assert hits[1][1] < hits[0][1]
+
+
+async def test_vector_similarity_is_cosine_not_distance(pool: asyncpg.Pool) -> None:
+    ids = await seed_lamps(pool)
+    hits = await vector_ids(pool, scaled(one_hot(1), SCALE), SearchFilters(), LIMIT)
+    assert hits[0][0] == ids["lamp"]
+    assert hits[0][1] == pytest.approx(1.0, abs=SIMILARITY_TOLERANCE)
 
 
 async def test_vector_filters_apply(pool: asyncpg.Pool) -> None:
