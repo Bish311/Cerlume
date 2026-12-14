@@ -34,6 +34,15 @@ def quota_error(role: Subject) -> CerlumeError:
     return QuotaExhausted(QUOTA_MESSAGE)
 
 
+async def incr_over(client: CacheClient, key: str, ttl_s: int, limit: int) -> bool:
+    pipeline = client.pipeline(transaction=True)
+    pipeline.incr(key)
+    pipeline.expire(key, ttl_s, nx=True)
+    results = await pipeline.execute()
+    count = results[0]
+    return not isinstance(count, int) or count > limit
+
+
 async def over_quota(
     client: CacheClient, bucket: Bucket, subject: str, role: Subject, now: float
 ) -> bool:
@@ -42,9 +51,4 @@ async def over_quota(
         return False
     day = datetime.fromtimestamp(now, UTC).date().isoformat()
     key = f"{QUOTA_PREFIX}:{bucket}:{subject}:{day}"
-    pipeline = client.pipeline(transaction=True)
-    pipeline.incr(key)
-    pipeline.expire(key, SECONDS_PER_DAY - int(now) % SECONDS_PER_DAY, nx=True)
-    results = await pipeline.execute()
-    count = results[0]
-    return not isinstance(count, int) or count > limit
+    return await incr_over(client, key, SECONDS_PER_DAY - int(now) % SECONDS_PER_DAY, limit)

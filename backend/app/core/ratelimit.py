@@ -7,7 +7,7 @@ from app.core.auth import AuthUser, optional_user
 from app.core.cache import CacheClient
 from app.core.errors import RateLimited
 from app.core.logging import get_logger
-from app.core.quota import Bucket, Subject, over_quota, quota_error
+from app.core.quota import Bucket, Subject, incr_over, over_quota, quota_error
 
 LIMITS: dict[Bucket, tuple[int, int]] = {
     "chat": (20, 3600),
@@ -42,12 +42,7 @@ class RateLimiter:
     async def _over_burst(self, bucket: Bucket, subject: str) -> bool:
         limit, window_s = LIMITS[bucket]
         key = f"{KEY_PREFIX}:{bucket}:{subject}:{int(self._clock() // window_s)}"
-        pipeline = self._client.pipeline(transaction=True)
-        pipeline.incr(key)
-        pipeline.expire(key, window_s, nx=True)
-        results = await pipeline.execute()
-        count = results[0]
-        return not isinstance(count, int) or count > limit
+        return await incr_over(self._client, key, window_s, limit)
 
     async def _guard(self, bucket: Bucket, over: Awaitable[bool]) -> bool:
         try:
