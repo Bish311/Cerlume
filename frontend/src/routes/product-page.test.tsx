@@ -20,9 +20,10 @@ const PRODUCT: Product = {
   shape: null,
   details: null,
   description: 'A low chair with a curved back.',
-  created_by: null,
+  is_mine: false,
   created_at: '2026-12-12T10:00:00Z',
   updated_at: '2026-12-12T10:00:00Z',
+  visibility: 'public',
 }
 
 function renderPage() {

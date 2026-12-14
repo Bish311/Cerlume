@@ -71,6 +71,7 @@ def make_image(colour: tuple[int, int, int]) -> bytes:
 def enrichment(**overrides: object) -> Enrichment:
     base = Enrichment(
         is_product=True,
+        is_safe=True,
         category="side-table",
         colour="brown",
         material="wood",
@@ -91,6 +92,7 @@ def ingest_input(image: bytes | None, **overrides: object) -> IngestInput:
         price_cents=12900,
         inventory_count=3,
         source="upload",
+        visibility="public",
     )
     return base.model_copy(update=overrides)
 

@@ -1,6 +1,6 @@
 import { NavLink, Outlet } from 'react-router'
 import { useSession, useSignOut } from '../../api/auth'
-import { hasRole } from '../../lib/ownership'
+import { hasRole, isAdmin } from '../../lib/ownership'
 
 const LINK_CLASS = ({ isActive }: { isActive: boolean }) =>
   `rounded-chip border px-3 py-1 text-sm ${isActive ? 'border-accent text-accent' : 'border-line text-muted'}`
@@ -19,9 +19,16 @@ export function DashboardLayout() {
             Upload
           </NavLink>
         )}
-        <NavLink to="/dashboard/analytics" className={LINK_CLASS}>
-          Analytics
-        </NavLink>
+        {session && isAdmin(session.user) && (
+          <>
+            <NavLink to="/dashboard/waitlist" className={LINK_CLASS}>
+              Waitlist
+            </NavLink>
+            <NavLink to="/dashboard/analytics" className={LINK_CLASS}>
+              Analytics
+            </NavLink>
+          </>
+        )}
         <button
           type="button"
           onClick={() => {

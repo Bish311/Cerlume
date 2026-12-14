@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, apiFetch, apiRequest, apiStream } from './client'
+import { ApiError, apiFetch, apiRequest, apiStream, quotaCodeOf } from './client'
 
 const BASE = 'http://localhost:8000'
 
@@ -118,5 +118,17 @@ describe('apiRequest', () => {
     stubResponse(new Response(null, { status: 204 }))
     const response = await apiRequest('/api/products/p1', { method: 'DELETE' }, 'jwt')
     expect(response.status).toBe(204)
+  })
+})
+
+describe('quota codes', () => {
+  it('types the four known codes and leaves unknown ones undefined', () => {
+    const codes = ['sign_in_required', 'waitlisted_quota', 'daily_quota', 'waitlisted']
+    for (const code of codes) {
+      expect(quotaCodeOf(code)).toBe(code)
+      expect(new ApiError(429, code, 'x', 't').quotaCode).toBe(code)
+    }
+    expect(quotaCodeOf('rate_limited')).toBeUndefined()
+    expect(new ApiError(500, 'internal_error', 'x', 't').quotaCode).toBeUndefined()
   })
 })

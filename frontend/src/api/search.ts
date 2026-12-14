@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
+import { optionalToken } from './auth'
 import { apiFetch } from './client'
 import { isSearchResponse } from './guards'
 import type { FilterField, SearchFilters, SearchResponse } from './types'
@@ -23,10 +24,11 @@ export function buildSearchForm(input: SearchInput): FormData {
   return form
 }
 
-export function searchProducts(input: SearchInput): Promise<SearchResponse> {
-  return apiFetch('/api/search', { method: 'POST', body: buildSearchForm(input) }, isSearchResponse)
+export async function searchProducts(input: SearchInput): Promise<SearchResponse> {
+  const init = { method: 'POST', body: buildSearchForm(input) }
+  return apiFetch('/api/search', init, isSearchResponse, await optionalToken())
 }
 
-export function useSearch() {
-  return useMutation({ mutationFn: searchProducts })
+export function useSearch(onError?: (error: Error) => void) {
+  return useMutation({ mutationFn: searchProducts, onError })
 }

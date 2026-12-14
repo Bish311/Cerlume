@@ -48,7 +48,7 @@ class OpenRouterLlm:
     ) -> None:
         self._settings = settings
         self._sleep = sleep
-        self._log = CallLog(pool, settings.daily_budget_microusd, today)
+        self._log = CallLog(pool, settings.daily_budget_microusd, settings.reserve_microusd, today)
         self._client = openai.AsyncOpenAI(
             api_key=settings.openrouter_api_key,
             base_url=settings.openrouter_base_url,

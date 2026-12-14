@@ -22,9 +22,27 @@ class Forbidden(CerlumeError):
     code = "forbidden"
 
 
+class Waitlisted(Forbidden):
+    code = "waitlisted"
+
+
 class RateLimited(CerlumeError):
     status_code = 429
     code = "rate_limited"
+
+
+class SignInRequired(CerlumeError):
+    status_code = 401
+    code = "sign_in_required"
+
+
+class QuotaExhausted(CerlumeError):
+    status_code = 429
+    code = "daily_quota"
+
+
+class WaitlistedQuotaExhausted(QuotaExhausted):
+    code = "waitlisted_quota"
 
 
 class DemoLimitReached(CerlumeError):
@@ -50,6 +68,16 @@ class UnsupportedImage(CerlumeError):
 class NotAProduct(CerlumeError):
     status_code = 422
     code = "not_a_product"
+
+
+class UnsafeImage(CerlumeError):
+    status_code = 422
+    code = "unsafe_image"
+
+
+class EnrichUnavailable(CerlumeError):
+    status_code = 503
+    code = "enrich_unavailable"
 
 
 class DuplicateImage(CerlumeError):
@@ -123,8 +151,3 @@ class SupabaseAdminFailure(CerlumeError):
     status_code = 502
     code = "supabase_admin_failure"
     fixed_message = "the auth provider rejected the request"
-
-
-class InvalidDemoUser(CerlumeError):
-    code = "invalid_demo_user"
-    fixed_message = "the demo account is not configured"

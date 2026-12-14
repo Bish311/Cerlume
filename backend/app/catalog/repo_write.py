@@ -27,7 +27,7 @@ where id = $1
 returning id
 """
 DELETE_PRODUCT_SQL = "delete from products where id = $1 returning image_key"
-DELETE_BY_CREATOR_SQL = "delete from products where created_by = $1 returning image_key"
+DELETE_PRIVATE_SQL = "delete from products where visibility = 'private' returning image_key"
 
 
 async def update_text(conn: Executor, id: UUID, u: TextUpdate) -> None:
@@ -57,8 +57,8 @@ async def delete_product(conn: Executor, id: UUID) -> str:
     return key
 
 
-async def delete_by_creator(conn: Executor, user_id: UUID) -> list[str]:
+async def delete_private(conn: Executor) -> list[str]:
     keys: list[str] = []
-    for record in await conn.fetch(DELETE_BY_CREATOR_SQL, user_id):
+    for record in await conn.fetch(DELETE_PRIVATE_SQL):
         keys.append(record["image_key"])
     return keys

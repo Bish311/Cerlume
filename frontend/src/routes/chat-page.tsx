@@ -1,7 +1,9 @@
 import { useState, type SyntheticEvent } from 'react'
 import { StepList, type StepLine } from '../components/progress-steps'
 import { ChatMessage } from '../components/chat-message'
+import { SignInPrompt } from '../components/sign-in-prompt'
 import { statusText } from '../lib/chat-text'
+import { CHAT_SIGN_IN_TEXT } from '../lib/quota'
 import { useChat } from '../lib/use-chat'
 
 const MAX_MESSAGE_CHARS = 1000
@@ -26,6 +28,7 @@ export function ChatPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+      {chat.signInNeeded && <SignInPrompt message={CHAT_SIGN_IN_TEXT} onClose={chat.closeSignIn} />}
       <h1 className="font-display text-3xl">Ask about the catalogue</h1>
       <div role="log" aria-live="polite" className="flex flex-col gap-3">
         {chat.turns.map((turn, index) => (

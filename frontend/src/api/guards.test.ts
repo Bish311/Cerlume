@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isAnalyticsSummary, isProduct, isProductPage, isSearchResponse } from './guards'
+import { isAnalyticsSummary, isProduct, isProductPage, isSearchResponse, isWaitlistEntry } from './guards'
 
 const product = {
   id: 'p1',
@@ -7,11 +7,11 @@ const product = {
   image_url: 'https://img.test/p1.jpg',
   price_cents: 4999,
   inventory_count: 3,
+  is_mine: false,
   brand: null,
   category: 'shelf',
   colour: 'brown',
   created_at: '2026-01-01T00:00:00Z',
-  created_by: null,
   description: null,
   details: null,
   material: 'oak',
@@ -37,7 +37,10 @@ const analytics = {
   zero_result_rate: 0.1,
 }
 
+const entry = { id: 'u1', email: 'bish1@example.com', created_at: '2026-01-01T00:00:00Z' }
+
 describe('guards accept real fixtures', () => {
+  it('waitlist entry', () => { expect(isWaitlistEntry(entry)).toBe(true); })
   it('product', () => { expect(isProduct(product)).toBe(true); })
   it('product page', () => { expect(isProductPage({ items: [product], total: 1 })).toBe(true); })
   it('search response', () => { expect(isSearchResponse(search)).toBe(true); })
@@ -45,6 +48,11 @@ describe('guards accept real fixtures', () => {
 })
 
 describe('guards reject malformed bodies', () => {
+  it('waitlist entry without an email or with a numeric id', () => {
+    expect(isWaitlistEntry({ ...entry, email: undefined })).toBe(false)
+    expect(isWaitlistEntry({ ...entry, id: 1 })).toBe(false)
+    expect(isWaitlistEntry(null)).toBe(false)
+  })
   it('product without id or with a string price', () => {
     expect(isProduct({ ...product, id: undefined })).toBe(false)
     expect(isProduct({ ...product, price_cents: '4999' })).toBe(false)

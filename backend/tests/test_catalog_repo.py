@@ -7,20 +7,24 @@ import pytest
 from app.catalog.repo import (
     MAX_PAGE_SIZE,
     count_by_creator,
-    delete_by_creator,
+    delete_private,
     delete_product,
     find_id_by_sha,
     find_id_by_source,
     get_image_key,
     get_product,
     get_products_by_ids,
+    get_visible,
     insert_product,
+    list_all,
     list_image_keys,
-    list_products,
+    list_owned,
+    list_public,
     update_price_stock,
     update_text,
 )
 from app.catalog.schemas import NewProduct, Product, TextUpdate
+from app.core.auth import AuthUser
 from app.core.errors import DuplicateImage, DuplicateSource, InvalidProductData, NotFound
 from tests.db import insert_fixture_product
 
@@ -141,9 +145,9 @@ async def test_list_products_paginates_with_total(pool: asyncpg.Pool) -> None:
     created: list[UUID] = []
     for index in range(PRODUCT_TOTAL):
         created.append(await insert_product(pool, new_product(image_key=f"k{index}.webp")))
-    first_page = await list_products(pool, PAGE_SIZE, 0)
-    second_page = await list_products(pool, PAGE_SIZE, PAGE_SIZE)
-    last_page = await list_products(pool, PAGE_SIZE, PAGE_SIZE * 2)
+    first_page = await list_public(pool, PAGE_SIZE, 0)
+    second_page = await list_public(pool, PAGE_SIZE, PAGE_SIZE)
+    last_page = await list_public(pool, PAGE_SIZE, PAGE_SIZE * 2)
     assert first_page.total == PRODUCT_TOTAL
     assert len(first_page.items) == PAGE_SIZE
     assert len(second_page.items) == PAGE_SIZE
@@ -156,7 +160,7 @@ async def test_list_products_paginates_with_total(pool: asyncpg.Pool) -> None:
 async def test_list_products_clamps_limit(pool: asyncpg.Pool) -> None:
     for index in range(OVERSIZED_COUNT):
         await insert_fixture_product(pool, image_key=f"bulk{index}.webp")
-    page = await list_products(pool, OVERSIZED_COUNT, 0)
+    page = await list_public(pool, OVERSIZED_COUNT, 0)
     assert page.total == OVERSIZED_COUNT
     assert len(page.items) == MAX_PAGE_SIZE
 
@@ -201,10 +205,10 @@ async def test_insert_other_check_violation_is_not_remapped(pool: asyncpg.Pool) 
 async def test_list_products_clamps_negative_limit_and_offset(pool: asyncpg.Pool) -> None:
     await insert_product(pool, new_product(image_key="one.webp"))
     await insert_product(pool, new_product(image_key="two.webp"))
-    empty = await list_products(pool, NEGATIVE, 0)
+    empty = await list_public(pool, NEGATIVE, 0)
     assert empty.items == []
     assert empty.total == PAGE_SIZE
-    shifted = await list_products(pool, PAGE_SIZE, NEGATIVE)
+    shifted = await list_public(pool, PAGE_SIZE, NEGATIVE)
     assert len(shifted.items) == PAGE_SIZE
 
 
@@ -311,13 +315,62 @@ async def test_get_image_key_and_list_image_keys(pool: asyncpg.Pool) -> None:
         await get_image_key(pool, uuid4())
 
 
-async def test_creator_count_and_delete_only_touch_that_creator(pool: asyncpg.Pool) -> None:
+async def test_creator_count_only_counts_that_creator(pool: asyncpg.Pool) -> None:
     await insert_product(pool, new_product(image_key="a1.webp", created_by=CREATOR_ONE))
     await insert_product(pool, new_product(image_key="a2.webp", created_by=CREATOR_ONE))
-    survivor = await insert_product(pool, new_product(image_key="b1.webp", created_by=CREATOR_TWO))
+    await insert_product(pool, new_product(image_key="b1.webp", created_by=CREATOR_TWO))
     assert await count_by_creator(pool, CREATOR_ONE) == CREATOR_ONE_COUNT
-    keys = await delete_by_creator(pool, CREATOR_ONE)
-    assert sorted(keys) == ["a1.webp", "a2.webp"]
-    assert await count_by_creator(pool, CREATOR_ONE) == 0
     assert await count_by_creator(pool, CREATOR_TWO) == 1
-    assert (await get_product(pool, survivor)).created_by == CREATOR_TWO
+
+
+async def seed_visibility(pool: asyncpg.Pool) -> dict[str, UUID]:
+    ids: dict[str, UUID] = {}
+    ids["public"] = await insert_product(pool, new_product(image_key="pub.webp"))
+    ids["mine"] = await insert_product(
+        pool, new_product(image_key="mine.webp", created_by=CREATOR_ONE, visibility="private")
+    )
+    ids["theirs"] = await insert_product(
+        pool, new_product(image_key="theirs.webp", created_by=CREATOR_TWO, visibility="private")
+    )
+    return ids
+
+
+async def test_list_scopes(pool: asyncpg.Pool) -> None:
+    ids = await seed_visibility(pool)
+    public = await list_public(pool, MAX_PAGE_SIZE, 0)
+    owned = await list_owned(pool, CREATOR_ONE, MAX_PAGE_SIZE, 0)
+    everything = await list_all(pool, MAX_PAGE_SIZE, 0)
+    assert ids_of(public.items) == [ids["public"]]
+    assert public.total == 1
+    assert sorted(ids_of(owned.items)) == sorted([ids["public"], ids["mine"]])
+    assert owned.total == len(owned.items)
+    assert sorted(ids_of(everything.items)) == sorted(ids.values())
+    assert everything.total == len(ids)
+
+
+async def test_get_visible_hides_private_from_everyone_but_owner_and_admin(
+    pool: asyncpg.Pool,
+) -> None:
+    ids = await seed_visibility(pool)
+    owner = AuthUser(id=CREATOR_ONE, role="demo")
+    stranger = AuthUser(id=CREATOR_TWO, role="demo")
+    admin = AuthUser(id=uuid4(), role="admin")
+    assert (await get_visible(pool, ids["public"], None)) is not None
+    assert await get_visible(pool, ids["mine"], None) is None
+    assert await get_visible(pool, ids["mine"], stranger) is None
+    assert await get_visible(pool, ids["mine"], owner) is not None
+    assert await get_visible(pool, ids["mine"], admin) is not None
+    assert await get_visible(pool, uuid4(), admin) is None
+
+
+async def test_search_lookup_skips_private(pool: asyncpg.Pool) -> None:
+    ids = await seed_visibility(pool)
+    found = await get_products_by_ids(pool, list(ids.values()))
+    assert ids_of(found) == [ids["public"]]
+
+
+async def test_delete_private_removes_only_private_rows(pool: asyncpg.Pool) -> None:
+    ids = await seed_visibility(pool)
+    keys = await delete_private(pool)
+    assert sorted(keys) == ["mine.webp", "theirs.webp"]
+    assert ids_of((await list_all(pool, PAGE_SIZE, 0)).items) == [ids["public"]]

@@ -54,6 +54,13 @@ describe('chatErrorText', () => {
     expect(chatErrorText('budget_exceeded', 'x')).toMatch(/paused/i)
   })
 
+  it('turns the daily quota codes into friendly messages', () => {
+    expect(chatErrorText('waitlisted_quota', 'x')).toBe(
+      "You're on the waitlist. Free limits reset at midnight UTC.",
+    )
+    expect(chatErrorText('daily_quota', 'x')).toBe("You've reached today's limit. It resets at midnight UTC.")
+  })
+
   it('passes other messages through', () => {
     expect(chatErrorText('internal_error', 'internal error')).toBe('internal error')
   })

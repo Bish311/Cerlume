@@ -14,7 +14,7 @@ from app.core.llm_types import JsonRequest, ToolRequest
 
 PROMPT_VERSION = "test-v1"
 LIVE_TASK = "parse_query"
-CHAT_TASK = "assistant_turn"
+CHAT_TASK = "chat"
 DEFAULT_COST = 0.000123
 EMBED_DIM = 1024
 FIXED_TOKENS_IN = 11

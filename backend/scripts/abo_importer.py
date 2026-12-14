@@ -10,20 +10,19 @@ from app.core.errors import (
     DuplicateImage,
     DuplicateSource,
     NotAProduct,
+    UnsafeImage,
     UnsupportedImage,
 )
 from app.core.logging import get_logger, trace_id_var
 from app.ingestion.graph import run_ingest
-from app.ingestion.schemas import IngestInput
 from scripts.abo_download import Downloader, image_url, images_index
-from scripts.abo_image import sniff_content_type
+from scripts.abo_image import SOURCE, build_input
 from scripts.abo_listings import AboItem
 from scripts.abo_report import ImportReport
 from scripts.abo_select import price_and_stock
 
 IMPORT_CONCURRENCY = 8
 PROGRESS_EVERY = 25
-SOURCE = "abo"
 TRACE_HEX_CHARS = 8
 logger = get_logger(__name__)
 
@@ -60,7 +59,7 @@ class Importer:
             logger.warning("daily budget spent, stopping at %s", item.item_id)
         except (DuplicateImage, DuplicateSource):
             self.report.skipped += 1
-        except (NotAProduct, UnsupportedImage) as error:
+        except (NotAProduct, UnsafeImage, UnsupportedImage) as error:
             self.report.rejected.append(item.item_id)
             logger.info("rejected %s: %s", item.item_id, error.code)
         except CerlumeError as error:
@@ -77,17 +76,7 @@ class Importer:
         url = image_url(self.index, item.main_image_id)
         image = await asyncio.to_thread(self.downloader.fetch, url)
         price, stock = price_and_stock(item.item_id)
-        data = IngestInput(
-            image=image,
-            content_type=sniff_content_type(image),
-            title=item.title,
-            brand=item.brand,
-            price_cents=price,
-            inventory_count=stock,
-            source=SOURCE,
-            source_id=item.item_id,
-            known=item.known,
-        )
+        data = build_input(item, image, price, stock)
         async for _ in run_ingest(self.deps, data, "create"):
             pass
         self.report.imported += 1

@@ -15,6 +15,7 @@ from tests.fakes import FakeLlm
 INDEX_SQL = "select indexname from pg_indexes where indexname like '%_created_at_idx'"
 OK_STATUS = 200
 UNAUTHORIZED = 401
+FORBIDDEN = 403
 SUMMARY_PATH = "/api/analytics/summary"
 NOW = datetime(2026, 12, 12, 12, 0, tzinfo=UTC)
 DAY_ONE = datetime(2026, 12, 10, 9, 0, tzinfo=UTC)
@@ -131,10 +132,14 @@ async def read_summary(api: Api, headers: dict[str, str]) -> int:
     return response.status_code
 
 
-async def test_summary_route_allows_admin_and_demo(settings: Settings, pool: asyncpg.Pool) -> None:
+async def test_analytics_ok_for_admin(settings: Settings, pool: asyncpg.Pool) -> None:
     async with api_client(settings, pool, FakeLlm()) as api:
         assert await read_summary(api, admin_headers()) == OK_STATUS
-        assert await read_summary(api, demo_headers()) == OK_STATUS
+
+
+async def test_analytics_forbidden_for_demo(settings: Settings, pool: asyncpg.Pool) -> None:
+    async with api_client(settings, pool, FakeLlm()) as api:
+        assert await read_summary(api, demo_headers()) == FORBIDDEN
 
 
 async def test_window_is_whole_utc_days(pool: asyncpg.Pool) -> None:
@@ -165,4 +170,8 @@ async def test_log_tables_have_time_indexes(pool: asyncpg.Pool) -> None:
     found: list[str] = []
     for record in names:
         found.append(record["indexname"])
-    assert sorted(found) == ["llm_calls_created_at_idx", "search_events_created_at_idx"]
+    assert sorted(found) == [
+        "llm_calls_created_at_idx",
+        "products_visibility_created_at_idx",
+        "search_events_created_at_idx",
+    ]

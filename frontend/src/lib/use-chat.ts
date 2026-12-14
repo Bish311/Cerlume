@@ -1,11 +1,12 @@
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { streamChat } from '../api/chat'
-import { ApiError } from '../api/client'
+import { ApiError, quotaCodeOf } from '../api/client'
 import type { ChatTurn } from '../api/types'
 import { answerText, chatFailure, isToolStatus, type ToolStatus } from './chat-events'
 import { recent } from './chat-history'
 import { chatErrorText } from './chat-text'
+import { isSignInRequired } from './quota'
 import { STREAM_CUT_SHORT } from './errors'
 
 function isAbort(error: unknown): boolean {
@@ -16,6 +17,7 @@ export function useChat() {
   const [turns, setTurns] = useState<ChatTurn[]>([])
   const [statuses, setStatuses] = useState<ToolStatus[]>([])
   const [streamError, setStreamError] = useState<string | null>(null)
+  const [signInNeeded, setSignInNeeded] = useState(false)
   const controller = useRef<AbortController | null>(null)
 
   useEffect(
@@ -34,6 +36,7 @@ export function useChat() {
       setTurns(recent([...history, { role: 'user', content: message }]))
       setStatuses([])
       setStreamError(null)
+      setSignInNeeded(false)
       try {
         await streamChat(
           { message, history },
@@ -47,13 +50,19 @@ export function useChat() {
             } else if (event === 'error') {
               outcome.ended = true
               const failure = chatFailure(data)
-              setStreamError(chatErrorText(failure.code, failure.message))
+              const mustSignIn = quotaCodeOf(failure.code) === 'sign_in_required'
+              setSignInNeeded(mustSignIn)
+              setStreamError(mustSignIn ? null : chatErrorText(failure.code, failure.message))
             }
           },
           abort.signal,
         )
       } catch (error) {
         if (isAbort(error)) {
+          return
+        }
+        if (isSignInRequired(error)) {
+          setSignInNeeded(true)
           return
         }
         throw error
@@ -73,5 +82,9 @@ export function useChat() {
     error: requestError ?? streamError,
     pending: mutation.isPending,
     send: mutation.mutate,
+    signInNeeded,
+    closeSignIn: () => {
+      setSignInNeeded(false)
+    },
   }
 }

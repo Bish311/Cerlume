@@ -47,12 +47,15 @@ async def test_source_pair_is_unique(pool: asyncpg.Pool) -> None:
 
 async def test_rls_enabled_on_all_tables(pool: asyncpg.Pool) -> None:
     flags = await pool.fetch(
-        "select relname, relrowsecurity from pg_class "
-        "where relname in ('products', 'search_events', 'llm_calls')"
+        "select c.relname, c.relrowsecurity from pg_class c "
+        "join pg_namespace n on n.oid = c.relnamespace "
+        "where n.nspname = 'public' and c.relkind in ('r', 'p')"
     )
-    assert len(flags) == len(("products", "search_events", "llm_calls"))
+    names: set[str] = set()
     for row in flags:
-        assert row["relrowsecurity"] is True
+        names.add(row["relname"])
+        assert row["relrowsecurity"] is True, row["relname"]
+    assert {"products", "search_events", "llm_calls", "budget_days"} <= names
 
 
 async def test_tables_start_empty_each_test(pool: asyncpg.Pool) -> None:

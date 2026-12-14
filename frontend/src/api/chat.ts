@@ -1,3 +1,4 @@
+import { optionalToken } from './auth'
 import { apiRequest } from './client'
 import { readSse, type OnEvent } from './sse-reader'
 import type { ChatRequest } from './types'
@@ -13,5 +14,5 @@ export async function streamChat(
     body: JSON.stringify(req),
     signal,
   }
-  await readSse(await apiRequest('/api/chat', init), onEvent)
+  await readSse(await apiRequest('/api/chat', init, await optionalToken()), onEvent)
 }

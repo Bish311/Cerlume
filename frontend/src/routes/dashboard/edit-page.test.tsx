@@ -18,7 +18,7 @@ const PRODUCT = makeProduct({
   title: 'Bish1 walnut chair',
   price_cents: 129900,
   description: 'A low chair.',
-  created_by: 'someone-else',
+  is_mine: false,
 })
 
 let stub = vi.fn<typeof fetch>()
@@ -100,12 +100,20 @@ describe('EditPage', () => {
   it('lets a demo user edit their own product and hints that brand sticks', async () => {
     session = DEMO_SESSION
     respond('')
-    stub = vi.fn(() => Promise.resolve(Response.json({ ...PRODUCT, created_by: 'demo-id' })))
+    stub = vi.fn(() => Promise.resolve(Response.json({ ...PRODUCT, is_mine: true })))
     vi.stubGlobal('fetch', stub)
     renderPage()
     expect(await screen.findByRole('button', { name: 'Save changes' })).toBeTruthy()
     expect(screen.getByText(/brand cannot be cleared/i)).toBeTruthy()
     expect(screen.getByLabelText('Price (USD)').getAttribute('inputmode')).toBe('decimal')
+  })
+
+  it('reads the product with the session token so private ones load', async () => {
+    respond('')
+    renderPage()
+    await screen.findByRole('button', { name: 'Save changes' })
+    const headers = new Headers(stub.mock.calls[0]?.[1]?.headers)
+    expect(headers.get('Authorization')).toBe('Bearer jwt-admin')
   })
 
   it('does not call the server when nothing changed', async () => {

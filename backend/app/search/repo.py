@@ -21,13 +21,14 @@ with parsed as (
   select replace(plainto_tsquery('english', $1)::text, '&', '|')::tsquery as q
 )
 select p.id from products p, parsed
-where numnode(parsed.q) > 0 and p.search_tsv @@ parsed.q and {where}
+where numnode(parsed.q) > 0 and p.search_tsv @@ parsed.q
+  and p.visibility = 'public' and {where}
 order by ts_rank(p.search_tsv, parsed.q) desc, p.id
 limit ${limit}
 """
 VECTOR_SQL = """
 select id, 1 - (embedding <=> $1::vector) as similarity from products
-where embedding is not null and {where}
+where embedding is not null and visibility = 'public' and {where}
 order by embedding <=> $1::vector, id
 limit ${limit}
 """

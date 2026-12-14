@@ -1,5 +1,11 @@
 from app.core.deps import AppDeps
-from app.core.errors import LlmOutputInvalid, LlmTimeout, NotAProduct
+from app.core.errors import (
+    EnrichUnavailable,
+    LlmOutputInvalid,
+    LlmTimeout,
+    NotAProduct,
+    UnsafeImage,
+)
 from app.core.llm_types import JsonRequest
 from app.ingestion.nodes_shared import NodeUpdate, current_deps, emit
 from app.ingestion.prompts import PROMPT_VERSION, build_enrich_messages
@@ -10,16 +16,8 @@ ENRICH_TASK = "enrich"
 ENRICH_MAX_TOKENS = 700
 ENRICH_TIMEOUT_S = 60.0
 NOT_A_PRODUCT_MESSAGE = "the image does not show a purchasable product"
-FALLBACK = Enrichment(
-    is_product=True,
-    category="other",
-    colour="other",
-    material="other",
-    style="other",
-    shape="other",
-    details="",
-    description="",
-)
+UNSAFE_MESSAGE = "the image was rejected by the safety check"
+UNAVAILABLE_MESSAGE = "the product check could not run, try again later"
 
 
 def build_request(deps: AppDeps, state: IngestState) -> JsonRequest[Enrichment]:
@@ -55,8 +53,10 @@ async def enrich(state: IngestState) -> NodeUpdate:
     deps = current_deps()
     try:
         enrichment = await deps.llm.complete_json(build_request(deps, state))
-    except (LlmOutputInvalid, LlmTimeout):
-        enrichment = FALLBACK
+    except (LlmOutputInvalid, LlmTimeout) as error:
+        raise EnrichUnavailable(UNAVAILABLE_MESSAGE) from error
+    if not enrichment.is_safe:
+        raise UnsafeImage(UNSAFE_MESSAGE)
     if not enrichment.is_product:
         raise NotAProduct(NOT_A_PRODUCT_MESSAGE)
     emit("enrich", "done")

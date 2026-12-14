@@ -63,12 +63,16 @@ async def seed_lamps(pool: asyncpg.Pool) -> list[UUID]:
 
 
 async def post_search(
-    api: Api, data: dict[str, str], image: bytes | None = None, content_type: str = PNG_TYPE
+    api: Api,
+    data: dict[str, str],
+    image: bytes | None = None,
+    content_type: str = PNG_TYPE,
+    headers: dict[str, str] | None = None,
 ) -> Response:
     if image is None:
-        return await api.client.post(SEARCH_PATH, data=data)
+        return await api.client.post(SEARCH_PATH, data=data, headers=headers)
     files = {"image": ("query.png", image, content_type)}
-    return await api.client.post(SEARCH_PATH, data=data, files=files)
+    return await api.client.post(SEARCH_PATH, data=data, files=files, headers=headers)
 
 
 def hit_ids(body: dict[str, Any]) -> list[str]:

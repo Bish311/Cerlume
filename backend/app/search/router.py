@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from pydantic import TypeAdapter, ValidationError
 
+from app.core.auth import AuthUser, optional_user
 from app.core.deps import AppDeps, get_deps
 from app.core.error_handlers import describe
 from app.core.errors import InvalidSearchRequest
@@ -63,10 +64,11 @@ def read_fields(
 async def run_search(
     deps: Annotated[AppDeps, Depends(get_deps)],
     fields: Annotated[SearchFields, Depends(read_fields)],
+    viewer: Annotated[AuthUser | None, Depends(optional_user)],
     image: Annotated[UploadFile | None, File()] = None,
 ) -> SearchResponse:
     data: bytes | None = None
     if image is not None:
         data = await image.read(MAX_UPLOAD_BYTES + 1)
         await asyncio.to_thread(validate_upload, data, image.content_type or "", MAX_QUERY_PIXELS)
-    return await search(deps, build_request(fields, data))
+    return await search(deps, build_request(fields, data), viewer)

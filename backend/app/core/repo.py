@@ -13,6 +13,22 @@ SPEND_TODAY_SQL = """
 select coalesce(sum(cost_microusd), 0)::bigint from llm_calls
 where (created_at at time zone 'utc')::date = $1
 """
+RESERVE_BUDGET_SQL = """
+insert into budget_days (day, reserved_microusd) values ($1, $2)
+on conflict (day) do update set reserved_microusd = budget_days.reserved_microusd + $2
+  where budget_days.spent_microusd + budget_days.reserved_microusd + $2 <= $3
+returning day
+"""
+SETTLE_BUDGET_SQL = """
+update budget_days set reserved_microusd = reserved_microusd - $2,
+  spent_microusd = spent_microusd + $3 where day = $1
+"""
+READ_BUDGET_DAY_SQL = "select spent_microusd, reserved_microusd from budget_days where day = $1"
+
+
+class BudgetDay(BaseModel):
+    spent_microusd: int = 0
+    reserved_microusd: int = 0
 
 
 class LlmCallRow(BaseModel):
@@ -48,3 +64,22 @@ async def insert_llm_call(pool: asyncpg.Pool, row: LlmCallRow) -> None:
 
 async def spend_today_microusd(pool: asyncpg.Pool, today_utc: date) -> int:
     return await pool.fetchval(SPEND_TODAY_SQL, today_utc)
+
+
+async def reserve_budget(pool: asyncpg.Pool, day: date, amount: int, cap: int) -> bool:
+    if amount > cap:
+        return False
+    return await pool.fetchval(RESERVE_BUDGET_SQL, day, amount, cap) is not None
+
+
+async def settle_budget(pool: asyncpg.Pool, day: date, reserved: int, actual: int) -> None:
+    await pool.execute(SETTLE_BUDGET_SQL, day, reserved, actual)
+
+
+async def read_budget_day(pool: asyncpg.Pool, day: date) -> BudgetDay:
+    record = await pool.fetchrow(READ_BUDGET_DAY_SQL, day)
+    if record is None:
+        return BudgetDay()
+    return BudgetDay(
+        spent_microusd=record["spent_microusd"], reserved_microusd=record["reserved_microusd"]
+    )

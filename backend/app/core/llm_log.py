@@ -4,7 +4,8 @@ from datetime import date
 
 import asyncpg
 
-from app.core.budget import check_spend
+from app.core.budget import Reservation
+from app.core.errors import LlmTimeout
 from app.core.llm_retry import Send
 from app.core.llm_types import CallSpec
 from app.core.llm_wire import ResponseMeta
@@ -15,6 +16,7 @@ from app.core.shield import shielded
 MICROUSD_PER_USD = 1_000_000
 MS_PER_S = 1000
 INTERRUPTED_ERROR = "interrupted"
+TIMEOUT_ERRORS = (TimeoutError, LlmTimeout)
 
 logger = get_logger(__name__)
 
@@ -42,10 +44,15 @@ def build_call_row(
 
 class CallLog:
     def __init__(
-        self, pool: asyncpg.Pool, daily_budget_microusd: int, today: Callable[[], date]
+        self,
+        pool: asyncpg.Pool,
+        daily_budget_microusd: int,
+        reserves: dict[str, int],
+        today: Callable[[], date],
     ) -> None:
         self._pool = pool
         self._budget = daily_budget_microusd
+        self._reserves = reserves
         self._today = today
 
     async def run[R](
@@ -54,19 +61,35 @@ class CallLog:
         started = time.monotonic()
         meta = ResponseMeta()
         error: str | None = INTERRUPTED_ERROR
+        reservation: Reservation | None = None
+        maybe_billed = False
         try:
-            await self._check_budget()
+            reservation = Reservation(self._pool, self._today())
+            await shielded(reservation.acquire(self._reserves[spec.task], self._budget))
+            maybe_billed = True
             payload = (await send()).model_dump()
+            maybe_billed = False
             meta = ResponseMeta.model_validate(payload)
             result = parse(payload)
             error = None
             return result
         except Exception as failure:
+            maybe_billed = maybe_billed and isinstance(failure, TIMEOUT_ERRORS)
             error = f"{type(failure).__name__}: {failure}"
             raise
         finally:
             latency_ms = round((time.monotonic() - started) * MS_PER_S)
-            await shielded(self._record(build_call_row(spec, meta, latency_ms, error)))
+            row = build_call_row(spec, meta, latency_ms, error)
+            await shielded(self._finish(row, reservation, maybe_billed))
+
+    async def _finish(
+        self, row: LlmCallRow, reservation: Reservation | None, maybe_billed: bool
+    ) -> None:
+        try:
+            await self._record(row)
+        finally:
+            if reservation is not None:
+                await self._settle(row, reservation, maybe_billed)
 
     async def _record(self, row: LlmCallRow) -> None:
         try:
@@ -76,5 +99,11 @@ class CallLog:
                 raise
             logger.exception("could not record failed llm call")
 
-    async def _check_budget(self) -> None:
-        await check_spend(self._pool, self._budget, self._today())
+    async def _settle(self, row: LlmCallRow, reservation: Reservation, maybe_billed: bool) -> None:
+        actual = reservation.held if maybe_billed else row.cost_microusd or 0
+        try:
+            await reservation.settle(actual)
+        except Exception:
+            if row.ok:
+                raise
+            logger.exception("could not settle budget reservation")

@@ -3,9 +3,10 @@ from typing import Any
 
 import pytest
 
-from app.core.config import Settings
+from app.core.config import RESERVE_MICROUSD, Settings
 from tests.db import NO_ENV_FILE
 
+CHAT_RESERVE = 5000
 DEFAULT_LIVE_MODEL = Settings.model_fields["live_model"].default
 
 
@@ -59,3 +60,14 @@ def test_provider_order_parses_comma_separated_env(
     monkeypatch.setenv("CORS_ORIGINS", "http://a")
     monkeypatch.setenv("PROVIDER_ORDER", "x,y")
     assert build_settings(tmp_path).provider_order == ["x", "y"]
+
+
+def test_partial_reserve_env_merges_over_the_defaults(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("CORS_ORIGINS", "http://a")
+    monkeypatch.setenv("RESERVE_MICROUSD", f'{{"chat": {CHAT_RESERVE}}}')
+    reserves = build_settings(tmp_path).reserve_microusd
+    assert reserves["chat"] == CHAT_RESERVE
+    assert reserves["parse_query"] == RESERVE_MICROUSD["parse_query"]
+    assert reserves.keys() == RESERVE_MICROUSD.keys()

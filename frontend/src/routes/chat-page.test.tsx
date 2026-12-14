@@ -51,6 +51,36 @@ describe('ChatPage', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/too many messages/i)
   })
 
+  it('shows the waitlist message when a waitlisted user runs out of chats', async () => {
+    const body = { error: 'waitlisted_quota', message: 'x', trace_id: 't3' }
+    stubChat(() => Response.json(body, { status: 429 }))
+    renderPage()
+    send('hello')
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "You're on the waitlist. Free limits reset at midnight UTC.",
+    )
+  })
+
+  it('shows the daily limit message for a demo user', async () => {
+    const body = { error: 'daily_quota', message: 'x', trace_id: 't4' }
+    stubChat(() => Response.json(body, { status: 429 }))
+    renderPage()
+    send('hello')
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "You've reached today's limit. It resets at midnight UTC.",
+    )
+  })
+
+  it('opens the sign-in prompt when an anonymous visitor runs out of chats', async () => {
+    const body = { error: 'sign_in_required', message: 'Sign in', trace_id: 't5' }
+    stubChat(() => Response.json(body, { status: 401 }))
+    renderPage()
+    send('hello')
+    expect((await screen.findByRole('dialog')).textContent).toContain('Sign in for more.')
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toMatch(/^\/login/)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('has a polite log and one persistent status element', async () => {
     stubChat(() => new Response(turn('Sure.')))
     renderPage()

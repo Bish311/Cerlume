@@ -8,9 +8,23 @@ const INVALID_CODE = 'invalid_response'
 const INVALID_MESSAGE = 'The server sent an unexpected response'
 const NETWORK_MESSAGE = 'Could not reach the server'
 
+const QUOTA_CODES = ['sign_in_required', 'waitlisted_quota', 'daily_quota', 'waitlisted'] as const
+
+export type QuotaCode = (typeof QUOTA_CODES)[number]
+
+export function quotaCodeOf(code: string): QuotaCode | undefined {
+  for (const known of QUOTA_CODES) {
+    if (known === code) {
+      return known
+    }
+  }
+  return undefined
+}
+
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
+  readonly quotaCode: QuotaCode | undefined
   readonly traceId: string
 
   constructor(status: number, code: string, message: string, traceId: string) {
@@ -18,6 +32,7 @@ export class ApiError extends Error {
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.quotaCode = quotaCodeOf(code)
     this.traceId = traceId
   }
 }

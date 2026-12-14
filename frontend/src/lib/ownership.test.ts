@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { makeProduct } from '../test/product-fixture'
 import { canModify } from './ownership'
 
-const ROW = makeProduct({ created_by: 'demo-id' })
-const OTHER_ROW = makeProduct({ created_by: 'someone-else' })
-const DEMO = { id: 'demo-id', app_metadata: { role: 'demo' } }
-const ADMIN = { id: 'admin-id', app_metadata: { role: 'admin' } }
+const ROW = makeProduct({ is_mine: true })
+const OTHER_ROW = makeProduct({ is_mine: false })
+const DEMO = { app_metadata: { role: 'demo' } }
+const ADMIN = { app_metadata: { role: 'admin' } }
 
 describe('canModify', () => {
   it('lets a demo user change only their own rows', () => {
@@ -18,6 +18,6 @@ describe('canModify', () => {
   })
 
   it('refuses a user with no role', () => {
-    expect(canModify({ id: 'demo-id', app_metadata: {} }, ROW)).toBe(false)
+    expect(canModify({ app_metadata: {} }, ROW)).toBe(false)
   })
 })

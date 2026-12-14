@@ -23,6 +23,8 @@ from tests.fakes import FakeLlm
 SECRET = "bish1-test-secret-with-at-least-32-bytes"
 ADMIN_ID = UUID("00000000-0000-4000-8000-0000000000a1")
 DEMO_ID = UUID("00000000-0000-4000-8000-0000000000d2")
+OTHER_DEMO_ID = UUID("00000000-0000-4000-8000-0000000000d3")
+WAITLISTED_ID = UUID("00000000-0000-4000-8000-0000000000e4")
 FUTURE_EXP = 4_102_444_800
 CACHE_TTL_S = 60
 BASE_URL = "http://test"
@@ -52,13 +54,10 @@ class Api:
     clock: FakeClock
 
 
-def headers_for(user_id: UUID, role: str) -> dict[str, str]:
-    payload = {
-        "sub": str(user_id),
-        "aud": "authenticated",
-        "exp": FUTURE_EXP,
-        "app_metadata": {"role": role},
-    }
+def headers_for(user_id: UUID, role: str | None) -> dict[str, str]:
+    payload: dict[str, Any] = {"sub": str(user_id), "aud": "authenticated", "exp": FUTURE_EXP}
+    if role is not None:
+        payload["app_metadata"] = {"role": role}
     return {"Authorization": f"Bearer {jwt.encode(payload, SECRET, algorithm='HS256')}"}
 
 
@@ -68,6 +67,14 @@ def admin_headers() -> dict[str, str]:
 
 def demo_headers() -> dict[str, str]:
     return headers_for(DEMO_ID, "demo")
+
+
+def other_demo_headers() -> dict[str, str]:
+    return headers_for(OTHER_DEMO_ID, "demo")
+
+
+def waitlisted_headers() -> dict[str, str]:
+    return headers_for(WAITLISTED_ID, None)
 
 
 def parse_sse(body: str) -> list[Frame]:

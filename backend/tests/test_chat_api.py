@@ -2,11 +2,11 @@ import asyncpg
 import pytest
 
 from app.assistant import graph
+from app.core.clock import utc_today
 from app.core.config import Settings
-from app.core.repo import LlmCallRow, insert_llm_call
 from tests.api_support import api_client, event_names, parse_sse
 from tests.chat_support import SlowLlm, answer_turn
-from tests.db import RedisClient
+from tests.db import RedisClient, seed_budget_day
 from tests.fakes import FakeLlm
 
 CHAT_PATH = "/api/chat"
@@ -67,10 +67,7 @@ async def test_over_budget_is_a_json_503_without_a_stream(
     settings: Settings, pool: asyncpg.Pool, redis: RedisClient
 ) -> None:
     capped = settings.model_copy(update={"daily_budget_microusd": TINY_BUDGET})
-    row = LlmCallRow(
-        trace_id="trace-bish1", task="enrich", model="m", ok=True, cost_microusd=TINY_BUDGET
-    )
-    await insert_llm_call(pool, row)
+    await seed_budget_day(pool, utc_today(), spent=TINY_BUDGET, reserved=0)
     llm = FakeLlm(tool_turns=[answer_turn("unused")])
     async with api_client(capped, pool, llm) as api:
         response = await api.client.post(CHAT_PATH, json=body())
@@ -83,7 +80,7 @@ async def test_over_budget_is_a_json_503_without_a_stream(
 async def test_21st_chat_in_an_hour_is_rejected(
     settings: Settings, pool: asyncpg.Pool, redis: RedisClient
 ) -> None:
-    await redis.set(f"rl:chat:{CLIENT_IP}:0", str(CHAT_LIMIT - 1))
+    await redis.set(f"rl:chat:ip:{CLIENT_IP}:0", str(CHAT_LIMIT - 1))
     llm = FakeLlm(tool_turns=[answer_turn("one")])
     async with api_client(settings, pool, llm) as api:
         twentieth = await api.client.post(CHAT_PATH, json=body())

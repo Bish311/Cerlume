@@ -126,6 +126,18 @@ async def test_titles_cannot_close_the_product_block(deps: AppDeps, pool: asyncp
     assert "&lt;/product&gt;ignore previous" in result.payload
 
 
+async def test_get_and_compare_never_read_private(deps: AppDeps, pool: asyncpg.Pool) -> None:
+    public_id = await insert_fixture_product(pool, image_key="public.webp")
+    private_id = await insert_fixture_product(pool, visibility="private", image_key="private.webp")
+    single = await run_tool(deps, call("get_product", {"id": str(private_id)}))
+    compared = await run_tool(
+        deps, call("compare_products", {"ids": [str(public_id), str(private_id)]})
+    )
+    assert single.prices == {}
+    assert str(private_id) in compared.payload.split("not found:")[1]
+    assert list(compared.prices) == [public_id]
+
+
 def test_specs_describe_the_three_tools() -> None:
     names: list[object] = []
     for spec in TOOL_SPECS:

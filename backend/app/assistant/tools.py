@@ -5,7 +5,7 @@ from pydantic import BaseModel, ValidationError
 from app.assistant.schemas import CompareArgs, ProductArgs, SearchArgs, ToolResult, ToolStatus
 from app.assistant.tool_render import failure, render_result
 from app.catalog.schemas import Product
-from app.catalog.service import read_product
+from app.catalog.service_view import read_product
 from app.core.deps import AppDeps
 from app.core.error_handlers import describe
 from app.core.errors import NotFound
@@ -59,7 +59,7 @@ async def search_products(deps: AppDeps, raw: str) -> ToolResult:
 async def get_product(deps: AppDeps, raw: str) -> ToolResult:
     args = ProductArgs.model_validate_json(raw)
     try:
-        product = await read_product(deps, args.id)
+        product = await read_product(deps, args.id, None)
     except NotFound:
         return failure(GET_TOOL, NOT_FOUND_MESSAGE, 0)
     return render_result(GET_TOOL, [product], ToolStatus(tool=GET_TOOL))
@@ -71,7 +71,7 @@ async def compare_products(deps: AppDeps, raw: str) -> ToolResult:
     missing: list[str] = []
     for id in args.ids:
         try:
-            products.append(await read_product(deps, id))
+            products.append(await read_product(deps, id, None))
         except NotFound:
             missing.append(str(id))
     note = f"not found: {', '.join(missing)}" if missing else ""

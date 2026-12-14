@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from app.core.text import reject_nul
 
 ProductSource = Literal["abo", "upload"]
+Visibility = Literal["public", "private"]
 
 MAX_INT4 = 2_147_483_647
 MAX_TITLE_CHARS = 200
@@ -17,7 +18,7 @@ PATCH_FIELDS = ("title", "brand", "details", "description", "price_cents", "inve
 EMPTY_PATCH_MESSAGE = "at least one field is required"
 
 
-class Product(BaseModel):
+class ProductFields(BaseModel):
     id: UUID
     source: ProductSource | None
     title: str
@@ -32,9 +33,21 @@ class Product(BaseModel):
     shape: str | None
     details: str | None
     description: str | None
-    created_by: UUID | None
+    visibility: Visibility
     created_at: datetime
     updated_at: datetime
+
+
+class Product(ProductFields):
+    is_mine: bool
+
+
+class ProductRow(ProductFields):
+    created_by: UUID | None
+
+    def view(self, viewer_id: UUID | None) -> Product:
+        owned = viewer_id is not None and self.created_by == viewer_id
+        return Product(**self.model_dump(exclude={"created_by"}), is_mine=owned)
 
 
 class ProductPage(BaseModel):
@@ -61,6 +74,7 @@ class NewProduct(BaseModel):
     description: str | None = None
     embedding: list[float]
     created_by: UUID | None = None
+    visibility: Visibility = "public"
 
 
 class TextUpdate(BaseModel):

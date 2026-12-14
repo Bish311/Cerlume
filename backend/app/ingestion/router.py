@@ -6,7 +6,8 @@ from pydantic import AfterValidator
 
 from app.catalog.schemas import MAX_BRAND_CHARS, MAX_INT4, MAX_TITLE_CHARS
 from app.catalog.service import ensure_demo_capacity
-from app.core.auth import AuthUser, require_user
+from app.catalog.service_view import upload_visibility
+from app.core.auth import AuthUser, require_member
 from app.core.budget import ensure_budget
 from app.core.deps import AppDeps, get_deps
 from app.core.ratelimit import rate_limit
@@ -37,7 +38,7 @@ def read_fields(
 @router.post("", response_model=None)
 async def upload_product(
     deps: Annotated[AppDeps, Depends(get_deps)],
-    user: Annotated[AuthUser, Depends(require_user)],
+    user: Annotated[AuthUser, Depends(require_member)],
     _limit: Annotated[None, Depends(rate_limit("upload"))],
     fields: Annotated[UploadFields, Depends(read_fields)],
     image: Annotated[UploadFile, File()],
@@ -53,6 +54,7 @@ async def upload_product(
         content_type=content_type,
         source="upload",
         created_by=user.id,
+        visibility=upload_visibility(user),
         **fields.model_dump(),
     )
     return sse_response(ingest_events(deps, ingest, "create"))

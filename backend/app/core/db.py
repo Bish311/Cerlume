@@ -46,7 +46,9 @@ def build_lifespan(
                 app.state.redis = create_redis(settings.redis_url)
                 stack.push_async_callback(app.state.redis.aclose)
                 app.state.query_cache = QueryCache(app.state.redis, settings.query_cache_ttl_s)
-                app.state.rate_limiter = RateLimiter(app.state.redis, time.time)
+                app.state.rate_limiter = RateLimiter(
+                    app.state.redis, time.time, settings.trusted_proxy_hops
+                )
                 app.state.token_verifier = TokenVerifier(settings)
                 app.state.llm = OpenRouterLlm(settings, app.state.pool)
                 stack.push_async_callback(app.state.llm.aclose)

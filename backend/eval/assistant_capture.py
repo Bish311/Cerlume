@@ -70,7 +70,8 @@ def seed_products(s: Scenario) -> list[Product]:
                 shape=None,
                 details=None,
                 description=seed.description,
-                created_by=None,
+                is_mine=False,
+                visibility="public",
                 created_at=SEED_STAMP,
                 updated_at=SEED_STAMP,
             )

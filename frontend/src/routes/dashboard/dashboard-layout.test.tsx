@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DEMO_SESSION } from '../../test/fake-supabase'
+import { ADMIN_SESSION, DEMO_SESSION } from '../../test/fake-supabase'
 import { DashboardLayout } from './dashboard-layout'
 
 let session: unknown = null
@@ -38,5 +38,29 @@ describe('DashboardLayout', () => {
     renderLayout()
     expect(screen.getByRole('link', { name: 'Products' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Upload' })).toBeNull()
+  })
+
+  it('hides Analytics from a demo account', () => {
+    session = DEMO_SESSION
+    renderLayout()
+    expect(screen.queryByRole('link', { name: 'Analytics' })).toBeNull()
+  })
+
+  it('hides Waitlist from a demo account', () => {
+    session = DEMO_SESSION
+    renderLayout()
+    expect(screen.queryByRole('link', { name: 'Waitlist' })).toBeNull()
+  })
+
+  it('offers Waitlist to an admin', () => {
+    session = ADMIN_SESSION
+    renderLayout()
+    expect(screen.getByRole('link', { name: 'Waitlist' }).getAttribute('href')).toBe('/dashboard/waitlist')
+  })
+
+  it('offers Analytics to an admin', () => {
+    session = ADMIN_SESSION
+    renderLayout()
+    expect(screen.getByRole('link', { name: 'Analytics' })).toBeTruthy()
   })
 })

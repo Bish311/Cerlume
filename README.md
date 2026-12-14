@@ -1,6 +1,6 @@
 # Cerlume
 
-Cerlume is a furniture-catalogue search app. A shopper can search by text, by photo, or by both. A shopping assistant answers questions about the catalogue. A merchant can upload and edit products and see search analytics. An eval harness measures search quality.
+Cerlume is a furniture-catalogue search app. A shopper can search by text, by photo, or by both. A shopping assistant answers questions about the catalogue. A signed-in user can upload and edit products, and an admin can see search analytics. An eval harness measures search quality.
 
 Live demo: not deployed yet.
 
@@ -8,8 +8,8 @@ Live demo: not deployed yet.
 
 - **Search.** Text, image, or text plus image. Text queries run a keyword leg (Postgres full-text) and a vector leg (pgvector), merged by reciprocal rank fusion. An LLM query parser turns phrases such as "grey fabric bench under $480" into a clean search text, soft filters (category, colour, material, style, shape) and hard filters (price, in stock). If fewer than 5 results come back, soft filters are dropped one at a time and the response lists what was relaxed.
 - **Shopping assistant.** A chat page that calls three tools (search, get product, compare products) and streams its steps and answer. Its replies are checked against the tool results of the same turn. See [the assistant](#the-assistant).
-- **Merchant upload.** A signed-in merchant uploads a photo with a title, a price and a stock count (brand is optional). The form takes no attributes: category, colour, material, style, shape, details and description all come from the LLM enrichment step. A LangGraph pipeline validates the image, compresses it, rejects exact duplicates, enriches it with an LLM (category, colour, material, style, shape, details, description), embeds it and writes the row. The page shows each step live.
-- **Analytics.** Searches per day, zero-result rate, p50 and p95 latency, cost per day by task, and the most common zero-result queries.
+- **Upload.** A signed-in user uploads a photo with a title, a price and a stock count (brand is optional). The form takes no attributes: category, colour, material, style, shape, details and description all come from the LLM enrichment step. A LangGraph pipeline validates the image, compresses it, rejects exact duplicates, enriches it with an LLM (category, colour, material, style, shape, details, description), embeds it and writes the row. The page shows each step live. Uploads from demo accounts are private (see [Sign-in, quotas and private uploads](#sign-in-quotas-and-private-uploads)).
+- **Analytics.** Admin only. Searches per day, zero-result rate, p50 and p95 latency, cost per day by task, and the most common zero-result queries.
 - **Eval harness.** Builds a query set, grades candidates with an LLM judge, runs the three search configurations, and writes rows with bootstrap confidence intervals to `backend/eval/results.md`.
 
 ## Architecture
@@ -34,7 +34,7 @@ flowchart LR
     OR["OpenRouter<br/>chat/parser/enrich model,<br/>embedding model, judge model"]
     STORE[("Image storage<br/>local disk or Cloudflare R2")]
     PHX["Phoenix<br/>OpenTelemetry traces"]
-    AUTH["Supabase Auth<br/>JWT login"]
+    AUTH["Supabase Auth<br/>email-code login"]
 
     FE -->|"/api/search, /api/products,<br/>/api/analytics"| SEARCH
     FE --> CATALOG
@@ -64,7 +64,52 @@ Image-only queries skip the keyword leg and drop vector hits below a similarity 
 
 The cache stores the parse and the embedding, not the result list. Retrieval always runs against Postgres.
 
-Rate limits are per IP per hour and live in Redis: 60 searches, 20 chat turns, 20 product edits, 5 uploads. If Redis is down, search stays open and chat, edits and upload fail closed. A daily spend cap (`DAILY_BUDGET_MICROUSD`) stops model calls when it is reached.
+A daily spend cap (`DAILY_BUDGET_MICROUSD`) stops model calls when it is reached. Request limits and sign-in are described in the next section.
+
+## Sign-in, quotas and private uploads
+
+**Sign-in.** The sign-in page asks for an email address. Supabase sends a 6-digit code, and the page asks for it. One flow covers sign-up and log-in, and there are no passwords. Anonymous visitors can search and chat within the free quota below.
+
+**Waitlist.** A verified account with no role is waitlisted. It can search and chat within the waitlist quota. Upload, edit, delete and the dashboard return 403 with code `waitlisted`. An admin opens `/dashboard/waitlist`, sees each pending account with its email and sign-up time, and presses Approve. That sets `app_metadata.role` to `demo`. The user's next token refresh carries the role, and the dashboard refreshes the session when it sees a waitlisted role, so the user does not have to sign out.
+
+**Roles.** `admin` can do everything, including analytics and the waitlist. `demo` can upload, edit and delete its own products. A `demo` account can hold at most 20 products.
+
+**Daily quota.** Each caller has a daily count per action. The count is a fixed-window counter in Redis (`INCR` on a key that expires at the next UTC midnight), keyed by user id when a valid token is present and by client IP otherwise.
+
+| Caller | search | chat | upload | edit |
+| --- | --- | --- | --- | --- |
+| anonymous | 20 | 5 | not allowed | not allowed |
+| waitlisted | 20 | 5 | not allowed | not allowed |
+| demo | 200 | 50 | 10 | 50 |
+| admin | no limit | no limit | no limit | no limit |
+
+When the quota runs out, an anonymous caller gets 401 with code `sign_in_required` and the app shows a sign-in prompt. A waitlisted caller gets 429 with code `waitlisted_quota`. A demo caller gets 429 with code `daily_quota`.
+
+The hourly limits stay as burst protection, per user or per IP: 60 searches, 20 chat turns, 20 edits and 5 uploads. If Redis is down, search stays open and chat, edits and upload fail closed.
+
+**Client IP.** Behind a proxy, the backend reads the client address from `X-Forwarded-For` only as far as `TRUSTED_PROXY_HOPS` says. With 0, it ignores the header and uses the socket address, so a forged header cannot change the rate-limit key. With N, it takes the Nth entry from the right of the header, and falls back to the socket address if the header has fewer entries.
+
+| Setting | Value |
+| --- | --- |
+| `TRUSTED_PROXY_HOPS` | 0 locally with `docker compose`, 1 on Cloud Run's own URL, 2 behind a Google HTTPS load balancer |
+| `RESERVE_MICROUSD` | JSON object of per-task worst-case costs in microusd, for the budget reservation below. Unset means the built-in defaults |
+
+**Private uploads.** Each product has a `visibility` of `public` or `private`. Admin uploads and the ABO import are `public`. Demo uploads are `private`. Search, the assistant's tools, browse and analytics read only `public` products, so the search cache is the same for every caller. `GET /api/products/{id}` returns a private product to its owner or an admin, and returns 404 to everyone else. A demo user's dashboard lists that user's own products, public and private. The nightly reset (`.github/workflows/reset-demo.yml`, which calls `POST /api/admin/reset-demo` with the `X-Reset-Secret` header) deletes every private product and its images.
+
+### Budget: reserve then settle
+
+Before every model call the backend reserves that task's worst-case cost, then replaces the reservation with the real cost afterwards. Worst-case costs are set per task in `RESERVE_MICROUSD` (JSON, for example `{"chat": 3000}`, merged over the defaults so a partial value is fine; the defaults sit above the highest cost seen in `llm_calls`). The day's totals live in one row of `budget_days`. The reservation is a single statement:
+
+```sql
+insert into budget_days (day, reserved_microusd) values ($1, $2)
+on conflict (day) do update set reserved_microusd = budget_days.reserved_microusd + $2
+  where budget_days.spent_microusd + budget_days.reserved_microusd + $2 <= $3
+returning day
+```
+
+No returned row means the reservation does not fit, and the call is refused with `BudgetExceeded`. The first reservation of a day takes the insert path, which has no `where`, so the code checks `$2 <= $3` before running the statement. After the call, in the same shielded block that writes the `llm_calls` row, one `update` moves the reservation out of `reserved_microusd` and adds the actual cost to `spent_microusd`. This also runs when the call fails or is cancelled. A call that returned, or failed with a provider error response, settles at the cost the provider reported (0 if none). A call that was cancelled or timed out after it was sent settles at its full reservation, because the provider may still bill it.
+
+Two requests cannot both pass a check that only one of them fits. Postgres locks the day row for the duration of the `on conflict ... do update`, so concurrent reservations queue up, and the `where` is evaluated against the row as the previous reservation left it. This is the compare-and-set pattern from *Designing Data-Intensive Applications*, ch. 7 (preventing lost updates), done in one conditional write instead of a read followed by a write. The router pre-check reads `spent + reserved` from the same row.
 
 ## Search quality
 
@@ -154,6 +199,7 @@ Two causes recur across the failures. The parser misses its 2.5 s timeout on 5% 
 - **Abstention.** Of the 8 no-answer test queries, 2 returned an empty list (abstain 0.250 in every test configuration). The other 6 returned results.
 - **Timeouts.** Parser fallbacks make the parser rows DEGRADED.
 - **Latency and cost.** Measured from one machine over the public network to the model provider. They show the order of magnitude, not a production figure.
+- **Budget reservations.** If a process dies between reserving and settling, or the settle itself fails, the reservation stays counted until the day ends. Calls interrupted by a disconnect or timeout count at their reservation, so the cap can trip slightly early on days with many disconnects. The worst case is one task's reservation per crash (at most 10,000 microusd for the judge, 3,000 for a chat turn), so the cap can stop calls early. Spend passes the cap only if a call costs more than its reservation.
 - **Prices and stock.** The source dataset has no prices or stock. The import script derives them from each item's id (prices from $15.99 to $498.99, stock from 0 to 40).
 
 ## The assistant
@@ -183,11 +229,11 @@ Assistant eval (`backend/eval/assistant_results.md`, 32 scripted scenarios, dete
 You need Docker, Node 22, `uv`, and an [OpenRouter](https://openrouter.ai) API key.
 
 1. **Database.** From the repo root, run `npx supabase start`. It applies the SQL in `supabase/migrations/` and starts Postgres on port 54322, Supabase Auth on 54321 and Studio on 54323. `npx supabase status` prints the connection URL and keys.
-2. **Backend env.** Copy `backend/.env.example` to `backend/.env` and fill it in. The required values are `DATABASE_URL`, `OPENROUTER_API_KEY`, `LOCAL_STORAGE_DIR`, `PUBLIC_IMAGE_BASE_URL`, `SUPABASE_URL` and `CORS_ORIGINS`. The rest have defaults or are optional (R2 keys, demo user, reset secret). The API container reaches the host through `host.docker.internal`, so use that host in both `DATABASE_URL` and `SUPABASE_URL` (for example `http://host.docker.internal:54321`). With `127.0.0.1` in `SUPABASE_URL` the container cannot fetch the token signing keys and every signed-in request returns 401. Compose sets `REDIS_URL`, `OTEL_ENDPOINT` and `LOCAL_STORAGE_DIR` for the container, and bind-mounts `../cerlume-data/images` (next to the repo folder) onto that directory. Create that folder before the first `docker compose up`. On Linux, make it writable by uid 10001 (`sudo chown 10001 ../cerlume-data/images`), the user the API container runs as. The API serves product images from there, and the importer in step 6 writes to the same host folder.
+2. **Backend env.** Copy `backend/.env.example` to `backend/.env` and fill it in. The required values are `DATABASE_URL`, `OPENROUTER_API_KEY`, `LOCAL_STORAGE_DIR`, `PUBLIC_IMAGE_BASE_URL`, `SUPABASE_URL` and `CORS_ORIGINS`. The rest have defaults or are optional (R2 keys, reset secret). The API container reaches the host through `host.docker.internal`, so use that host in both `DATABASE_URL` and `SUPABASE_URL` (for example `http://host.docker.internal:54321`). With `127.0.0.1` in `SUPABASE_URL` the container cannot fetch the token signing keys and every signed-in request returns 401. Compose sets `REDIS_URL`, `OTEL_ENDPOINT` and `LOCAL_STORAGE_DIR` for the container, and bind-mounts `../cerlume-data/images` (next to the repo folder) onto that directory. Create that folder before the first `docker compose up`. On Linux, make it writable by uid 10001 (`sudo chown 10001 ../cerlume-data/images`), the user the API container runs as. The API serves product images from there, and the importer in step 6 writes to the same host folder.
    Then copy `backend/env/local/.env.example` to `backend/env/local/.env` for the importer. It runs on the host, so use `localhost` (for example `localhost:54322`) in its `DATABASE_URL`, not `host.docker.internal`. Set its `LOCAL_STORAGE_DIR` to the absolute path of that `cerlume-data/images` folder and `PUBLIC_IMAGE_BASE_URL` to `http://localhost:8080/images`. If the two env files point at different folders, product images show as broken.
-3. **Users.** In Supabase Studio (`http://localhost:54323`), under Authentication, add two users: an admin and a demo account. For each, set `app_metadata` to `{"role": "admin"}` or `{"role": "demo"}` (SQL editor: `update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}' where email = '<admin email>';`). Put the demo user's id in `DEMO_USER_ID` in `backend/.env`. Without a role, every dashboard call returns 403.
+3. **Users.** Start the frontend (step 5), then sign in with your own email. Supabase sends the 6-digit code to Mailpit at `http://127.0.0.1:54324`. After you sign in once, make yourself an admin in the Studio SQL editor (`http://localhost:54323`): `update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}' where email = '<your email>';`. Then sign out and in again so the new token carries the role. Everyone else signs in the same way, is waitlisted, and is approved at `/dashboard/waitlist`. For the code to appear in the email, both the "Magic Link" and the "Confirm signup" email templates must contain `{{ .Token }}`. Locally, add them to `supabase/config.toml`, under `[auth.email.template.magic_link]` and `[auth.email.template.confirmation]`, each with a `content_path` that points to an HTML file.
 4. **Services.** Run `docker compose up`. This starts the API on `localhost:8080` (change with `API_PORT`), Redis, and Phoenix. Phoenix shows traces at `http://localhost:6006`. Health check: `http://localhost:8080/api/health`.
-5. **Frontend.** Copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_API_BASE_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (`VITE_DEMO_EMAIL` and `VITE_DEMO_PASSWORD` are optional demo login values). Then:
+5. **Frontend.** Copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_API_BASE_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Then:
 
    ```
    cd frontend
@@ -232,6 +278,14 @@ Options: `--config {vector_only,hybrid,hybrid_parser}`, `--split {dev,test}`, `-
 ## Deployment
 
 The backend deploy workflow (`.github/workflows/deploy-backend.yml`) is manual: run it with `workflow_dispatch`. Nothing deploys on push.
+
+Before the first public deploy:
+
+- **Proxy hops.** Set `TRUSTED_PROXY_HOPS=1` on the Cloud Run service. With 0, every anonymous visitor and every waitlisted account shares one rate-limit bucket, because the backend sees only the proxy address.
+- **Email templates.** In the cloud Supabase project, put `{{ .Token }}` in both the "Magic Link" and the "Confirm signup" templates. New users get "Confirm signup" while Confirm email is on, and it should stay on. Hosted Supabase's built-in mailer is heavily limited, so public sign-in needs custom SMTP.
+- **Spend cap.** Set a credit limit on the OpenRouter key. `DAILY_BUDGET_MICROUSD` is a soft cap in the app, and the key limit is the hard stop.
+- **Admin.** After you promote yourself with the SQL line from the local setup, sign out and in again so the token carries the role.
+- **Old demo rows.** Rows uploaded under the old shared demo account are public. Copy that account's id before you delete it. After the new code is live, run `update products set visibility = 'private' where created_by = '<old demo user id>';`, then delete the old demo account promptly.
 
 ## Repository layout
 

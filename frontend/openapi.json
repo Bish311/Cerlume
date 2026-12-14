@@ -300,18 +300,6 @@
             "title": "Created At",
             "type": "string"
           },
-          "created_by": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Created By"
-          },
           "description": {
             "anyOf": [
               {
@@ -346,6 +334,10 @@
           "inventory_count": {
             "title": "Inventory Count",
             "type": "integer"
+          },
+          "is_mine": {
+            "title": "Is Mine",
+            "type": "boolean"
           },
           "material": {
             "anyOf": [
@@ -407,6 +399,14 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "public",
+              "private"
+            ],
+            "title": "Visibility",
+            "type": "string"
           }
         },
         "required": [
@@ -424,9 +424,10 @@
           "shape",
           "details",
           "description",
-          "created_by",
+          "visibility",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "is_mine"
         ],
         "title": "Product",
         "type": "object"
@@ -764,6 +765,31 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "WaitlistEntry": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "created_at"
+        ],
+        "title": "WaitlistEntry",
+        "type": "object"
       }
     }
   },
@@ -817,6 +843,67 @@
           }
         },
         "summary": "Reset",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/waitlist": {
+      "get": {
+        "operationId": "waitlist_api_admin_waitlist_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WaitlistEntry"
+                  },
+                  "title": "Response Waitlist Api Admin Waitlist Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Waitlist",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/waitlist/{user_id}/approve": {
+      "post": {
+        "operationId": "approve_user_api_admin_waitlist__user_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve User",
         "tags": [
           "admin"
         ]
@@ -929,6 +1016,16 @@
               "minimum": 0,
               "title": "Offset",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Mine",
+              "type": "boolean"
             }
           }
         ],

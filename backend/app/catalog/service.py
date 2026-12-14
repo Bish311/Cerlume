@@ -7,11 +7,11 @@ from pydantic import ValidationError
 from app.catalog.repo import (
     count_by_creator,
     get_product,
-    list_products,
     update_price_stock,
 )
 from app.catalog.repo import delete_product as delete_row
-from app.catalog.schemas import Product, ProductPage, ProductPatch, ProductSource
+from app.catalog.repo_read import NOT_FOUND_MESSAGE
+from app.catalog.schemas import ProductPatch, ProductRow, ProductSource
 from app.core.auth import AuthUser
 from app.core.deps import AppDeps
 from app.core.errors import (
@@ -19,6 +19,7 @@ from app.core.errors import (
     Forbidden,
     InvalidKey,
     InvalidProductData,
+    NotFound,
     StorageFailure,
 )
 from app.core.logging import get_logger
@@ -36,22 +37,17 @@ INVALID_EDIT_MESSAGE = "stored product values are not valid for editing"
 logger = get_logger(__name__)
 
 
-def ensure_can_modify(user: AuthUser, product: Product) -> None:
-    if user.role == "demo" and product.created_by != user.id:
-        raise Forbidden(FOREIGN_MESSAGE)
+def ensure_can_modify(user: AuthUser, row: ProductRow) -> None:
+    if user.role == "admin" or row.created_by == user.id:
+        return
+    if row.visibility == "private":
+        raise NotFound(NOT_FOUND_MESSAGE)
+    raise Forbidden(FOREIGN_MESSAGE)
 
 
 async def ensure_demo_capacity(deps: AppDeps, user: AuthUser) -> None:
     if user.role == "demo" and await count_by_creator(deps.pool, user.id) >= DEMO_PRODUCT_CAP:
         raise DemoLimitReached(CAP_MESSAGE)
-
-
-async def list_page(deps: AppDeps, limit: int, offset: int) -> ProductPage:
-    return await list_products(deps.pool, limit, offset)
-
-
-async def read_product(deps: AppDeps, id: UUID) -> Product:
-    return await get_product(deps.pool, id)
 
 
 async def delete_product(deps: AppDeps, user: AuthUser, id: UUID) -> None:
@@ -63,7 +59,7 @@ async def delete_product(deps: AppDeps, user: AuthUser, id: UUID) -> None:
         logger.exception("stored image %s left for the orphan sweep", key)
 
 
-def edit_input(product: Product, patch: ProductPatch) -> IngestInput:
+def edit_input(product: ProductRow, patch: ProductPatch) -> IngestInput:
     known: dict[str, str] = {}
     for name in TEXT_KNOWN_FIELDS:
         value: str | None = getattr(patch, name)
@@ -76,6 +72,7 @@ def edit_input(product: Product, patch: ProductPatch) -> IngestInput:
             price_cents=product.price_cents,
             inventory_count=product.inventory_count,
             source=product.source or FALLBACK_SOURCE,
+            visibility=product.visibility,
             known=known,
             product_id=product.id,
         )

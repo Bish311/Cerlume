@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { ApiError } from '../api/client'
+import { quotaText } from '../lib/quota'
 
 const NOT_FOUND = 404
 const DEFAULT_EMPTY_STATUSES = [NOT_FOUND]
@@ -29,9 +30,10 @@ export function ViewState<T>({ query, empty, emptyStatuses = DEFAULT_EMPTY_STATU
   }
   if (query.isError) {
     const traceId = error instanceof ApiError ? error.traceId : ''
+    const text = error instanceof ApiError ? quotaText(error.code) : undefined
     return (
       <div role="alert" className="py-12 text-center text-danger">
-        <p>{error?.message ?? 'Something went wrong'}</p>
+        <p>{text ?? error?.message ?? 'Something went wrong'}</p>
         {traceId && <p className="mt-1 text-sm text-muted">Trace id: {traceId}</p>}
       </div>
     )

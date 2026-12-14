@@ -14,6 +14,7 @@ PREVIEW = b"bish1-preview"
 CLOSING_TAG = "</product_data>"
 VALID = {
     "is_product": True,
+    "is_safe": True,
     "category": "sofa",
     "colour": "grey",
     "material": "fabric",
@@ -102,7 +103,7 @@ def test_schema_is_strict_with_enums() -> None:
 
 def test_messages_keep_merchant_text_out_of_system() -> None:
     messages = build_enrich_messages(PREVIEW, "Oak Desk", "Bish1 Home", {"colour": "oak"})
-    assert PROMPT_VERSION == "enrich-v1"
+    assert PROMPT_VERSION == "enrich-v2"
     assert messages[0]["role"] == "system"
     assert "Oak Desk" not in str(messages[0]["content"])
     assert messages[1]["role"] == "user"
