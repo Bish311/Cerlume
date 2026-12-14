@@ -9,14 +9,13 @@ from app.core.errors import SupabaseAdminFailure
 from app.core.supabase_admin import HttpSupabaseAdmin
 
 USER_ID = "00000000-0000-4000-8000-0000000000d2"
-PASSWORD = "bishwayan2-demo-password"
 SERVICE_KEY = "bish1-service-key"
 SERVER_ERROR = 500
 OK_STATUS = 200
 NOT_FOUND = 404
 
 
-async def test_set_password_puts_to_admin_endpoint(settings: Settings) -> None:
+async def test_set_role_sends_service_key_to_admin_endpoint(settings: Settings) -> None:
     seen: list[httpx.Request] = []
 
     def respond(request: httpx.Request) -> httpx.Response:
@@ -25,12 +24,10 @@ async def test_set_password_puts_to_admin_endpoint(settings: Settings) -> None:
 
     keyed = settings.model_copy(update={"supabase_service_role_key": SERVICE_KEY})
     async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
-        await HttpSupabaseAdmin(keyed, client).set_password(USER_ID, PASSWORD)
+        await HttpSupabaseAdmin(keyed, client).set_role(UUID(USER_ID), "demo")
     request = seen[0]
-    assert request.method == "PUT"
     assert str(request.url) == f"http://localhost:54321/auth/v1/admin/users/{USER_ID}"
     assert request.headers["Authorization"] == f"Bearer {SERVICE_KEY}"
-    assert json.loads(request.content) == {"password": PASSWORD}
 
 
 async def test_error_status_raises_admin_failure(settings: Settings) -> None:
@@ -39,7 +36,7 @@ async def test_error_status_raises_admin_failure(settings: Settings) -> None:
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
         with pytest.raises(SupabaseAdminFailure):
-            await HttpSupabaseAdmin(settings, client).set_password(USER_ID, PASSWORD)
+            await HttpSupabaseAdmin(settings, client).set_role(UUID(USER_ID), "demo")
 
 
 def user_json(user_id: str, role: str | None) -> dict[str, object]:

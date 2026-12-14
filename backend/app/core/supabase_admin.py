@@ -28,8 +28,6 @@ class UserPage(BaseModel):
 
 
 class SupabaseAdmin(Protocol):
-    async def set_password(self, user_id: str, password: str) -> None: ...
-
     async def list_users(self, page: int, per_page: int) -> list[AdminUser]: ...
 
     async def get_user(self, user_id: UUID) -> AdminUser | None: ...
@@ -45,9 +43,6 @@ class HttpSupabaseAdmin:
             "Authorization": f"Bearer {settings.supabase_service_role_key}",
         }
         self._http = http_client
-
-    async def set_password(self, user_id: str, password: str) -> None:
-        await self._send("PUT", f"{self._url}/{user_id}", {"password": password})
 
     async def list_users(self, page: int, per_page: int) -> list[AdminUser]:
         response = await self._send(

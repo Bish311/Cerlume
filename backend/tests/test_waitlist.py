@@ -65,9 +65,6 @@ class FakeAdmin:
     async def set_role(self, user_id: UUID, role: str) -> None:
         self.roles_set.append((user_id, role))
 
-    async def set_password(self, user_id: str, password: str) -> None:
-        return None
-
 
 def seeded_users() -> list[AdminUser]:
     return [

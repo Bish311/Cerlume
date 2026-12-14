@@ -43,8 +43,6 @@ class Settings(BaseSettings):
     supabase_url: str
     supabase_jwt_secret: str = ""
     supabase_service_role_key: str = ""
-    demo_user_id: str = ""
-    demo_password: str = ""
     reset_secret: str = ""
     cors_origins: Annotated[list[str], NoDecode]
     redis_url: str = ""
