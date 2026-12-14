@@ -4,12 +4,12 @@ from datetime import date
 
 import asyncpg
 
-from app.core.errors import BudgetExceeded
+from app.core.budget import Reservation
 from app.core.llm_retry import Send
 from app.core.llm_types import CallSpec
 from app.core.llm_wire import ResponseMeta
 from app.core.logging import get_logger, trace_id_var
-from app.core.repo import LlmCallRow, insert_llm_call, reserve_budget, settle_budget
+from app.core.repo import LlmCallRow, insert_llm_call
 from app.core.shield import shielded
 
 MICROUSD_PER_USD = 1_000_000
@@ -59,14 +59,10 @@ class CallLog:
         started = time.monotonic()
         meta = ResponseMeta()
         error: str | None = INTERRUPTED_ERROR
-        day: date | None = None
-        held = 0
+        reservation: Reservation | None = None
         try:
-            day = self._today()
-            amount = self._reserves[spec.task]
-            if not await reserve_budget(self._pool, day, amount, self._budget):
-                raise BudgetExceeded(f"daily budget of {self._budget} microusd spent")
-            held = amount
+            reservation = Reservation(self._pool, self._today())
+            await shielded(reservation.acquire(self._reserves[spec.task], self._budget))
             payload = (await send()).model_dump()
             meta = ResponseMeta.model_validate(payload)
             result = parse(payload)
@@ -78,14 +74,14 @@ class CallLog:
         finally:
             latency_ms = round((time.monotonic() - started) * MS_PER_S)
             row = build_call_row(spec, meta, latency_ms, error)
-            await shielded(self._finish(row, day, held))
+            await shielded(self._finish(row, reservation))
 
-    async def _finish(self, row: LlmCallRow, day: date | None, held: int) -> None:
+    async def _finish(self, row: LlmCallRow, reservation: Reservation | None) -> None:
         try:
             await self._record(row)
         finally:
-            if day is not None and held > 0:
-                await self._settle(row, day, held)
+            if reservation is not None:
+                await self._settle(row, reservation)
 
     async def _record(self, row: LlmCallRow) -> None:
         try:
@@ -95,9 +91,9 @@ class CallLog:
                 raise
             logger.exception("could not record failed llm call")
 
-    async def _settle(self, row: LlmCallRow, day: date, held: int) -> None:
+    async def _settle(self, row: LlmCallRow, reservation: Reservation) -> None:
         try:
-            await settle_budget(self._pool, day, held, row.cost_microusd or 0)
+            await reservation.settle(row.cost_microusd or 0)
         except Exception:
             if row.ok:
                 raise

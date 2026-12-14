@@ -9,3 +9,5 @@ select (now() at time zone 'utc')::date, coalesce(sum(cost_microusd), 0)
 from llm_calls
 where (created_at at time zone 'utc')::date = (now() at time zone 'utc')::date
 on conflict (day) do nothing;
+
+alter table budget_days enable row level security;

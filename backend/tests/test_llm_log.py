@@ -5,7 +5,7 @@ import asyncpg
 import pytest
 from pydantic import BaseModel
 
-from app.core import llm_log
+from app.core import budget, llm_log
 from app.core.errors import BudgetExceeded
 from app.core.llm_log import CallLog
 from app.core.llm_types import CallSpec
@@ -113,3 +113,29 @@ async def test_call_is_refused_when_the_reservation_does_not_fit(pool: asyncpg.P
     current = await read_budget_day(pool, TODAY)
     assert current.reserved_microusd == 0
     assert current.spent_microusd == BUDGET_MICROUSD - 100
+
+
+async def test_reservation_released_when_cancelled_during_reserve(
+    pool: asyncpg.Pool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    committed = asyncio.Event()
+    release = asyncio.Event()
+    real_reserve = budget.reserve_budget
+
+    async def slow_reserve(pool: asyncpg.Pool, day: date, amount: int, cap: int) -> bool:
+        reserved = await real_reserve(pool, day, amount, cap)
+        committed.set()
+        await release.wait()
+        return reserved
+
+    monkeypatch.setattr(budget, "reserve_budget", slow_reserve)
+    log = CallLog(pool, BUDGET_MICROUSD, RESERVES, today)
+    call = asyncio.create_task(log.run(SPEC, send, parse))
+    await committed.wait()
+    call.cancel()
+    release.set()
+    with pytest.raises(asyncio.CancelledError):
+        await call
+    current = await read_budget_day(pool, TODAY)
+    assert current.reserved_microusd == 0
+    assert current.spent_microusd == 0
