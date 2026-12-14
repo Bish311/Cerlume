@@ -9,12 +9,14 @@ from app.core.config import Settings
 from app.core.errors import (
     BudgetExceeded,
     DuplicateImage,
+    EnrichUnavailable,
     InvalidProductData,
     LlmOutputInvalid,
     LlmTimeout,
     LlmUnavailable,
     NotAProduct,
     NotFound,
+    UnsafeImage,
     UnsupportedImage,
 )
 from app.core.logging import trace_id_var
@@ -113,21 +115,28 @@ async def test_not_a_product_raises_and_writes_nothing(
 
 
 @pytest.mark.parametrize("failure", [LlmOutputInvalid("bad json"), LlmTimeout("slow")])
-async def test_enrich_failure_falls_back_to_other(
+async def test_enrich_failure_rejects_upload(
     settings: Settings, pool: asyncpg.Pool, failure: LlmOutputInvalid | LlmTimeout
 ) -> None:
     llm = FakeLlm(enrich_script(failure))
     deps = build_deps(settings, pool, llm)
-    items = await collect(deps, ingest_input(make_image(RED)))
-    product = await get_product(pool, UUID(str(items[-1])))
-    assert product.category == "other"
-    assert product.colour == "other"
-    assert product.material == "other"
-    assert product.style == "other"
-    assert product.shape == "other"
-    assert product.details == ""
-    assert product.description == ""
-    assert llm.calls == ["enrich", "embed"]
+    with pytest.raises(EnrichUnavailable):
+        await collect(deps, ingest_input(make_image(RED)))
+    assert await pool.fetchval(COUNT_SQL) == 0
+    assert "embed" not in llm.calls
+    assert await deps.storage.list_keys("catalog/") == []
+
+
+async def test_unsafe_image_rejected_before_not_a_product(
+    settings: Settings, pool: asyncpg.Pool
+) -> None:
+    llm = FakeLlm(enrich_script(enrichment(is_safe=False, is_product=False)))
+    deps = build_deps(settings, pool, llm)
+    with pytest.raises(UnsafeImage):
+        await collect(deps, ingest_input(make_image(RED)))
+    assert await pool.fetchval(COUNT_SQL) == 0
+    assert "embed" not in llm.calls
+    assert await deps.storage.list_keys("catalog/") == []
 
 
 async def test_known_metadata_not_overwritten(settings: Settings, pool: asyncpg.Pool) -> None:

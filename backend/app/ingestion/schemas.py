@@ -26,6 +26,7 @@ class Enrichment(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     is_product: bool
+    is_safe: bool
     category: str
     colour: str
     material: str

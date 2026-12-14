@@ -71,6 +71,7 @@ def make_image(colour: tuple[int, int, int]) -> bytes:
 def enrichment(**overrides: object) -> Enrichment:
     base = Enrichment(
         is_product=True,
+        is_safe=True,
         category="side-table",
         colour="brown",
         material="wood",

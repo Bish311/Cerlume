@@ -10,10 +10,10 @@ from app.catalog.schemas import MAX_INT4, ProductPatch
 from app.catalog.service import DEMO_PRODUCT_CAP, patch_events
 from app.core.auth import AuthUser
 from app.core.config import Settings
-from app.core.errors import NotFound, StorageFailure
+from app.core.errors import LlmTimeout, NotFound, StorageFailure
 from app.core.repo import LlmCallRow, insert_llm_call
 from app.ingestion.images import MAX_UPLOAD_BYTES
-from app.ingestion.schemas import StepName
+from app.ingestion.schemas import Enrichment, StepName
 from tests.api_support import (
     ADMIN_ID,
     DEMO_ID,
@@ -226,6 +226,32 @@ async def test_pipeline_failure_becomes_error_event(
     assert frames[-1].event == "error"
     assert frames[-1].data["error"] == "llm_unavailable"
     assert frames[-1].data["trace_id"] == response.headers["x-trace-id"]
+
+
+@pytest.mark.parametrize(
+    ("outcome", "code"),
+    [
+        (LlmTimeout("slow"), "enrich_unavailable"),
+        (enrichment(is_safe=False), "unsafe_image"),
+    ],
+)
+async def test_failed_gate_is_error_event_and_writes_nothing(
+    outcome: LlmTimeout | Enrichment,
+    code: str,
+    settings: Settings,
+    pool: asyncpg.Pool,
+    redis: RedisClient,
+) -> None:
+    llm = FakeLlm(enrich_script(outcome))
+    async with api_client(settings, pool, llm) as api:
+        response = await post_upload(api, colour_image(1), demo_headers())
+        keys = await api.deps.storage.list_keys("catalog/")
+    frames = parse_sse(response.text)
+    assert frames[-1].event == "error"
+    assert frames[-1].data["error"] == code
+    assert await pool.fetchval("select count(*) from products") == 0
+    assert keys == []
+    assert "embed" not in llm.calls
 
 
 @pytest.mark.parametrize("owner", [ADMIN_ID, None])

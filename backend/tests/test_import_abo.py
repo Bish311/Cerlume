@@ -5,7 +5,7 @@ import asyncpg
 import pytest
 
 from app.core.config import Settings
-from app.core.errors import BudgetExceeded, NotFound, StorageFailure
+from app.core.errors import BudgetExceeded, LlmTimeout, NotFound, StorageFailure
 from app.core.logging import get_logger
 from scripts.abo_image import sniff_content_type
 from scripts.abo_importer import import_items
@@ -101,6 +101,25 @@ async def test_not_a_product_is_rejected_not_failed(settings: Settings, pool: as
     report = await import_items(build_deps(settings, pool, llm), items, FakeDownloader(items))
     assert report == ImportReport(0, 0, [], [], ["B0Bish1"])
     assert report.failed == []
+
+
+async def test_import_counts_enrich_timeout_as_failed(
+    settings: Settings, pool: asyncpg.Pool
+) -> None:
+    items = [abo_item(1), abo_item(2)]
+    llm = FakeLlm(enrich_script(LlmTimeout("slow"), enrichment()))
+    deps = build_deps(settings, pool, llm)
+    report = await import_items(deps, items, FakeDownloader(items), concurrency=1)
+    assert report == ImportReport(1, 0, ["B0Bish1"])
+    assert await abo_rows(pool) == SINGLE
+    assert len(await deps.storage.list_keys("catalog/")) == SINGLE
+
+
+async def test_unsafe_image_is_rejected_not_failed(settings: Settings, pool: asyncpg.Pool) -> None:
+    items = [abo_item(1)]
+    llm = FakeLlm(enrich_script(enrichment(is_safe=False)))
+    report = await import_items(build_deps(settings, pool, llm), items, FakeDownloader(items))
+    assert report == ImportReport(0, 0, [], [], ["B0Bish1"])
 
 
 async def test_unreadable_image_is_rejected_not_failed(

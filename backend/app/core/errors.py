@@ -52,6 +52,16 @@ class NotAProduct(CerlumeError):
     code = "not_a_product"
 
 
+class UnsafeImage(CerlumeError):
+    status_code = 422
+    code = "unsafe_image"
+
+
+class EnrichUnavailable(CerlumeError):
+    status_code = 503
+    code = "enrich_unavailable"
+
+
 class DuplicateImage(CerlumeError):
     status_code = 409
     code = "duplicate_image"
