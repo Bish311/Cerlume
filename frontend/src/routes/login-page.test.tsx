@@ -2,11 +2,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import envTypes from '../env.d.ts?raw'
 import { LoginPage } from './login-page'
 
-const signInWithPassword = vi.fn()
+const signInWithOtp = vi.fn()
+const verifyOtp = vi.fn()
 
-vi.mock('../lib/supabase', () => ({ getSupabase: () => ({ auth: { signInWithPassword } }) }))
+vi.mock('@supabase/supabase-js', () => ({
+  createClient: () => ({ auth: { signInWithOtp, verifyOtp } }),
+}))
 
 function renderPage(entry: string) {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
@@ -23,15 +27,21 @@ function renderPage(entry: string) {
   )
 }
 
-function submit(email: string, password: string) {
+async function askForCode(email: string) {
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: email } })
-  fireEvent.change(screen.getByLabelText('Password'), { target: { value: password } })
+  fireEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
+  return screen.findByLabelText('6-digit code')
+}
+
+function enterCode(code: string) {
+  fireEvent.change(screen.getByLabelText('6-digit code'), { target: { value: code } })
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 }
 
 beforeEach(() => {
-  vi.stubEnv('VITE_DEMO_EMAIL', 'demo@example.com')
-  vi.stubEnv('VITE_DEMO_PASSWORD', 'demo-pass-1')
+  vi.stubEnv('VITE_SUPABASE_URL', 'http://localhost:54321')
+  vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key')
+  signInWithOtp.mockResolvedValue({ data: {}, error: null })
 })
 
 afterEach(() => {
@@ -41,35 +51,65 @@ afterEach(() => {
 })
 
 describe('LoginPage', () => {
-  it('shows the demo credentials', () => {
+  it('asks only for an email, with no password field', () => {
     renderPage('/login')
-    expect(screen.getByText('demo@example.com')).toBeTruthy()
-    expect(screen.getByText('demo-pass-1')).toBeTruthy()
+    expect(screen.getByLabelText('Email')).toBeTruthy()
+    expect(screen.queryByLabelText('Password')).toBeNull()
+    expect(screen.queryByText(/demo/i)).toBeNull()
   })
 
-  it('shows the error for a wrong password and stays on the page', async () => {
-    signInWithPassword.mockResolvedValue({ data: {}, error: { message: 'Invalid login credentials' } })
+  it('sends a code that creates the user, then asks for a 6-digit code', async () => {
+    renderPage('/login')
+    const field = await askForCode('bish1@example.com')
+    expect(signInWithOtp).toHaveBeenCalledWith({
+      email: 'bish1@example.com',
+      options: { shouldCreateUser: true },
+    })
+    expect(field.getAttribute('inputmode')).toBe('numeric')
+    expect(field.getAttribute('autocomplete')).toBe('one-time-code')
+    expect(field.getAttribute('maxlength')).toBe('6')
+  })
+
+  it('shows the error when the code cannot be sent and stays on the email step', async () => {
+    signInWithOtp.mockResolvedValue({ data: {}, error: { message: 'Email rate limit exceeded' } })
+    renderPage('/login')
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'bish1@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('Email rate limit exceeded')
+    expect(screen.queryByLabelText('6-digit code')).toBeNull()
+  })
+
+  it('shows a plain message for a wrong or expired code and stays on the page', async () => {
+    verifyOtp.mockResolvedValue({ data: {}, error: { message: 'Token has expired or is invalid' } })
     renderPage('/login?next=%2Fdashboard%2Fupload')
-    submit('bish1@example.com', 'wrong')
-    expect((await screen.findByRole('alert')).textContent).toBe('Invalid login credentials')
+    await askForCode('bish1@example.com')
+    enterCode('123456')
+    expect((await screen.findByRole('alert')).textContent).toBe('That code is wrong or expired.')
     expect(screen.queryByText('upload screen')).toBeNull()
   })
 
-  it('redirects to next after a good login', async () => {
-    signInWithPassword.mockResolvedValue({ data: { session: {} }, error: null })
+  it('verifies the code as an email code and redirects to next', async () => {
+    verifyOtp.mockResolvedValue({ data: { session: {} }, error: null })
     renderPage('/login?next=%2Fdashboard%2Fupload')
-    submit('bish1@example.com', 'right')
+    await askForCode('bish1@example.com')
+    enterCode('123456')
     expect(await screen.findByText('upload screen')).toBeTruthy()
-    expect(signInWithPassword).toHaveBeenCalledWith({
+    expect(verifyOtp).toHaveBeenCalledWith({
       email: 'bish1@example.com',
-      password: 'right',
+      token: '123456',
+      type: 'email',
     })
   })
 
   it('goes to the dashboard when next is missing or external', async () => {
-    signInWithPassword.mockResolvedValue({ data: { session: {} }, error: null })
+    verifyOtp.mockResolvedValue({ data: { session: {} }, error: null })
     renderPage('/login?next=https%3A%2F%2Fexample.com')
-    submit('bish1@example.com', 'right')
+    await askForCode('bish1@example.com')
+    enterCode('123456')
     expect(await screen.findByText('dashboard home')).toBeTruthy()
+  })
+
+  it('no longer declares shared demo credentials', () => {
+    expect(envTypes).not.toContain('VITE_DEMO')
   })
 })

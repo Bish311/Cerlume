@@ -203,7 +203,7 @@ You need Docker, Node 22, `uv`, and an [OpenRouter](https://openrouter.ai) API k
    Then copy `backend/env/local/.env.example` to `backend/env/local/.env` for the importer. It runs on the host, so use `localhost` (for example `localhost:54322`) in its `DATABASE_URL`, not `host.docker.internal`. Set its `LOCAL_STORAGE_DIR` to the absolute path of that `cerlume-data/images` folder and `PUBLIC_IMAGE_BASE_URL` to `http://localhost:8080/images`. If the two env files point at different folders, product images show as broken.
 3. **Users.** In Supabase Studio (`http://localhost:54323`), under Authentication, add two users: an admin and a demo account. For each, set `app_metadata` to `{"role": "admin"}` or `{"role": "demo"}` (SQL editor: `update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}' where email = '<admin email>';`). Put the demo user's id in `DEMO_USER_ID` in `backend/.env`. Without a role, every dashboard call returns 403.
 4. **Services.** Run `docker compose up`. This starts the API on `localhost:8080` (change with `API_PORT`), Redis, and Phoenix. Phoenix shows traces at `http://localhost:6006`. Health check: `http://localhost:8080/api/health`.
-5. **Frontend.** Copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_API_BASE_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (`VITE_DEMO_EMAIL` and `VITE_DEMO_PASSWORD` are optional demo login values). Then:
+5. **Frontend.** Copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_API_BASE_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Then:
 
    ```
    cd frontend

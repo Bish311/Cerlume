@@ -20,3 +20,8 @@ export const DEMO_SESSION = {
   access_token: 'jwt-demo',
   user: { id: 'demo-id', app_metadata: { role: 'demo' } },
 }
+
+export const WAITLISTED_SESSION = {
+  access_token: 'jwt-waitlisted',
+  user: { id: 'waitlisted-id', app_metadata: {} },
+}

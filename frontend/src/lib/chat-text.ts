@@ -1,4 +1,5 @@
 import { formatPrice } from './format'
+import { quotaText } from './quota'
 import type { ToolStatus } from './chat-events'
 
 export type AnswerPart = { kind: 'text'; text: string } | { kind: 'product'; id: string }
@@ -48,5 +49,5 @@ export function splitAnswer(text: string): AnswerPart[] {
 }
 
 export function chatErrorText(code: string, message: string): string {
-  return FRIENDLY_ERRORS[code] ?? message
+  return quotaText(code) ?? FRIENDLY_ERRORS[code] ?? message
 }

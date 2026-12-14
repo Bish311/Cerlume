@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useSearch } from '../api/search'
+import { isSignInRequired } from './quota'
 import type { FilterField, SearchFilters } from '../api/types'
 import type { VocabField } from './vocab'
 
@@ -13,8 +14,15 @@ interface Query {
 const EMPTY_QUERY: Query = { text: '', image: undefined, filters: {}, cleared: [] }
 
 export function useBrowseSearch() {
-  const search = useSearch()
+  const [signInNeeded, setSignInNeeded] = useState(false)
+  const search = useSearch((error) => {
+    setSignInNeeded(isSignInRequired(error))
+  })
   const [query, setQuery] = useState<Query>(EMPTY_QUERY)
+
+  function closeSignIn() {
+    setSignInNeeded(false)
+  }
 
   function run(next: Query) {
     setQuery(next)
@@ -60,5 +68,5 @@ export function useBrowseSearch() {
     search.reset()
   }
 
-  return { search, query, setText, submit, setImage, setFilter, removeChip, reset }
+  return { search, query, signInNeeded, closeSignIn, setText, submit, setImage, setFilter, removeChip, reset }
 }

@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Link, Outlet } from 'react-router'
 import { pingHealth } from '../api/health'
 import { ThemeToggle } from '../components/theme-toggle'
+import { WaitlistBanner } from '../components/waitlist-banner'
 
 export function RootLayout() {
   useEffect(() => {
@@ -26,6 +27,7 @@ export function RootLayout() {
           </nav>
         </div>
       </header>
+      <WaitlistBanner />
       <main className="mx-auto max-w-page p-gutter">
         <Outlet />
       </main>

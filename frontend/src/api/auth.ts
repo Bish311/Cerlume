@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
 import { ConfigError } from '../lib/errors'
-import { getSupabase } from '../lib/supabase'
+import { getSupabase, sendCode, verifyCode } from '../lib/supabase'
 import { ApiError } from './client'
 
 const UNAUTHORIZED = 401
@@ -12,9 +12,9 @@ interface SessionState {
   loading: boolean
 }
 
-interface Credentials {
+interface CodeEntry {
   email: string
-  password: string
+  code: string
 }
 
 export function useSession(): SessionState {
@@ -46,15 +46,14 @@ export async function optionalToken(): Promise<string | undefined> {
   }
 }
 
-export function useSignIn() {
+export function useSendCode() {
+  return useMutation({ mutationFn: sendCode })
+}
+
+export function useVerifyCode() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ email, password }: Credentials) => {
-      const { error } = await getSupabase().auth.signInWithPassword({ email, password })
-      if (error) {
-        throw error
-      }
-    },
+    mutationFn: ({ email, code }: CodeEntry) => verifyCode(email, code),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['product'] })
       void queryClient.invalidateQueries({ queryKey: ['products'] })
