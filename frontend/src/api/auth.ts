@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
+import { ConfigError } from '../lib/errors'
 import { getSupabase } from '../lib/supabase'
 import { ApiError } from './client'
 
@@ -34,13 +35,29 @@ export async function accessToken(): Promise<string | null> {
   return data.session?.access_token ?? null
 }
 
+export async function optionalToken(): Promise<string | undefined> {
+  try {
+    return (await accessToken()) ?? undefined
+  } catch (error) {
+    if (error instanceof ConfigError) {
+      return undefined
+    }
+    throw error
+  }
+}
+
 export function useSignIn() {
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async ({ email, password }: Credentials) => {
       const { error } = await getSupabase().auth.signInWithPassword({ email, password })
       if (error) {
         throw error
       }
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['product'] })
+      void queryClient.invalidateQueries({ queryKey: ['products'] })
     },
   })
 }
