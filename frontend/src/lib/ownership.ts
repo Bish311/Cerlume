@@ -16,3 +16,7 @@ export function hasRole(user: Actor): boolean {
   const role = user.app_metadata.role
   return role === 'admin' || role === 'demo'
 }
+
+export function isAdmin(user: Actor): boolean {
+  return user.app_metadata.role === 'admin'
+}

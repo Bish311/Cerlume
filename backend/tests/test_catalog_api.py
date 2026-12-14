@@ -204,9 +204,11 @@ async def test_waitlisted_cannot_edit_delete_list_mine_or_read_analytics(
         listed = await api.client.get("/api/products?mine=true", headers=headers)
         summary = await api.client.get("/api/analytics/summary", headers=headers)
         public = await api.client.get("/api/products", headers=headers)
-    for response in (patched, deleted, listed, summary):
+    for response in (patched, deleted, listed):
         assert response.status_code == FORBIDDEN
         assert response.json()["error"] == "waitlisted"
+    assert summary.status_code == FORBIDDEN
+    assert summary.json()["error"] == "forbidden"
     assert public.status_code == OK_STATUS
     assert await pool.fetchval("select count(*) from products") == 1
 
