@@ -19,7 +19,7 @@ from app.search.query_parser import PARSER_TASK
 from app.search.repo import SearchEventRow
 from app.search.schemas import SearchRequest
 from app.search.service import search
-from tests.api_support import api_client
+from tests.api_support import DEMO_ID, api_client, demo_headers, other_demo_headers
 from tests.db import RedisClient, insert_fixture_product
 from tests.fakes import FakeLlm
 from tests.ingest_support import make_image
@@ -36,6 +36,7 @@ from tests.search_support import (
 )
 
 OK = 200
+UNAUTHORIZED = 401
 UNPROCESSABLE = 422
 TOO_MANY = 429
 TOO_LARGE = 413
@@ -65,6 +66,14 @@ UNSET_FILTERS = {
     "price_max_cents": None,
     "in_stock": None,
 }
+
+
+def mine_ids(body: dict[str, Any]) -> list[str]:
+    ids: list[str] = []
+    for hit in body["hits"]:
+        if hit["product"]["is_mine"]:
+            ids.append(hit["product"]["id"])
+    return ids
 
 
 async def event_rows(pool: asyncpg.Pool) -> list[asyncpg.Record]:
@@ -178,6 +187,35 @@ async def test_search_never_returns_private(
     assert str(private_id) not in hit_ids(cold.json())
     assert str(private_id) not in hit_ids(warm.json())
     assert hit_ids(cold.json()) == hit_ids(warm.json())
+
+
+async def test_search_is_mine_follows_the_caller_not_the_cache(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    await seed_lamps(pool)
+    own_id = await insert_fixture_product(
+        pool, title="lamp", category="lamp", created_by=DEMO_ID, image_key="own.webp"
+    )
+    llm = parse_script(wire("lamp"))
+    async with api_client(settings, pool, llm) as api:
+        anonymous = await post_search(api, {"text": "lamp"})
+        owner = await post_search(api, {"text": "lamp"}, headers=demo_headers())
+        stranger = await post_search(api, {"text": "lamp"}, headers=other_demo_headers())
+        anonymous_again = await post_search(api, {"text": "lamp"})
+    assert llm.calls == [PARSER_TASK, "embed"]
+    assert mine_ids(anonymous.json()) == []
+    assert mine_ids(owner.json()) == [str(own_id)]
+    assert mine_ids(stranger.json()) == []
+    assert mine_ids(anonymous_again.json()) == []
+    assert "created_by" not in owner.json()["hits"][0]["product"]
+
+
+async def test_search_with_a_bad_token_is_unauthorized(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await post_search(api, {"text": "lamp"}, headers={"Authorization": "Bearer x"})
+    assert response.status_code == UNAUTHORIZED
 
 
 async def test_image_only_search_never_returns_private(

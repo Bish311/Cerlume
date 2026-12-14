@@ -8,10 +8,10 @@ from httpx import ASGITransport, AsyncClient
 from jwt import PyJWK, PyJWKClient, PyJWKClientError
 from jwt.algorithms import ECAlgorithm
 
-from app.core.auth import JWKS_TIMEOUT_S, AuthUser, TokenVerifier, require_user
+from app.core.auth import JWKS_TIMEOUT_S, AuthUser, TokenVerifier, require_member, require_user
 from app.core.config import Settings
 from app.core.error_handlers import register_error_handlers
-from app.core.errors import Forbidden, Unauthorized
+from app.core.errors import Unauthorized
 
 SECRET = "bish1-test-secret-with-at-least-32-bytes"
 USER_ID = "6f1c0a52-3b7e-4e0a-9d3c-2a5c1f7b8e91"
@@ -20,6 +20,7 @@ PAST_EXP = 1
 KEY_ID = "bish1-key"
 OK_STATUS = 200
 UNAUTHORIZED_STATUS = 401
+FORBIDDEN_STATUS = 403
 
 
 class StubJwkClient(PyJWKClient):
@@ -86,11 +87,12 @@ def test_unsigned_token_is_unauthorized(settings: Settings) -> None:
         build_verifier(settings).verify(token)
 
 
-def test_missing_or_unknown_role_is_forbidden(settings: Settings) -> None:
+def test_no_role_is_waitlisted(settings: Settings) -> None:
     verifier = build_verifier(settings)
     for role in (None, "owner"):
-        with pytest.raises(Forbidden):
-            verifier.verify(hs_token(claims(role)))
+        user = verifier.verify(hs_token(claims(role)))
+        assert user.role == "waitlisted"
+        assert str(user.id) == USER_ID
 
 
 def test_es256_token_is_checked_against_jwks(settings: Settings) -> None:
@@ -129,6 +131,10 @@ def build_app(settings: Settings) -> FastAPI:
     def me(user: Annotated[AuthUser, Depends(require_user)]) -> AuthUser:
         return user
 
+    @app.get("/member")
+    def member(user: Annotated[AuthUser, Depends(require_member)]) -> AuthUser:
+        return user
+
     return app
 
 
@@ -151,3 +157,19 @@ async def test_require_user_accepts_demo(settings: Settings) -> None:
     app = build_app(settings)
     demo = f"Bearer {hs_token(claims('demo'))}"
     assert await get_status(app, "/me", demo) == OK_STATUS
+
+
+async def test_require_user_accepts_waitlisted(settings: Settings) -> None:
+    app = build_app(settings)
+    assert await get_status(app, "/me", f"Bearer {hs_token(claims(None))}") == OK_STATUS
+
+
+async def test_require_member_accepts_demo_and_admin_but_not_waitlisted(settings: Settings) -> None:
+    app = build_app(settings)
+    for role in ("demo", "admin"):
+        assert await get_status(app, "/member", f"Bearer {hs_token(claims(role))}") == OK_STATUS
+    waitlisted = f"Bearer {hs_token(claims(None))}"
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
+        response = await http.get("/member", headers={"Authorization": waitlisted})
+    assert response.status_code == FORBIDDEN_STATUS
+    assert response.json()["error"] == "waitlisted"

@@ -13,7 +13,7 @@ vi.mock('../../lib/supabase', async () => {
   return { getSupabase: () => build(session) }
 })
 
-function product(id: string, title: string, createdBy: string | null): Product {
+function product(id: string, title: string, isMine: boolean): Product {
   return {
     id,
     source: 'upload',
@@ -29,14 +29,14 @@ function product(id: string, title: string, createdBy: string | null): Product {
     shape: null,
     details: null,
     description: null,
-    created_by: createdBy,
+    is_mine: isMine,
     created_at: '2026-12-12T10:00:00Z',
     updated_at: '2026-12-12T10:00:00Z',
     visibility: 'public',
   }
 }
 
-const ROWS = [product('p1', 'Bish1 own chair', 'demo-id'), product('p2', 'Bishwayan2 shelf', 'x')]
+const ROWS = [product('p1', 'Bish1 own chair', true), product('p2', 'Bishwayan2 shelf', false)]
 let fetchStub = vi.fn()
 
 function renderPage() {

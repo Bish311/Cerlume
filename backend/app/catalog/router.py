@@ -8,7 +8,7 @@ from app.catalog.repo import MAX_PAGE_SIZE
 from app.catalog.schemas import Product, ProductPage, ProductPatch
 from app.catalog.service import delete_product, patch_events
 from app.catalog.service_view import list_page, read_product
-from app.core.auth import AuthUser, optional_user, require_user
+from app.core.auth import AuthUser, optional_user, require_member
 from app.core.deps import AppDeps, get_deps
 from app.core.ratelimit import rate_limit
 from app.core.sse import sse_response
@@ -18,7 +18,7 @@ DEFAULT_PAGE_SIZE = 24
 router = APIRouter(prefix="/products", tags=["products"])
 
 Deps = Annotated[AppDeps, Depends(get_deps)]
-CurrentUser = Annotated[AuthUser, Depends(require_user)]
+CurrentUser = Annotated[AuthUser, Depends(require_member)]
 Viewer = Annotated[AuthUser | None, Depends(optional_user)]
 
 

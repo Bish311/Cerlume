@@ -22,6 +22,10 @@ class Forbidden(CerlumeError):
     code = "forbidden"
 
 
+class Waitlisted(Forbidden):
+    code = "waitlisted"
+
+
 class RateLimited(CerlumeError):
     status_code = 429
     code = "rate_limited"

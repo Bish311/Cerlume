@@ -10,7 +10,8 @@ from app.catalog.repo import (
     update_price_stock,
 )
 from app.catalog.repo import delete_product as delete_row
-from app.catalog.schemas import Product, ProductPatch, ProductSource
+from app.catalog.repo_read import NOT_FOUND_MESSAGE
+from app.catalog.schemas import ProductPatch, ProductRow, ProductSource
 from app.core.auth import AuthUser
 from app.core.deps import AppDeps
 from app.core.errors import (
@@ -18,6 +19,7 @@ from app.core.errors import (
     Forbidden,
     InvalidKey,
     InvalidProductData,
+    NotFound,
     StorageFailure,
 )
 from app.core.logging import get_logger
@@ -35,9 +37,12 @@ INVALID_EDIT_MESSAGE = "stored product values are not valid for editing"
 logger = get_logger(__name__)
 
 
-def ensure_can_modify(user: AuthUser, product: Product) -> None:
-    if user.role == "demo" and product.created_by != user.id:
-        raise Forbidden(FOREIGN_MESSAGE)
+def ensure_can_modify(user: AuthUser, row: ProductRow) -> None:
+    if user.role == "admin" or row.created_by == user.id:
+        return
+    if row.visibility == "private":
+        raise NotFound(NOT_FOUND_MESSAGE)
+    raise Forbidden(FOREIGN_MESSAGE)
 
 
 async def ensure_demo_capacity(deps: AppDeps, user: AuthUser) -> None:
@@ -54,7 +59,7 @@ async def delete_product(deps: AppDeps, user: AuthUser, id: UUID) -> None:
         logger.exception("stored image %s left for the orphan sweep", key)
 
 
-def edit_input(product: Product, patch: ProductPatch) -> IngestInput:
+def edit_input(product: ProductRow, patch: ProductPatch) -> IngestInput:
     known: dict[str, str] = {}
     for name in TEXT_KNOWN_FIELDS:
         value: str | None = getattr(patch, name)

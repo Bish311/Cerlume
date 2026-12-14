@@ -246,8 +246,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Created By */
-            created_by: string | null;
             /** Description */
             description: string | null;
             /** Details */
@@ -261,6 +259,8 @@ export interface components {
             image_url: string;
             /** Inventory Count */
             inventory_count: number;
+            /** Is Mine */
+            is_mine: boolean;
             /** Material */
             material: string | null;
             /** Price Cents */

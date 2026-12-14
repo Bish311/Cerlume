@@ -7,9 +7,9 @@ from jwt import PyJWK, PyJWKClient
 from pydantic import BaseModel
 
 from app.core.config import Settings
-from app.core.errors import Forbidden, Unauthorized
+from app.core.errors import Unauthorized, Waitlisted
 
-Role = Literal["admin", "demo"]
+Role = Literal["admin", "demo", "waitlisted"]
 
 AUDIENCE = "authenticated"
 JWKS_PATH = "/auth/v1/.well-known/jwks.json"
@@ -21,7 +21,7 @@ BEARER_SCHEME = "bearer"
 ROLES: dict[str, Role] = {"admin": "admin", "demo": "demo"}
 INVALID_TOKEN = "invalid or expired token"
 MISSING_TOKEN = "missing bearer token"
-NO_ROLE = "account has no valid role"
+WAITLISTED = "your account is on the waitlist"
 
 
 class AuthUser(BaseModel):
@@ -59,10 +59,7 @@ class TokenVerifier:
         except (jwt.PyJWTError, ValueError) as error:
             raise Unauthorized(INVALID_TOKEN) from error
         role_name = claims.app_metadata.role if claims.app_metadata else None
-        role = ROLES.get(role_name or "")
-        if role is None:
-            raise Forbidden(NO_ROLE)
-        return AuthUser(id=claims.sub, role=role)
+        return AuthUser(id=claims.sub, role=ROLES.get(role_name or "", "waitlisted"))
 
     def _signing_key(self, token: str, algorithm: str) -> PyJWK | str:
         if algorithm == SECRET_ALGORITHM and self._secret:
@@ -82,6 +79,16 @@ def bearer_token(request: Request) -> str:
 def require_user(request: Request) -> AuthUser:
     verifier: TokenVerifier = request.app.state.token_verifier
     return verifier.verify(bearer_token(request))
+
+
+def ensure_member(user: AuthUser) -> AuthUser:
+    if user.role == "waitlisted":
+        raise Waitlisted(WAITLISTED)
+    return user
+
+
+def require_member(request: Request) -> AuthUser:
+    return ensure_member(require_user(request))
 
 
 async def optional_user(request: Request) -> AuthUser | None:

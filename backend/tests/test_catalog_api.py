@@ -9,6 +9,7 @@ from PIL import Image
 from app.catalog.repo import get_product
 from app.catalog.schemas import MAX_INT4, ProductPatch
 from app.catalog.service import DEMO_PRODUCT_CAP, patch_events
+from app.catalog.service_view import upload_visibility
 from app.core.auth import AuthUser
 from app.core.config import Settings
 from app.core.errors import LlmTimeout, NotFound, StorageFailure
@@ -20,6 +21,7 @@ from tests.api_support import (
     DEMO_ID,
     OTHER_DEMO_ID,
     UPLOAD_PATH,
+    WAITLISTED_ID,
     Api,
     admin_headers,
     api_client,
@@ -29,6 +31,7 @@ from tests.api_support import (
     parse_sse,
     post_upload,
     upload_form,
+    waitlisted_headers,
 )
 from tests.db import RedisClient, insert_fixture_product
 from tests.fakes import FakeLlm
@@ -82,6 +85,13 @@ def ids_in(page: dict[str, Any]) -> list[str]:
     for item in page["items"]:
         ids.append(item["id"])
     return ids
+
+
+def mine_flags(page: dict[str, Any]) -> list[bool]:
+    flags: list[bool] = []
+    for item in page["items"]:
+        flags.append(item["is_mine"])
+    return sorted(flags)
 
 
 def colour_image(index: int) -> bytes:
@@ -168,6 +178,127 @@ async def test_private_product_404_for_stranger(
     assert stranger.json()["message"] == missing.json()["message"]
     assert owner.status_code == OK_STATUS
     assert admin.status_code == OK_STATUS
+
+
+async def test_waitlisted_cannot_upload(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    llm = FakeLlm(enrich_script(enrichment()))
+    async with api_client(settings, pool, llm) as api:
+        response = await post_upload(api, colour_image(1), waitlisted_headers())
+    assert response.status_code == FORBIDDEN
+    assert response.json()["error"] == "waitlisted"
+    assert llm.calls == []
+    assert await pool.fetchval("select count(*) from products") == 0
+
+
+async def test_waitlisted_cannot_edit_delete_list_mine_or_read_analytics(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    product_id = await insert_fixture_product(pool, created_by=WAITLISTED_ID)
+    path = f"/api/products/{product_id}"
+    headers = waitlisted_headers()
+    async with api_client(settings, pool, FakeLlm()) as api:
+        patched = await api.client.patch(path, json={"price_cents": NEW_PRICE}, headers=headers)
+        deleted = await api.client.delete(path, headers=headers)
+        listed = await api.client.get("/api/products?mine=true", headers=headers)
+        summary = await api.client.get("/api/analytics/summary", headers=headers)
+        public = await api.client.get("/api/products", headers=headers)
+    for response in (patched, deleted, listed, summary):
+        assert response.status_code == FORBIDDEN
+        assert response.json()["error"] == "waitlisted"
+    assert public.status_code == OK_STATUS
+    assert await pool.fetchval("select count(*) from products") == 1
+
+
+def test_upload_visibility_is_private_unless_admin() -> None:
+    assert upload_visibility(AuthUser(id=ADMIN_ID, role="admin")) == "public"
+    assert upload_visibility(AuthUser(id=DEMO_ID, role="demo")) == "private"
+    assert upload_visibility(AuthUser(id=WAITLISTED_ID, role="waitlisted")) == "private"
+
+
+async def test_product_has_no_created_by(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    product_id = await insert_fixture_product(pool, created_by=DEMO_ID)
+    async with api_client(settings, pool, FakeLlm()) as api:
+        single = await api.client.get(f"/api/products/{product_id}")
+        page = await api.client.get("/api/products")
+    assert "created_by" not in single.json()
+    assert "created_by" not in page.json()["items"][0]
+    assert single.json()["is_mine"] is False
+
+
+async def test_is_mine_true_only_for_owner(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    product_id = await insert_fixture_product(pool, created_by=DEMO_ID)
+    path = f"/api/products/{product_id}"
+    async with api_client(settings, pool, FakeLlm()) as api:
+        owner = await api.client.get(path, headers=demo_headers())
+        stranger = await api.client.get(path, headers=other_demo_headers())
+        anonymous = await api.client.get(path)
+        owner_page = await api.client.get("/api/products", headers=demo_headers())
+        stranger_page = await api.client.get("/api/products", headers=other_demo_headers())
+        anonymous_page = await api.client.get("/api/products")
+    assert owner.json()["is_mine"] is True
+    assert stranger.json()["is_mine"] is False
+    assert anonymous.json()["is_mine"] is False
+    assert owner_page.json()["items"][0]["is_mine"] is True
+    assert stranger_page.json()["items"][0]["is_mine"] is False
+    assert anonymous_page.json()["items"][0]["is_mine"] is False
+
+
+async def test_mine_listing_marks_admin_rows_owned_only_by_their_creator(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    await insert_fixture_product(pool, created_by=ADMIN_ID, image_key="a.webp")
+    await insert_fixture_product(pool, created_by=DEMO_ID, visibility="private", image_key="b.webp")
+    async with api_client(settings, pool, FakeLlm()) as api:
+        admin = await api.client.get("/api/products?mine=true", headers=admin_headers())
+        demo = await api.client.get("/api/products?mine=true", headers=demo_headers())
+    assert mine_flags(admin.json()) == [False, True]
+    assert mine_flags(demo.json()) == [True]
+
+
+@pytest.mark.parametrize("method", ["PATCH", "DELETE"])
+async def test_modifying_a_strangers_private_product_is_the_same_404_as_missing(
+    method: str, settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    product_id = await insert_fixture_product(pool, created_by=DEMO_ID, visibility="private")
+    async with api_client(settings, pool, FakeLlm()) as api:
+        stranger = await api.client.request(
+            method,
+            f"/api/products/{product_id}",
+            json={"price_cents": NEW_PRICE},
+            headers=other_demo_headers(),
+        )
+        missing = await api.client.request(
+            method,
+            f"/api/products/{uuid4()}",
+            json={"price_cents": NEW_PRICE},
+            headers=other_demo_headers(),
+        )
+    assert stranger.status_code == missing.status_code == NOT_FOUND
+    assert stranger.json()["error"] == missing.json()["error"]
+    assert stranger.json()["message"] == missing.json()["message"]
+    assert await pool.fetchval("select count(*) from products") == 1
+
+
+@pytest.mark.parametrize("method", ["PATCH", "DELETE"])
+async def test_modifying_a_strangers_public_product_stays_403(
+    method: str, settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    product_id = await insert_fixture_product(pool, created_by=DEMO_ID)
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await api.client.request(
+            method,
+            f"/api/products/{product_id}",
+            json={"price_cents": NEW_PRICE},
+            headers=other_demo_headers(),
+        )
+    assert response.status_code == FORBIDDEN
+    assert response.json()["error"] == "forbidden"
 
 
 async def test_mine_lists_owned_for_demo_and_everything_for_admin(

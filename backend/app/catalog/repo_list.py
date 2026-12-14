@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from uuid import UUID
 
 from app.catalog.repo_read import (
@@ -18,32 +19,41 @@ COUNT_SCOPED_SQL = "select count(*) from products where " + SCOPE_SQL
 GET_VISIBLE_SQL = GET_PRODUCT_SQL + " and (visibility = 'public' or created_by = $2 or $3::bool)"
 
 
-async def list_scoped(
-    conn: Executor, include_private: bool, owner: UUID | None, limit: int, offset: int
-) -> ProductPage:
-    total = await conn.fetchval(COUNT_SCOPED_SQL, include_private, owner)
+@dataclass(frozen=True)
+class Scope:
+    include_private: bool
+    owner: UUID | None
+    viewer_id: UUID | None
+
+
+async def list_scoped(conn: Executor, scope: Scope, limit: int, offset: int) -> ProductPage:
+    total = await conn.fetchval(COUNT_SCOPED_SQL, scope.include_private, scope.owner)
     items: list[Product] = []
     for record in await conn.fetch(
-        LIST_SCOPED_SQL, include_private, owner, clamp_limit(limit), max(offset, 0)
+        LIST_SCOPED_SQL, scope.include_private, scope.owner, clamp_limit(limit), max(offset, 0)
     ):
-        items.append(to_product(record))
+        items.append(to_product(record, scope.viewer_id))
     return ProductPage(items=items, total=total)
 
 
-async def list_public(conn: Executor, limit: int, offset: int) -> ProductPage:
-    return await list_scoped(conn, False, None, limit, offset)
+async def list_public(
+    conn: Executor, limit: int, offset: int, viewer_id: UUID | None = None
+) -> ProductPage:
+    return await list_scoped(conn, Scope(False, None, viewer_id), limit, offset)
 
 
 async def list_owned(conn: Executor, owner: UUID, limit: int, offset: int) -> ProductPage:
-    return await list_scoped(conn, True, owner, limit, offset)
+    return await list_scoped(conn, Scope(True, owner, owner), limit, offset)
 
 
-async def list_all(conn: Executor, limit: int, offset: int) -> ProductPage:
-    return await list_scoped(conn, True, None, limit, offset)
+async def list_all(
+    conn: Executor, limit: int, offset: int, viewer_id: UUID | None = None
+) -> ProductPage:
+    return await list_scoped(conn, Scope(True, None, viewer_id), limit, offset)
 
 
 async def get_visible(conn: Executor, id: UUID, viewer: AuthUser | None) -> Product | None:
     owner = viewer.id if viewer is not None else None
     is_admin = viewer is not None and viewer.role == "admin"
     record = await conn.fetchrow(GET_VISIBLE_SQL, id, owner, is_admin)
-    return to_product(record) if record is not None else None
+    return to_product(record, owner) if record is not None else None

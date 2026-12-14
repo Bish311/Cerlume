@@ -300,18 +300,6 @@
             "title": "Created At",
             "type": "string"
           },
-          "created_by": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Created By"
-          },
           "description": {
             "anyOf": [
               {
@@ -346,6 +334,10 @@
           "inventory_count": {
             "title": "Inventory Count",
             "type": "integer"
+          },
+          "is_mine": {
+            "title": "Is Mine",
+            "type": "boolean"
           },
           "material": {
             "anyOf": [
@@ -432,10 +424,10 @@
           "shape",
           "details",
           "description",
-          "created_by",
           "visibility",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "is_mine"
         ],
         "title": "Product",
         "type": "object"

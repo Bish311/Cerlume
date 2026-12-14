@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 import asyncpg
 
 from app.catalog.repo_read import get_products_by_ids
+from app.core.auth import AuthUser
 from app.core.deps import AppDeps
 from app.core.logging import get_logger, trace_id_var
 from app.core.shield import shielded
@@ -31,11 +32,12 @@ def build_legs(req: SearchRequest, resolved: Resolved) -> Legs:
     )
 
 
-async def to_hits(deps: AppDeps, found: Retrieved) -> list[SearchHit]:
+async def to_hits(deps: AppDeps, found: Retrieved, viewer: AuthUser | None) -> list[SearchHit]:
     scores: dict[UUID, float] = {}
     for id, score in found.hits:
         scores[id] = score
-    products = await get_products_by_ids(deps.pool, list(scores))
+    viewer_id = viewer.id if viewer is not None else None
+    products = await get_products_by_ids(deps.pool, list(scores), viewer_id)
     hits: list[SearchHit] = []
     for product in products:
         hits.append(SearchHit(product=product, score=scores[product.id]))
@@ -65,7 +67,7 @@ async def record_event(
         logger.warning("search event insert failed: %s", error)
 
 
-async def execute(deps: AppDeps, req: SearchRequest) -> SearchResponse:
+async def execute(deps: AppDeps, req: SearchRequest, viewer: AuthUser | None) -> SearchResponse:
     started = perf_counter()
     preview = None
     if req.image is not None:
@@ -75,7 +77,7 @@ async def execute(deps: AppDeps, req: SearchRequest) -> SearchResponse:
     found = await retrieve(deps.pool, build_legs(req, resolved), plan)
     applied: SearchFilters = merged(plan)
     response = SearchResponse(
-        hits=await to_hits(deps, found),
+        hits=await to_hits(deps, found, viewer),
         parsed=applied,
         relaxed=found.relaxed,
         trace_id=trace_id_var.get(),
@@ -85,11 +87,13 @@ async def execute(deps: AppDeps, req: SearchRequest) -> SearchResponse:
     return response
 
 
-async def search(deps: AppDeps, req: SearchRequest) -> SearchResponse:
+async def search(
+    deps: AppDeps, req: SearchRequest, viewer: AuthUser | None = None
+) -> SearchResponse:
     if trace_id_var.get():
-        return await execute(deps, req)
+        return await execute(deps, req, viewer)
     token = trace_id_var.set(uuid4().hex)
     try:
-        return await execute(deps, req)
+        return await execute(deps, req, viewer)
     finally:
         trace_id_var.reset(token)
