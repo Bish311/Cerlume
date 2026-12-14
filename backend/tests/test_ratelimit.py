@@ -125,6 +125,30 @@ def test_subject_key_prefers_the_user() -> None:
     user_id = uuid4()
     assert subject_key(AuthUser(id=user_id, role="demo"), IP) == f"u:{user_id}"
     assert subject_key(None, IP) == SUBJECT
+    assert subject_key(AuthUser(id=user_id, role="admin"), IP) == f"u:{user_id}"
+
+
+def test_subject_key_keys_waitlisted_by_ip() -> None:
+    user = AuthUser(id=uuid4(), role="waitlisted")
+    assert subject_key(user, IP) == SUBJECT
+
+
+def test_ipv6_callers_share_a_key_within_a_64() -> None:
+    first = subject_key(None, "2001:db8:1:2:aaaa::1")
+    second = subject_key(None, "2001:db8:1:2:bbbb::9")
+    assert first == second == "ip:2001:db8:1:2::/64"
+    waitlisted = AuthUser(id=uuid4(), role="waitlisted")
+    assert subject_key(waitlisted, "2001:db8:1:2:cccc::5") == first
+
+
+def test_ipv6_callers_in_different_64s_stay_separate() -> None:
+    assert subject_key(None, "2001:db8:1:2::1") != subject_key(None, "2001:db8:1:3::1")
+
+
+def test_ipv4_and_unparsable_values_are_unchanged() -> None:
+    assert subject_key(None, "198.51.100.4") == "ip:198.51.100.4"
+    assert subject_key(None, "unknown") == "ip:unknown"
+    assert subject_key(None, "::ffff:198.51.100.4") == "ip:198.51.100.4"
 
 
 def test_admin_has_no_daily_quota() -> None:
@@ -277,5 +301,36 @@ async def test_dependency_returns_error_envelope_over_limit(
         body = response.json()
         assert body["error"] == "rate_limited"
         assert body["trace_id"] == trace_id
+    finally:
+        await client.aclose()
+
+
+async def test_waitlisted_users_on_one_ip_share_a_counter(
+    settings: Settings, redis: RedisClient
+) -> None:
+    client = create_redis(load_database_env().test_redis_url)
+    first = headers_for(uuid4(), None)
+    second = headers_for(uuid4(), None)
+    try:
+        app = rate_app(settings, client, FakeClock())
+        for _ in range(ANONYMOUS_CHAT_QUOTA):
+            assert await post_chat(app, first) == OK_STATUS
+        assert await post_chat(app, second) == TOO_MANY_REQUESTS
+        assert (await chat_body(app, second))["error"] == "waitlisted_quota"
+    finally:
+        await client.aclose()
+
+
+async def test_demo_users_on_one_ip_do_not_share_a_counter(
+    settings: Settings, redis: RedisClient
+) -> None:
+    client = create_redis(load_database_env().test_redis_url)
+    first = headers_for(uuid4(), "demo")
+    second = headers_for(uuid4(), "demo")
+    try:
+        app = rate_app(settings, client, FakeClock())
+        for _ in range(ANONYMOUS_CHAT_QUOTA + 1):
+            assert await post_chat(app, first) == OK_STATUS
+        assert await post_chat(app, second) == OK_STATUS
     finally:
         await client.aclose()

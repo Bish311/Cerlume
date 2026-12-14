@@ -1,3 +1,4 @@
+import ipaddress
 from collections.abc import Awaitable, Callable
 
 from fastapi import Request
@@ -19,6 +20,8 @@ FAIL_CLOSED: frozenset[Bucket] = frozenset({"chat", "edit", "upload"})
 KEY_PREFIX = "rl"
 FORWARDED_HEADER = "x-forwarded-for"
 UNKNOWN_IP = "unknown"
+IPV6_PREFIX_BITS = 64
+IPV6_VERSION = 6
 LIMIT_MESSAGE = "rate limit exceeded"
 UNAVAILABLE_MESSAGE = "rate limiter unavailable"
 
@@ -62,8 +65,22 @@ def client_ip(request: Request, hops: int) -> str:
     return entries[-hops].strip() or peer
 
 
+def network_key(ip: str) -> str:
+    try:
+        address = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if address.version == IPV6_VERSION:
+        if address.ipv4_mapped is not None:
+            return str(address.ipv4_mapped)
+        return str(ipaddress.ip_network((address, IPV6_PREFIX_BITS), strict=False))
+    return ip
+
+
 def subject_key(user: AuthUser | None, ip: str) -> str:
-    return f"ip:{ip}" if user is None else f"u:{user.id}"
+    if user is None or user.role == "waitlisted":
+        return f"ip:{network_key(ip)}"
+    return f"u:{user.id}"
 
 
 def rate_limit(bucket: Bucket) -> Callable[[Request], Awaitable[None]]:
