@@ -6,7 +6,7 @@ import pytest
 from pydantic import BaseModel
 
 from app.core import budget, llm_log
-from app.core.errors import BudgetExceeded
+from app.core.errors import BudgetExceeded, LlmTimeout
 from app.core.llm_log import CallLog
 from app.core.llm_types import CallSpec
 from app.core.llm_wire import ResponseMeta, UsageMeta
@@ -107,10 +107,10 @@ async def test_reservation_released_on_cancel(pool: asyncpg.Pool) -> None:
 
 async def test_timed_out_call_settles_at_its_reservation(pool: asyncpg.Pool) -> None:
     async def timing_out_send() -> BaseModel:
-        raise TimeoutError("provider timed out")
+        raise LlmTimeout("provider timed out")
 
     log = CallLog(pool, BUDGET_MICROUSD, RESERVES, today)
-    with pytest.raises(TimeoutError):
+    with pytest.raises(LlmTimeout):
         await log.run(SPEC, timing_out_send, parse)
     current = await read_budget_day(pool, TODAY)
     assert current.reserved_microusd == 0

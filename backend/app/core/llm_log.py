@@ -5,6 +5,7 @@ from datetime import date
 import asyncpg
 
 from app.core.budget import Reservation
+from app.core.errors import LlmTimeout
 from app.core.llm_retry import Send
 from app.core.llm_types import CallSpec
 from app.core.llm_wire import ResponseMeta
@@ -15,6 +16,7 @@ from app.core.shield import shielded
 MICROUSD_PER_USD = 1_000_000
 MS_PER_S = 1000
 INTERRUPTED_ERROR = "interrupted"
+TIMEOUT_ERRORS = (TimeoutError, LlmTimeout)
 
 logger = get_logger(__name__)
 
@@ -72,7 +74,7 @@ class CallLog:
             error = None
             return result
         except Exception as failure:
-            maybe_billed = maybe_billed and isinstance(failure, TimeoutError)
+            maybe_billed = maybe_billed and isinstance(failure, TIMEOUT_ERRORS)
             error = f"{type(failure).__name__}: {failure}"
             raise
         finally:
