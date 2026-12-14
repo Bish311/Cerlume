@@ -4,12 +4,12 @@ from datetime import date
 
 import asyncpg
 
-from app.core.budget import check_spend
+from app.core.errors import BudgetExceeded
 from app.core.llm_retry import Send
 from app.core.llm_types import CallSpec
 from app.core.llm_wire import ResponseMeta
 from app.core.logging import get_logger, trace_id_var
-from app.core.repo import LlmCallRow, insert_llm_call
+from app.core.repo import LlmCallRow, insert_llm_call, reserve_budget, settle_budget
 from app.core.shield import shielded
 
 MICROUSD_PER_USD = 1_000_000
@@ -42,10 +42,15 @@ def build_call_row(
 
 class CallLog:
     def __init__(
-        self, pool: asyncpg.Pool, daily_budget_microusd: int, today: Callable[[], date]
+        self,
+        pool: asyncpg.Pool,
+        daily_budget_microusd: int,
+        reserves: dict[str, int],
+        today: Callable[[], date],
     ) -> None:
         self._pool = pool
         self._budget = daily_budget_microusd
+        self._reserves = reserves
         self._today = today
 
     async def run[R](
@@ -54,8 +59,14 @@ class CallLog:
         started = time.monotonic()
         meta = ResponseMeta()
         error: str | None = INTERRUPTED_ERROR
+        day: date | None = None
+        held = 0
         try:
-            await self._check_budget()
+            day = self._today()
+            amount = self._reserves[spec.task]
+            if not await reserve_budget(self._pool, day, amount, self._budget):
+                raise BudgetExceeded(f"daily budget of {self._budget} microusd spent")
+            held = amount
             payload = (await send()).model_dump()
             meta = ResponseMeta.model_validate(payload)
             result = parse(payload)
@@ -66,7 +77,15 @@ class CallLog:
             raise
         finally:
             latency_ms = round((time.monotonic() - started) * MS_PER_S)
-            await shielded(self._record(build_call_row(spec, meta, latency_ms, error)))
+            row = build_call_row(spec, meta, latency_ms, error)
+            await shielded(self._finish(row, day, held))
+
+    async def _finish(self, row: LlmCallRow, day: date | None, held: int) -> None:
+        try:
+            await self._record(row)
+        finally:
+            if day is not None and held > 0:
+                await self._settle(row, day, held)
 
     async def _record(self, row: LlmCallRow) -> None:
         try:
@@ -76,5 +95,10 @@ class CallLog:
                 raise
             logger.exception("could not record failed llm call")
 
-    async def _check_budget(self) -> None:
-        await check_spend(self._pool, self._budget, self._today())
+    async def _settle(self, row: LlmCallRow, day: date, held: int) -> None:
+        try:
+            await settle_budget(self._pool, day, held, row.cost_microusd or 0)
+        except Exception:
+            if row.ok:
+                raise
+            logger.exception("could not settle budget reservation")

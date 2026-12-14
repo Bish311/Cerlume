@@ -66,6 +66,21 @@ The cache stores the parse and the embedding, not the result list. Retrieval alw
 
 Rate limits are per IP per hour and live in Redis: 60 searches, 20 chat turns, 20 product edits, 5 uploads. If Redis is down, search stays open and chat, edits and upload fail closed. A daily spend cap (`DAILY_BUDGET_MICROUSD`) stops model calls when it is reached.
 
+### Budget: reserve then settle
+
+Before every model call the backend reserves that task's worst-case cost, then replaces the reservation with the real cost afterwards. Worst-case costs are set per task in `RESERVE_MICROUSD` (JSON, for example `{"chat": 3000}`; the defaults sit above the highest cost seen in `llm_calls`). The day's totals live in one row of `budget_days`. The reservation is a single statement:
+
+```sql
+insert into budget_days (day, reserved_microusd) values ($1, $2)
+on conflict (day) do update set reserved_microusd = budget_days.reserved_microusd + $2
+  where budget_days.spent_microusd + budget_days.reserved_microusd + $2 <= $3
+returning day
+```
+
+No returned row means the reservation does not fit, and the call is refused with `BudgetExceeded`. The first reservation of a day takes the insert path, which has no `where`, so the code checks `$2 <= $3` before running the statement. After the call, in the same shielded block that writes the `llm_calls` row, one `update` moves the reservation out of `reserved_microusd` and adds the actual cost (0 if the provider reported none) to `spent_microusd`. This also runs when the call fails or is cancelled.
+
+Two requests cannot both pass a check that only one of them fits. Postgres locks the day row for the duration of the `on conflict ... do update`, so concurrent reservations queue up, and the `where` is evaluated against the row as the previous reservation left it. This is the compare-and-set pattern from *Designing Data-Intensive Applications*, ch. 7 (preventing lost updates), done in one conditional write instead of a read followed by a write. The router pre-check reads `spent + reserved` from the same row.
+
 ## Search quality
 
 All numbers below come from `backend/eval/results.md`. Each row there lists its commit, config, split, query count, models and prompt versions. This README copies the `all` rows and per-slice rows; the other rows are in that file.
@@ -154,6 +169,7 @@ Two causes recur across the failures. The parser misses its 2.5 s timeout on 5% 
 - **Abstention.** Of the 8 no-answer test queries, 2 returned an empty list (abstain 0.250 in every test configuration). The other 6 returned results.
 - **Timeouts.** Parser fallbacks make the parser rows DEGRADED.
 - **Latency and cost.** Measured from one machine over the public network to the model provider. They show the order of magnitude, not a production figure.
+- **Budget reservations.** If a process dies between reserving and settling, its reservation stays counted until the day ends. The worst case is one task's reservation per crash (at most 10,000 microusd for the judge, 3,000 for a chat turn), so the cap can stop calls early. Spend passes the cap only if a call costs more than its reservation.
 - **Prices and stock.** The source dataset has no prices or stock. The import script derives them from each item's id (prices from $15.99 to $498.99, stock from 0 to 40).
 
 ## The assistant

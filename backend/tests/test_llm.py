@@ -7,10 +7,12 @@ import httpx2
 import pytest
 
 from app.core import llm_wire
+from app.core.clock import utc_today
 from app.core.config import Settings
 from app.core.errors import BudgetExceeded, LlmOutputInvalid, LlmTimeout, LlmUnavailable
 from app.core.llm import OpenRouterLlm
 from app.core.repo import LlmCallRow, insert_llm_call, spend_today_microusd
+from tests.db import seed_budget_day
 from tests.llm_support import (
     CHAT_TASK,
     EMBED_DIM,
@@ -174,16 +176,7 @@ async def test_invalid_output_raises_and_logs_error_row(
 
 
 async def test_budget_exceeded_blocks_before_http(settings: Settings, pool: asyncpg.Pool) -> None:
-    await insert_llm_call(
-        pool,
-        LlmCallRow(
-            trace_id=SEEDED_TRACE,
-            task=LIVE_TASK,
-            model=settings.live_model,
-            cost_microusd=SPENT_MICROUSD,
-            ok=True,
-        ),
-    )
+    await seed_budget_day(pool, utc_today(), spent=SPENT_MICROUSD, reserved=0)
     transport = ScriptedTransport([])
     llm, _ = build_llm(settings, pool, transport)
     with pytest.raises(BudgetExceeded):

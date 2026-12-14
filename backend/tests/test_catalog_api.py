@@ -11,9 +11,9 @@ from app.catalog.schemas import MAX_INT4, ProductPatch
 from app.catalog.service import DEMO_PRODUCT_CAP, patch_events
 from app.catalog.service_view import upload_visibility
 from app.core.auth import AuthUser
+from app.core.clock import utc_today
 from app.core.config import Settings
 from app.core.errors import LlmTimeout, NotFound, StorageFailure
-from app.core.repo import LlmCallRow, insert_llm_call
 from app.ingestion.images import MAX_UPLOAD_BYTES
 from app.ingestion.schemas import Enrichment, StepName
 from tests.api_support import (
@@ -33,7 +33,7 @@ from tests.api_support import (
     upload_form,
     waitlisted_headers,
 )
-from tests.db import RedisClient, insert_fixture_product
+from tests.db import RedisClient, insert_fixture_product, seed_budget_day
 from tests.fakes import FakeLlm
 from tests.ingest_support import (
     EDIT_SKIPPED,
@@ -356,10 +356,7 @@ async def test_over_budget_upload_is_a_json_503_without_a_stream(
     settings: Settings, pool: asyncpg.Pool, redis: RedisClient
 ) -> None:
     capped = settings.model_copy(update={"daily_budget_microusd": TINY_BUDGET})
-    row = LlmCallRow(
-        trace_id="trace-bish1", task="enrich", model="m", ok=True, cost_microusd=TINY_BUDGET
-    )
-    await insert_llm_call(pool, row)
+    await seed_budget_day(pool, utc_today(), spent=TINY_BUDGET, reserved=0)
     llm = FakeLlm(enrich_script(enrichment()))
     async with api_client(capped, pool, llm) as api:
         response = await post_upload(api, colour_image(1), demo_headers())

@@ -6,6 +6,14 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 ENV_ONLY: dict[str, Any] = {}
+RESERVE_MICROUSD = {
+    "enrich": 2000,
+    "parse_query": 500,
+    "embed": 200,
+    "chat": 3000,
+    "eval_judge": 10_000,
+    "eval_paraphrase": 500,
+}
 
 
 class Settings(BaseSettings):
@@ -24,6 +32,7 @@ class Settings(BaseSettings):
     chat_reasoning: Literal["low", "medium"] = "low"
     provider_order: Annotated[list[str], NoDecode] = Field(default_factory=list)
     daily_budget_microusd: int = 150_000
+    reserve_microusd: dict[str, int] = Field(default_factory=RESERVE_MICROUSD.copy)
     storage_driver: Literal["local", "r2"] = "local"
     local_storage_dir: Path
     public_image_base_url: str

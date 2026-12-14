@@ -1,4 +1,5 @@
 from collections.abc import Awaitable
+from datetime import date
 from pathlib import Path
 from typing import Any, Protocol
 from uuid import UUID
@@ -17,7 +18,7 @@ NO_ENV_FILE: dict[str, Any] = {"_env_file": None}
 SUPABASE_PROBE_SQL = "select exists(select 1 from pg_namespace where nspname = 'auth')"
 REFUSE_SUPABASE_MESSAGE = "refusing to reset a Supabase database"
 RESET_SCHEMA_SQL = "drop schema public cascade; create schema public;"
-TRUNCATE_SQL = "truncate products, search_events, llm_calls"
+TRUNCATE_SQL = "truncate products, search_events, llm_calls, budget_days"
 MISSING_ENV_MESSAGE = (
     "TEST_DATABASE_URL and TEST_REDIS_URL must be set in the environment or backend/.env. "
     "Start the services with: docker compose --profile test up -d test-db redis"
@@ -128,3 +129,12 @@ async def insert_fixture_product(pool: asyncpg.Pool, **overrides: object) -> UUI
     for column in PRODUCT_COLUMNS:
         arguments.append(values.get(column))
     return await pool.fetchval(INSERT_PRODUCT_SQL, *arguments)
+
+
+async def seed_budget_day(pool: asyncpg.Pool, day: date, spent: int, reserved: int) -> None:
+    await pool.execute(
+        "insert into budget_days (day, spent_microusd, reserved_microusd) values ($1, $2, $3)",
+        day,
+        spent,
+        reserved,
+    )
