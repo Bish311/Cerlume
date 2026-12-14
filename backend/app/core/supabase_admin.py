@@ -19,6 +19,7 @@ class AdminUser(BaseModel):
     id: UUID
     email: str | None = None
     created_at: datetime
+    email_confirmed_at: datetime | None = None
     app_metadata: AppMetadata = AppMetadata()
 
 

@@ -22,6 +22,8 @@ class WaitlistEntry(BaseModel):
 
 
 def is_pending(user: AdminUser) -> bool:
+    if user.email_confirmed_at is None:
+        return False
     return resolve_role(user.app_metadata.role) == "waitlisted"
 
 
@@ -32,7 +34,7 @@ async def list_waitlist(admin: SupabaseAdmin) -> list[WaitlistEntry]:
         for user in users:
             if is_pending(user):
                 pending.append(user)
-        if len(users) < PAGE_SIZE:
+        if not users:
             break
     pending.sort(key=attrgetter("created_at"))
     entries: list[WaitlistEntry] = []

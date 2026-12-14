@@ -30,16 +30,19 @@ OLDEST_ID = UUID("00000000-0000-4000-8000-000000000002")
 DEMO_USER_ID = UUID("00000000-0000-4000-8000-000000000003")
 ADMIN_USER_ID = UUID("00000000-0000-4000-8000-000000000004")
 ODD_ROLE_ID = UUID("00000000-0000-4000-8000-000000000005")
+UNCONFIRMED_ID = UUID("00000000-0000-4000-8000-000000000006")
 UNKNOWN_ID = UUID("00000000-0000-4000-8000-0000000000ff")
 MAX_ENTRIES = 200
+SERVER_PAGE_SIZE = 2
 EXTRA_PENDING = 250
 
 
-def make_user(user_id: UUID, role: str | None, days: int) -> AdminUser:
+def make_user(user_id: UUID, role: str | None, days: int, confirmed: bool = True) -> AdminUser:
     return AdminUser(
         id=user_id,
         email=f"{user_id.hex[-4:]}@example.com",
         created_at=BASE_TIME + timedelta(days=days),
+        email_confirmed_at=BASE_TIME if confirmed else None,
         app_metadata=AppMetadata(role=role),
     )
 
@@ -73,6 +76,7 @@ def seeded_users() -> list[AdminUser]:
         make_user(OLDEST_ID, None, 1),
         make_user(ADMIN_USER_ID, "admin", 2),
         make_user(ODD_ROLE_ID, "banana", 4),
+        make_user(UNCONFIRMED_ID, None, 0, confirmed=False),
     ]
 
 
@@ -130,8 +134,8 @@ async def test_approve_unknown_user_404(settings: Settings, pool: asyncpg.Pool) 
     assert fake.roles_set == []
 
 
-@pytest.mark.parametrize("user_id", [DEMO_USER_ID, ADMIN_USER_ID])
-async def test_approve_user_with_role_404(
+@pytest.mark.parametrize("user_id", [DEMO_USER_ID, ADMIN_USER_ID, UNCONFIRMED_ID])
+async def test_approve_ineligible_user_404(
     settings: Settings, pool: asyncpg.Pool, user_id: UUID
 ) -> None:
     fake = FakeAdmin(seeded_users())
@@ -185,3 +189,16 @@ async def test_listing_stops_at_the_page_cap() -> None:
     entries = await list_waitlist(admin)
     assert entries == []
     assert admin.calls == MAX_PAGES
+
+
+class SmallPageAdmin(FakeAdmin):
+    async def list_users(self, page: int, per_page: int) -> list[AdminUser]:
+        return await super().list_users(page, SERVER_PAGE_SIZE)
+
+
+async def test_listing_reads_past_a_short_page() -> None:
+    entries = await list_waitlist(SmallPageAdmin(seeded_users()))
+    ids: list[UUID] = []
+    for entry in entries:
+        ids.append(entry.id)
+    assert ids == [OLDEST_ID, ODD_ROLE_ID, NEWEST_ID]
