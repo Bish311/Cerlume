@@ -80,12 +80,23 @@ describe('LoginPage', () => {
   })
 
   it('shows a plain message for a wrong or expired code and stays on the page', async () => {
-    verifyOtp.mockResolvedValue({ data: {}, error: { message: 'Token has expired or is invalid' } })
+    verifyOtp.mockResolvedValue({
+      data: {},
+      error: { message: 'Token has expired or is invalid', code: 'otp_expired', status: 403 },
+    })
     renderPage('/login?next=%2Fdashboard%2Fupload')
     await askForCode('bish1@example.com')
     enterCode('123456')
     expect((await screen.findByRole('alert')).textContent).toBe('That code is wrong or expired.')
     expect(screen.queryByText('upload screen')).toBeNull()
+  })
+
+  it('shows other verify failures as they are instead of calling the code wrong', async () => {
+    verifyOtp.mockResolvedValue({ data: {}, error: { message: 'Email rate limit exceeded', code: 'over_request_rate_limit', status: 429 } })
+    renderPage('/login')
+    await askForCode('bish1@example.com')
+    enterCode('123456')
+    expect((await screen.findByRole('alert')).textContent).toBe('Email rate limit exceeded')
   })
 
   it('verifies the code as an email code and redirects to next', async () => {

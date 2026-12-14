@@ -1,12 +1,12 @@
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { streamChat } from '../api/chat'
-import { ApiError } from '../api/client'
+import { ApiError, quotaCodeOf } from '../api/client'
 import type { ChatTurn } from '../api/types'
 import { answerText, chatFailure, isToolStatus, type ToolStatus } from './chat-events'
 import { recent } from './chat-history'
 import { chatErrorText } from './chat-text'
-import { SIGN_IN_REQUIRED, isSignInRequired } from './quota'
+import { isSignInRequired } from './quota'
 import { STREAM_CUT_SHORT } from './errors'
 
 function isAbort(error: unknown): boolean {
@@ -50,8 +50,9 @@ export function useChat() {
             } else if (event === 'error') {
               outcome.ended = true
               const failure = chatFailure(data)
-              setSignInNeeded(failure.code === SIGN_IN_REQUIRED)
-              setStreamError(failure.code === SIGN_IN_REQUIRED ? null : chatErrorText(failure.code, failure.message))
+              const mustSignIn = quotaCodeOf(failure.code) === 'sign_in_required'
+              setSignInNeeded(mustSignIn)
+              setStreamError(mustSignIn ? null : chatErrorText(failure.code, failure.message))
             }
           },
           abort.signal,

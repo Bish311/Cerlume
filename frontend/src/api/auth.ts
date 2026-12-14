@@ -17,16 +17,26 @@ interface CodeEntry {
   code: string
 }
 
-export function useSession(): SessionState {
-  const [state, setState] = useState<SessionState>({ session: null, loading: true })
-  useEffect(() => {
+function watchSession(onChange: (state: SessionState) => void): () => void {
+  try {
     const { data } = getSupabase().auth.onAuthStateChange((_event, session) => {
-      setState({ session, loading: false })
+      onChange({ session, loading: false })
     })
     return () => {
       data.subscription.unsubscribe()
     }
-  }, [])
+  } catch (error) {
+    if (error instanceof ConfigError) {
+      onChange({ session: null, loading: false })
+      return () => undefined
+    }
+    throw error
+  }
+}
+
+export function useSession(): SessionState {
+  const [state, setState] = useState<SessionState>({ session: null, loading: true })
+  useEffect(() => watchSession(setState), [])
   return state
 }
 

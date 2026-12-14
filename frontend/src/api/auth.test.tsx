@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ConfigError } from '../lib/errors'
 import { accessToken, useSession, useSignOut } from './auth'
 
 const SESSION = { access_token: 'jwt-bish1', user: { id: 'u1' } }
@@ -9,18 +10,24 @@ const getSession = vi.fn()
 const signOut = vi.fn()
 const unsubscribe = vi.fn()
 let emit: (event: string, session: unknown) => void = () => undefined
+const config = { missing: false }
 
 vi.mock('../lib/supabase', () => ({
-  getSupabase: () => ({
-    auth: {
-      getSession,
-      signOut,
-      onAuthStateChange: (callback: typeof emit) => {
-        emit = callback
-        return { data: { subscription: { unsubscribe } } }
+  getSupabase: () => {
+    if (config.missing) {
+      throw new ConfigError('not configured')
+    }
+    return {
+      auth: {
+        getSession,
+        signOut,
+        onAuthStateChange: (callback: typeof emit) => {
+          emit = callback
+          return { data: { subscription: { unsubscribe } } }
+        },
       },
-    },
-  }),
+    }
+  },
 }))
 
 beforeEach(() => {
@@ -28,6 +35,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  config.missing = false
   cleanup()
   vi.clearAllMocks()
 })
@@ -42,6 +50,16 @@ describe('useSession', () => {
     })
     unmount()
     expect(unsubscribe).toHaveBeenCalledOnce()
+  })
+})
+
+describe('useSession without supabase config', () => {
+  it('reports signed out instead of crashing', async () => {
+    config.missing = true
+    const { result } = renderHook(() => useSession())
+    await waitFor(() => {
+      expect(result.current).toEqual({ session: null, loading: false })
+    })
   })
 })
 

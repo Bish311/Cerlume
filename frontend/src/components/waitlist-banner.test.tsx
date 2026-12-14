@@ -1,13 +1,25 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ConfigError } from '../lib/errors'
 import { ADMIN_SESSION, DEMO_SESSION, WAITLISTED_SESSION, fakeSupabase } from '../test/fake-supabase'
 import { WaitlistBanner } from './waitlist-banner'
 
 let session: unknown = null
+const config = { missing: false }
 
-vi.mock('../lib/supabase', () => ({ getSupabase: () => fakeSupabase(session) }))
+vi.mock('../lib/supabase', () => ({
+  getSupabase: () => {
+    if (config.missing) {
+      throw new ConfigError('not configured')
+    }
+    return fakeSupabase(session)
+  },
+}))
 
-afterEach(cleanup)
+afterEach(() => {
+  config.missing = false
+  cleanup()
+})
 
 describe('WaitlistBanner', () => {
   it('tells a signed-in user with no role that they are on the waitlist', () => {
@@ -23,5 +35,11 @@ describe('WaitlistBanner', () => {
       expect(screen.queryByRole('status')).toBeNull()
       unmount()
     }
+  })
+
+  it('renders nothing instead of crashing when supabase is not configured', () => {
+    config.missing = true
+    render(<WaitlistBanner />)
+    expect(screen.queryByRole('status')).toBeNull()
   })
 })
