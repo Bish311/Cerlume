@@ -46,6 +46,18 @@ describe('DashboardLayout', () => {
     expect(screen.queryByRole('link', { name: 'Analytics' })).toBeNull()
   })
 
+  it('hides Waitlist from a demo account', () => {
+    session = DEMO_SESSION
+    renderLayout()
+    expect(screen.queryByRole('link', { name: 'Waitlist' })).toBeNull()
+  })
+
+  it('offers Waitlist to an admin', () => {
+    session = ADMIN_SESSION
+    renderLayout()
+    expect(screen.getByRole('link', { name: 'Waitlist' }).getAttribute('href')).toBe('/dashboard/waitlist')
+  })
+
   it('offers Analytics to an admin', () => {
     session = ADMIN_SESSION
     renderLayout()

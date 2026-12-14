@@ -12,8 +12,10 @@ import { DashboardLayout } from './routes/dashboard/dashboard-layout'
 import { EditPage } from './routes/dashboard/edit-page'
 import { ProductsPage as DashboardProductsPage } from './routes/dashboard/products-page'
 import { UploadPage } from './routes/dashboard/upload-page'
+import { WaitlistPage } from './routes/dashboard/waitlist-page'
 import { LoginPage } from './routes/login-page'
 import { ProductPage } from './routes/product-page'
+import { RequireAdmin } from './routes/require-admin'
 import { RequireAuth } from './routes/require-auth'
 import { RootLayout } from './routes/root-layout'
 
@@ -35,7 +37,13 @@ const router = createBrowserRouter([
               { index: true, element: <DashboardProductsPage /> },
               { path: 'upload', element: <UploadPage /> },
               { path: 'edit/:id', element: <EditPage /> },
-              { path: 'analytics', element: <AnalyticsPage /> },
+              {
+                element: <RequireAdmin />,
+                children: [
+                  { path: 'waitlist', element: <WaitlistPage /> },
+                  { path: 'analytics', element: <AnalyticsPage /> },
+                ],
+              },
             ],
           },
         ],

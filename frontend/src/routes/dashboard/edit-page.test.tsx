@@ -108,6 +108,14 @@ describe('EditPage', () => {
     expect(screen.getByLabelText('Price (USD)').getAttribute('inputmode')).toBe('decimal')
   })
 
+  it('reads the product with the session token so private ones load', async () => {
+    respond('')
+    renderPage()
+    await screen.findByRole('button', { name: 'Save changes' })
+    const headers = new Headers(stub.mock.calls[0]?.[1]?.headers)
+    expect(headers.get('Authorization')).toBe('Bearer jwt-admin')
+  })
+
   it('does not call the server when nothing changed', async () => {
     respond('')
     renderPage()

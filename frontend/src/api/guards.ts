@@ -1,4 +1,4 @@
-import type { AnalyticsSummary, Product, ProductPage, SearchHit, SearchResponse } from './types'
+import type { AnalyticsSummary, Product, ProductPage, SearchHit, SearchResponse, WaitlistEntry } from './types'
 
 type Guard<T> = (value: unknown) => value is T
 
@@ -6,7 +6,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-function isArrayOf<T>(value: unknown, guard: Guard<T>): value is T[] {
+export function isArrayOf<T>(value: unknown, guard: Guard<T>): value is T[] {
   if (!Array.isArray(value)) return false
   for (const item of value) {
     if (!guard(item)) return false
@@ -86,5 +86,14 @@ export function isAnalyticsSummary(value: unknown): value is AnalyticsSummary {
     isArrayOf(value.cost_per_day, isCostRow) &&
     isArrayOf(value.searches_per_day, isCountRow) &&
     isArrayOf(value.top_zero_result_queries, isQueryRow)
+  )
+}
+
+export function isWaitlistEntry(value: unknown): value is WaitlistEntry {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.email === 'string' &&
+    typeof value.created_at === 'string'
   )
 }

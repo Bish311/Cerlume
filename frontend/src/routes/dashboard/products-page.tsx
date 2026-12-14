@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useSession } from '../../api/auth'
 import { useDeleteProduct } from '../../api/dashboard'
-import { useProducts } from '../../api/products'
+import { useMyProducts } from '../../api/products'
 import { Pager } from '../../components/pager'
 import { ViewState } from '../../components/view-state'
 import { formatPrice } from '../../lib/format'
@@ -15,7 +15,7 @@ export function ProductsPage() {
   const [offset, setOffset] = useState(0)
   const [confirming, setConfirming] = useState<string | null>(null)
   const { session } = useSession()
-  const query = useProducts(PAGE_SIZE, offset)
+  const query = useMyProducts(PAGE_SIZE, offset)
   const remove = useDeleteProduct()
 
   return (
@@ -43,6 +43,11 @@ export function ProductsPage() {
                     <Link to={`/p/${product.id}`} className="text-accent">
                       {product.title}
                     </Link>
+                    {product.visibility === 'private' && (
+                      <span className="ml-2 rounded-chip border border-line px-2 py-0.5 text-xs text-muted">
+                        Private
+                      </span>
+                    )}
                   </td>
                   <td>{formatPrice(product.price_cents)}</td>
                   <td>{product.inventory_count}</td>

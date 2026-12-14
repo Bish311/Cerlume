@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Product } from '../../api/types'
 import { ADMIN_SESSION, DEMO_SESSION } from '../../test/fake-supabase'
+import { makeProduct } from '../../test/product-fixture'
 import { ProductsPage } from './products-page'
 
 let session: unknown = null
@@ -13,31 +14,18 @@ vi.mock('../../lib/supabase', async () => {
   return { getSupabase: () => build(session) }
 })
 
-function product(id: string, title: string, isMine: boolean): Product {
-  return {
-    id,
-    source: 'upload',
-    title,
-    brand: null,
-    price_cents: 129900,
-    inventory_count: 3,
-    image_url: 'http://localhost:8000/images/x.jpg',
-    category: null,
-    colour: null,
-    material: null,
-    style: null,
-    shape: null,
-    details: null,
-    description: null,
-    is_mine: isMine,
-    created_at: '2026-12-12T10:00:00Z',
-    updated_at: '2026-12-12T10:00:00Z',
-    visibility: 'public',
-  }
+function product(id: string, title: string, isMine: boolean, visibility: Product['visibility'] = 'public') {
+  return makeProduct({ id, title, is_mine: isMine, visibility, price_cents: 129900, inventory_count: 3 })
 }
 
-const ROWS = [product('p1', 'Bish1 own chair', true), product('p2', 'Bishwayan2 shelf', false)]
+const ROWS = [product('p1', 'Bish1 own chair', true, 'private'), product('p2', 'Bishwayan2 shelf', false)]
 let fetchStub = vi.fn()
+
+function sentAuthorization(): string | null {
+  const init: unknown = fetchStub.mock.calls[0]?.[1]
+  const headers = typeof init === 'object' && init !== null && 'headers' in init ? init.headers : null
+  return headers instanceof Headers ? headers.get('Authorization') : null
+}
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -72,6 +60,22 @@ afterEach(() => {
 })
 
 describe('ProductsPage', () => {
+  it('lists own products with mine=true and the token', async () => {
+    session = DEMO_SESSION
+    renderPage()
+    await screen.findByText('Bish1 own chair')
+    expect(fetchStub.mock.calls[0]?.[0]).toBe('http://localhost:8000/api/products?limit=20&offset=0&mine=true')
+    expect(sentAuthorization()).toBe('Bearer jwt-demo')
+  })
+
+  it('marks private rows with a Private badge and no other row', async () => {
+    session = ADMIN_SESSION
+    renderPage()
+    await screen.findByText('Bish1 own chair')
+    expect(screen.getAllByText('Private')).toHaveLength(1)
+    expect(screen.getByText('Bish1 own chair').closest('td')?.textContent).toContain('Private')
+  })
+
   it('disables delete while a delete is in flight', async () => {
     session = ADMIN_SESSION
     fetchStub = vi.fn((_url: string, init?: RequestInit) =>

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fetchProduct, fetchProducts } from './products'
+import { fetchMyProducts, fetchProduct, fetchProducts } from './products'
 import { makeProduct } from '../test/product-fixture'
 
 const getSession = vi.fn()
@@ -37,6 +37,13 @@ describe('product reads', () => {
   it('send the session token for the product list when signed in', async () => {
     getSession.mockResolvedValue({ data: { session: { access_token: 'jwt-bish1' } } })
     await fetchProducts(20, 0)
+    expect(sentAuthorization()).toBe('Bearer jwt-bish1')
+  })
+
+  it('ask for own products with mine=true and the session token', async () => {
+    getSession.mockResolvedValue({ data: { session: { access_token: 'jwt-bish1' } } })
+    await fetchMyProducts(20, 0)
+    expect(stub.mock.calls[0]?.[0]).toBe('http://localhost:8000/api/products?limit=20&offset=0&mine=true')
     expect(sentAuthorization()).toBe('Bearer jwt-bish1')
   })
 

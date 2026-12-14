@@ -20,9 +20,14 @@ export function DashboardLayout() {
           </NavLink>
         )}
         {session && isAdmin(session.user) && (
-          <NavLink to="/dashboard/analytics" className={LINK_CLASS}>
-            Analytics
-          </NavLink>
+          <>
+            <NavLink to="/dashboard/waitlist" className={LINK_CLASS}>
+              Waitlist
+            </NavLink>
+            <NavLink to="/dashboard/analytics" className={LINK_CLASS}>
+              Analytics
+            </NavLink>
+          </>
         )}
         <button
           type="button"
