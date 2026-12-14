@@ -18,6 +18,7 @@ def build(known: dict[str, str]) -> IngestInput:
         price_cents=100,
         inventory_count=1,
         source="upload",
+        visibility="private",
         known=known,
     )
 
@@ -60,9 +61,17 @@ def test_money_and_stock_are_bounded_to_int4(field: str) -> None:
     values: dict[str, object] = {
         "title": "Bish1 Lamp",
         "source": "upload",
+        "visibility": "public",
         "price_cents": 100,
         "inventory_count": 1,
     }
     values[field] = MAX_INT4 + 1
     with pytest.raises(ValidationError, match=field):
         IngestInput.model_validate(values)
+
+
+def test_visibility_is_required() -> None:
+    with pytest.raises(ValidationError, match="visibility"):
+        IngestInput.model_validate(
+            {"title": "Bish1 Lamp", "price_cents": 100, "inventory_count": 1, "source": "upload"}
+        )

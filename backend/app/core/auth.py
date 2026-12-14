@@ -5,6 +5,7 @@ import jwt
 from fastapi import Request
 from jwt import PyJWK, PyJWKClient
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import Settings
 from app.core.errors import Forbidden, Unauthorized, Waitlisted
@@ -106,4 +107,4 @@ def require_admin(request: Request) -> AuthUser:
 async def optional_user(request: Request) -> AuthUser | None:
     if "authorization" not in request.headers:
         return None
-    return require_user(request)
+    return await run_in_threadpool(require_user, request)

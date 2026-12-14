@@ -1,14 +1,23 @@
+import threading
 from typing import Annotated, Any
+from uuid import UUID
 
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from httpx import ASGITransport, AsyncClient
 from jwt import PyJWK, PyJWKClient, PyJWKClientError
 from jwt.algorithms import ECAlgorithm
 
-from app.core.auth import JWKS_TIMEOUT_S, AuthUser, TokenVerifier, require_member, require_user
+from app.core.auth import (
+    JWKS_TIMEOUT_S,
+    AuthUser,
+    TokenVerifier,
+    optional_user,
+    require_member,
+    require_user,
+)
 from app.core.config import Settings
 from app.core.error_handlers import register_error_handlers
 from app.core.errors import Unauthorized
@@ -173,3 +182,28 @@ async def test_require_member_accepts_demo_and_admin_but_not_waitlisted(settings
         response = await http.get("/member", headers={"Authorization": waitlisted})
     assert response.status_code == FORBIDDEN_STATUS
     assert response.json()["error"] == "waitlisted"
+
+
+class ThreadRecordingVerifier:
+    def __init__(self) -> None:
+        self.thread_id = 0
+
+    def verify(self, token: str) -> AuthUser:
+        self.thread_id = threading.get_ident()
+        return AuthUser(id=UUID(USER_ID), role="demo")
+
+
+async def test_optional_user_verifies_off_the_event_loop() -> None:
+    verifier = ThreadRecordingVerifier()
+    app = FastAPI()
+    app.state.token_verifier = verifier
+    request = Request(
+        {
+            "type": "http",
+            "app": app,
+            "headers": [(b"authorization", b"Bearer token")],
+        }
+    )
+    user = await optional_user(request)
+    assert user is not None
+    assert verifier.thread_id != threading.get_ident()

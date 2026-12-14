@@ -101,8 +101,20 @@ async def test_reservation_released_on_cancel(pool: asyncpg.Pool) -> None:
         await call
     current = await read_budget_day(pool, TODAY)
     assert current.reserved_microusd == 0
-    assert current.spent_microusd == 0
+    assert current.spent_microusd == RESERVES["parse_query"]
     assert await pool.fetchval("select count(*) from llm_calls where ok = false") == 1
+
+
+async def test_timed_out_call_settles_at_its_reservation(pool: asyncpg.Pool) -> None:
+    async def timing_out_send() -> BaseModel:
+        raise TimeoutError("provider timed out")
+
+    log = CallLog(pool, BUDGET_MICROUSD, RESERVES, today)
+    with pytest.raises(TimeoutError):
+        await log.run(SPEC, timing_out_send, parse)
+    current = await read_budget_day(pool, TODAY)
+    assert current.reserved_microusd == 0
+    assert current.spent_microusd == RESERVES["parse_query"]
 
 
 async def test_call_is_refused_when_the_reservation_does_not_fit(pool: asyncpg.Pool) -> None:

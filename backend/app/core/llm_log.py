@@ -60,28 +60,34 @@ class CallLog:
         meta = ResponseMeta()
         error: str | None = INTERRUPTED_ERROR
         reservation: Reservation | None = None
+        maybe_billed = False
         try:
             reservation = Reservation(self._pool, self._today())
             await shielded(reservation.acquire(self._reserves[spec.task], self._budget))
+            maybe_billed = True
             payload = (await send()).model_dump()
+            maybe_billed = False
             meta = ResponseMeta.model_validate(payload)
             result = parse(payload)
             error = None
             return result
         except Exception as failure:
+            maybe_billed = maybe_billed and isinstance(failure, TimeoutError)
             error = f"{type(failure).__name__}: {failure}"
             raise
         finally:
             latency_ms = round((time.monotonic() - started) * MS_PER_S)
             row = build_call_row(spec, meta, latency_ms, error)
-            await shielded(self._finish(row, reservation))
+            await shielded(self._finish(row, reservation, maybe_billed))
 
-    async def _finish(self, row: LlmCallRow, reservation: Reservation | None) -> None:
+    async def _finish(
+        self, row: LlmCallRow, reservation: Reservation | None, maybe_billed: bool
+    ) -> None:
         try:
             await self._record(row)
         finally:
             if reservation is not None:
-                await self._settle(row, reservation)
+                await self._settle(row, reservation, maybe_billed)
 
     async def _record(self, row: LlmCallRow) -> None:
         try:
@@ -91,9 +97,10 @@ class CallLog:
                 raise
             logger.exception("could not record failed llm call")
 
-    async def _settle(self, row: LlmCallRow, reservation: Reservation) -> None:
+    async def _settle(self, row: LlmCallRow, reservation: Reservation, maybe_billed: bool) -> None:
+        actual = reservation.held if maybe_billed else row.cost_microusd or 0
         try:
-            await reservation.settle(row.cost_microusd or 0)
+            await reservation.settle(actual)
         except Exception:
             if row.ok:
                 raise

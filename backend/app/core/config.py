@@ -1,6 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, cast
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -49,6 +49,15 @@ class Settings(BaseSettings):
     query_cache_ttl_s: int = 86_400
     otel_endpoint: str = ""
     trusted_proxy_hops: int = 0
+
+    @field_validator("reserve_microusd", mode="before")
+    @classmethod
+    def merge_reserves(cls, value: object) -> object:
+        if not isinstance(value, dict):
+            return value
+        merged = RESERVE_MICROUSD.copy()
+        merged.update(cast("dict[str, int]", value))
+        return merged
 
     @field_validator("provider_order", "cors_origins", mode="before")
     @classmethod

@@ -92,6 +92,7 @@ def ingest_input(image: bytes | None, **overrides: object) -> IngestInput:
         price_cents=12900,
         inventory_count=3,
         source="upload",
+        visibility="public",
     )
     return base.model_copy(update=overrides)
 

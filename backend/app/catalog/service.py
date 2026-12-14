@@ -72,6 +72,7 @@ def edit_input(product: ProductRow, patch: ProductPatch) -> IngestInput:
             price_cents=product.price_cents,
             inventory_count=product.inventory_count,
             source=product.source or FALLBACK_SOURCE,
+            visibility=product.visibility,
             known=known,
             product_id=product.id,
         )

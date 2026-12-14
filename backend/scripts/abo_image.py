@@ -23,6 +23,7 @@ def build_input(item: AboItem, image: bytes, price: int, stock: int) -> IngestIn
         price_cents=price,
         inventory_count=stock,
         source=SOURCE,
+        visibility="public",
         source_id=item.item_id,
         known=item.known,
     )

@@ -7,7 +7,7 @@ import pytest
 from app.core.config import Settings
 from app.core.errors import BudgetExceeded, LlmTimeout, NotFound, StorageFailure
 from app.core.logging import get_logger
-from scripts.abo_image import sniff_content_type
+from scripts.abo_image import build_input, sniff_content_type
 from scripts.abo_importer import import_items
 from scripts.abo_listings import AboItem
 from scripts.abo_report import ImportReport
@@ -250,3 +250,7 @@ async def test_insert_race_on_source_counts_as_skipped(
     )
     assert report == ImportReport(0, 1, [])
     assert await abo_rows(pool) == SINGLE
+
+
+def test_imported_items_are_public() -> None:
+    assert build_input(abo_item(1), png_for("a"), 1000, 3).visibility == "public"
