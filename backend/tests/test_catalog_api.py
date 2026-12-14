@@ -507,7 +507,7 @@ async def test_price_only_patch_is_single_done_without_llm(
 async def test_patch_over_the_edit_limit_is_429_without_an_embed(
     settings: Settings, pool: asyncpg.Pool, redis: RedisClient
 ) -> None:
-    await redis.set(f"rl:edit:{CLIENT_IP}:0", str(EDIT_LIMIT))
+    await redis.set(f"rl:edit:u:{DEMO_ID}:0", str(EDIT_LIMIT))
     llm = FakeLlm()
     async with api_client(settings, pool, llm) as api:
         product_id = await seed_stored(api, DEMO_ID, pool)

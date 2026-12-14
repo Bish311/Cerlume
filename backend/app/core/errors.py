@@ -31,6 +31,20 @@ class RateLimited(CerlumeError):
     code = "rate_limited"
 
 
+class SignInRequired(CerlumeError):
+    status_code = 401
+    code = "sign_in_required"
+
+
+class QuotaExhausted(CerlumeError):
+    status_code = 429
+    code = "daily_quota"
+
+
+class WaitlistedQuotaExhausted(QuotaExhausted):
+    code = "waitlisted_quota"
+
+
 class DemoLimitReached(CerlumeError):
     status_code = 429
     code = "demo_limit_reached"

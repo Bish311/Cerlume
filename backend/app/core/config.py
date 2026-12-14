@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     redis_url: str = ""
     query_cache_ttl_s: int = 86_400
     otel_endpoint: str = ""
+    trusted_proxy_hops: int = 0
 
     @field_validator("provider_order", "cors_origins", mode="before")
     @classmethod

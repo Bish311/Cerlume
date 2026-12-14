@@ -83,7 +83,7 @@ async def test_over_budget_is_a_json_503_without_a_stream(
 async def test_21st_chat_in_an_hour_is_rejected(
     settings: Settings, pool: asyncpg.Pool, redis: RedisClient
 ) -> None:
-    await redis.set(f"rl:chat:{CLIENT_IP}:0", str(CHAT_LIMIT - 1))
+    await redis.set(f"rl:chat:ip:{CLIENT_IP}:0", str(CHAT_LIMIT - 1))
     llm = FakeLlm(tool_turns=[answer_turn("one")])
     async with api_client(settings, pool, llm) as api:
         twentieth = await api.client.post(CHAT_PATH, json=body())

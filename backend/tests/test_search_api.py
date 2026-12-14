@@ -258,7 +258,7 @@ async def test_61st_search_in_an_hour_is_rejected(
     settings: Settings, pool: asyncpg.Pool, redis: RedisClient
 ) -> None:
     await seed_lamps(pool)
-    await redis.set(f"rl:search:{CLIENT_IP}:0", str(SEARCH_LIMIT - 1))
+    await redis.set(f"rl:search:ip:{CLIENT_IP}:0", str(SEARCH_LIMIT - 1))
     async with api_client(settings, pool, parse_script(wire("lamp"))) as api:
         sixtieth = await post_search(api, {"text": "lamp", "config": "vector_only"})
         sixty_first = await post_search(api, {"text": "lamp", "config": "vector_only"})
