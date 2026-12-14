@@ -765,6 +765,31 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "WaitlistEntry": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "created_at"
+        ],
+        "title": "WaitlistEntry",
+        "type": "object"
       }
     }
   },
@@ -818,6 +843,67 @@
           }
         },
         "summary": "Reset",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/waitlist": {
+      "get": {
+        "operationId": "waitlist_api_admin_waitlist_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WaitlistEntry"
+                  },
+                  "title": "Response Waitlist Api Admin Waitlist Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Waitlist",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/waitlist/{user_id}/approve": {
+      "post": {
+        "operationId": "approve_user_api_admin_waitlist__user_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve User",
         "tags": [
           "admin"
         ]
