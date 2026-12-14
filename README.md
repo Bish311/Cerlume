@@ -98,7 +98,7 @@ The hourly limits stay as burst protection, per user or per IP: 60 searches, 20 
 
 ### Budget: reserve then settle
 
-Before every model call the backend reserves that task's worst-case cost, then replaces the reservation with the real cost afterwards. Worst-case costs are set per task in `RESERVE_MICROUSD` (JSON, for example `{"chat": 3000}`; the defaults sit above the highest cost seen in `llm_calls`). The day's totals live in one row of `budget_days`. The reservation is a single statement:
+Before every model call the backend reserves that task's worst-case cost, then replaces the reservation with the real cost afterwards. Worst-case costs are set per task in `RESERVE_MICROUSD` (JSON, for example `{"chat": 3000}`, merged over the defaults so a partial value is fine; the defaults sit above the highest cost seen in `llm_calls`). The day's totals live in one row of `budget_days`. The reservation is a single statement:
 
 ```sql
 insert into budget_days (day, reserved_microusd) values ($1, $2)
@@ -107,7 +107,7 @@ on conflict (day) do update set reserved_microusd = budget_days.reserved_microus
 returning day
 ```
 
-No returned row means the reservation does not fit, and the call is refused with `BudgetExceeded`. The first reservation of a day takes the insert path, which has no `where`, so the code checks `$2 <= $3` before running the statement. After the call, in the same shielded block that writes the `llm_calls` row, one `update` moves the reservation out of `reserved_microusd` and adds the actual cost (0 if the provider reported none) to `spent_microusd`. This also runs when the call fails or is cancelled.
+No returned row means the reservation does not fit, and the call is refused with `BudgetExceeded`. The first reservation of a day takes the insert path, which has no `where`, so the code checks `$2 <= $3` before running the statement. After the call, in the same shielded block that writes the `llm_calls` row, one `update` moves the reservation out of `reserved_microusd` and adds the actual cost to `spent_microusd`. This also runs when the call fails or is cancelled. A call that returned, or failed with a provider error response, settles at the cost the provider reported (0 if none). A call that was cancelled or timed out after it was sent settles at its full reservation, because the provider may still bill it.
 
 Two requests cannot both pass a check that only one of them fits. Postgres locks the day row for the duration of the `on conflict ... do update`, so concurrent reservations queue up, and the `where` is evaluated against the row as the previous reservation left it. This is the compare-and-set pattern from *Designing Data-Intensive Applications*, ch. 7 (preventing lost updates), done in one conditional write instead of a read followed by a write. The router pre-check reads `spent + reserved` from the same row.
 
@@ -199,7 +199,7 @@ Two causes recur across the failures. The parser misses its 2.5 s timeout on 5% 
 - **Abstention.** Of the 8 no-answer test queries, 2 returned an empty list (abstain 0.250 in every test configuration). The other 6 returned results.
 - **Timeouts.** Parser fallbacks make the parser rows DEGRADED.
 - **Latency and cost.** Measured from one machine over the public network to the model provider. They show the order of magnitude, not a production figure.
-- **Budget reservations.** If a process dies between reserving and settling, its reservation stays counted until the day ends. The worst case is one task's reservation per crash (at most 10,000 microusd for the judge, 3,000 for a chat turn), so the cap can stop calls early. Spend passes the cap only if a call costs more than its reservation.
+- **Budget reservations.** If a process dies between reserving and settling, or the settle itself fails, the reservation stays counted until the day ends. Calls interrupted by a disconnect or timeout count at their reservation, so the cap can trip slightly early on days with many disconnects. The worst case is one task's reservation per crash (at most 10,000 microusd for the judge, 3,000 for a chat turn), so the cap can stop calls early. Spend passes the cap only if a call costs more than its reservation.
 - **Prices and stock.** The source dataset has no prices or stock. The import script derives them from each item's id (prices from $15.99 to $498.99, stock from 0 to 40).
 
 ## The assistant
@@ -231,7 +231,7 @@ You need Docker, Node 22, `uv`, and an [OpenRouter](https://openrouter.ai) API k
 1. **Database.** From the repo root, run `npx supabase start`. It applies the SQL in `supabase/migrations/` and starts Postgres on port 54322, Supabase Auth on 54321 and Studio on 54323. `npx supabase status` prints the connection URL and keys.
 2. **Backend env.** Copy `backend/.env.example` to `backend/.env` and fill it in. The required values are `DATABASE_URL`, `OPENROUTER_API_KEY`, `LOCAL_STORAGE_DIR`, `PUBLIC_IMAGE_BASE_URL`, `SUPABASE_URL` and `CORS_ORIGINS`. The rest have defaults or are optional (R2 keys, reset secret). The API container reaches the host through `host.docker.internal`, so use that host in both `DATABASE_URL` and `SUPABASE_URL` (for example `http://host.docker.internal:54321`). With `127.0.0.1` in `SUPABASE_URL` the container cannot fetch the token signing keys and every signed-in request returns 401. Compose sets `REDIS_URL`, `OTEL_ENDPOINT` and `LOCAL_STORAGE_DIR` for the container, and bind-mounts `../cerlume-data/images` (next to the repo folder) onto that directory. Create that folder before the first `docker compose up`. On Linux, make it writable by uid 10001 (`sudo chown 10001 ../cerlume-data/images`), the user the API container runs as. The API serves product images from there, and the importer in step 6 writes to the same host folder.
    Then copy `backend/env/local/.env.example` to `backend/env/local/.env` for the importer. It runs on the host, so use `localhost` (for example `localhost:54322`) in its `DATABASE_URL`, not `host.docker.internal`. Set its `LOCAL_STORAGE_DIR` to the absolute path of that `cerlume-data/images` folder and `PUBLIC_IMAGE_BASE_URL` to `http://localhost:8080/images`. If the two env files point at different folders, product images show as broken.
-3. **Users.** Start the frontend (step 5), then sign in with your own email. Supabase sends the 6-digit code to Mailpit at `http://127.0.0.1:54324`. After you sign in once, make yourself an admin in the Studio SQL editor (`http://localhost:54323`): `update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}' where email = '<your email>';`. Everyone else signs in the same way, is waitlisted, and is approved at `/dashboard/waitlist`. For the code to appear in the email, the "Magic Link" email template must contain `{{ .Token }}`.
+3. **Users.** Start the frontend (step 5), then sign in with your own email. Supabase sends the 6-digit code to Mailpit at `http://127.0.0.1:54324`. After you sign in once, make yourself an admin in the Studio SQL editor (`http://localhost:54323`): `update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}' where email = '<your email>';`. Then sign out and in again so the new token carries the role. Everyone else signs in the same way, is waitlisted, and is approved at `/dashboard/waitlist`. For the code to appear in the email, both the "Magic Link" and the "Confirm signup" email templates must contain `{{ .Token }}`. Locally the templates live in `supabase/config.toml`, under `[auth.email.template.magic_link]` and `[auth.email.template.confirmation]`, each with a `content_path` that points to an HTML file.
 4. **Services.** Run `docker compose up`. This starts the API on `localhost:8080` (change with `API_PORT`), Redis, and Phoenix. Phoenix shows traces at `http://localhost:6006`. Health check: `http://localhost:8080/api/health`.
 5. **Frontend.** Copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_API_BASE_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Then:
 
@@ -278,6 +278,14 @@ Options: `--config {vector_only,hybrid,hybrid_parser}`, `--split {dev,test}`, `-
 ## Deployment
 
 The backend deploy workflow (`.github/workflows/deploy-backend.yml`) is manual: run it with `workflow_dispatch`. Nothing deploys on push.
+
+Before the first public deploy:
+
+- **Proxy hops.** Set `TRUSTED_PROXY_HOPS=1` on the Cloud Run service. With 0, every anonymous visitor and every waitlisted account shares one rate-limit bucket, because the backend sees only the proxy address.
+- **Email templates.** In the cloud Supabase project, put `{{ .Token }}` in both the "Magic Link" and the "Confirm signup" templates. New users get "Confirm signup" while Confirm email is on, and it should stay on. Hosted Supabase's built-in mailer is heavily limited, so public sign-in needs custom SMTP.
+- **Spend cap.** Set a credit limit on the OpenRouter key. `DAILY_BUDGET_MICROUSD` is a soft cap in the app, and the key limit is the hard stop.
+- **Admin.** After you promote yourself with the SQL line from the local setup, sign out and in again so the token carries the role.
+- **Old demo rows.** Rows uploaded under the old shared demo account are public. Copy that account's id before you delete it. After the new code is live, run `update products set visibility = 'private' where created_by = '<old demo user id>';`, then delete the old demo account promptly.
 
 ## Repository layout
 
