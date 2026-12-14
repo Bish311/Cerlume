@@ -1,8 +1,13 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEMO_SESSION, WAITLISTED_SESSION } from '../test/fake-supabase'
 import { RequireAuth } from './require-auth'
+
+const APPROVED = {
+  ...DEMO_SESSION,
+  user: { ...DEMO_SESSION.user, id: WAITLISTED_SESSION.user.id },
+}
 
 const useSession = vi.fn()
 const refreshSession = vi.fn()
@@ -15,8 +20,8 @@ function Where() {
   return <p>{`at ${location.pathname}${location.search}`}</p>
 }
 
-function renderGuard() {
-  render(
+function guard() {
+  return (
     <MemoryRouter initialEntries={['/dashboard/upload?x=1']}>
       <Routes>
         <Route element={<RequireAuth />}>
@@ -24,8 +29,12 @@ function renderGuard() {
         </Route>
         <Route path="/login" element={<Where />} />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
   )
+}
+
+function renderGuard() {
+  return render(guard())
 }
 
 beforeEach(() => {
@@ -60,27 +69,47 @@ describe('RequireAuth', () => {
 
   it('refreshes a waitlisted token once and lets an approved user in', async () => {
     useSession.mockReturnValue({ session: WAITLISTED_SESSION, loading: false })
-    refreshSession.mockResolvedValue({ data: { session: DEMO_SESSION }, error: null })
+    refreshSession.mockResolvedValue({ data: { session: APPROVED }, error: null })
     renderGuard()
     expect(screen.queryByText('secret page')).toBeNull()
     expect(await screen.findByText('secret page')).toBeTruthy()
     expect(refreshSession).toHaveBeenCalledTimes(1)
   })
 
-  it('shows the waitlist banner when the refreshed token is still waitlisted', async () => {
+  it('renders nothing when the refreshed token is still waitlisted', async () => {
     useSession.mockReturnValue({ session: WAITLISTED_SESSION, loading: false })
     refreshSession.mockResolvedValue({ data: { session: WAITLISTED_SESSION }, error: null })
-    renderGuard()
-    expect(await screen.findByText("You're on the waitlist. We'll let you in soon.")).toBeTruthy()
+    const view = renderGuard()
+    await vi.waitFor(() => {
+      expect(screen.queryByRole('status')).toBeNull()
+    })
     expect(screen.queryByText('secret page')).toBeNull()
+    expect(view.container.textContent).toBe('')
     expect(refreshSession).toHaveBeenCalledTimes(1)
   })
 
-  it('shows the banner and does not loop when the refresh fails', async () => {
+  it('leaves the dashboard on sign-out after a refresh let the user in', async () => {
     useSession.mockReturnValue({ session: WAITLISTED_SESSION, loading: false })
-    refreshSession.mockRejectedValue(new Error('offline'))
+    refreshSession.mockResolvedValue({ data: { session: APPROVED }, error: null })
+    const view = renderGuard()
+    expect(await screen.findByText('secret page')).toBeTruthy()
+    useSession.mockReturnValue({ session: null, loading: false })
+    view.rerender(guard())
+    expect(screen.getByText('at /login?next=%2Fdashboard%2Fupload%3Fx%3D1')).toBeTruthy()
+  })
+
+  it.each([
+    ['resolves with an error', () => refreshSession.mockResolvedValue({ data: { session: null }, error: new Error('x') })],
+    ['rejects', () => refreshSession.mockRejectedValue(new Error('offline'))],
+  ])('shows an alert with Retry when the refresh %s', async (_name, arrange) => {
+    useSession.mockReturnValue({ session: WAITLISTED_SESSION, loading: false })
+    arrange()
     renderGuard()
-    expect(await screen.findByText("You're on the waitlist. We'll let you in soon.")).toBeTruthy()
+    expect((await screen.findByRole('alert')).textContent).toContain("Couldn't check your access.")
     expect(refreshSession).toHaveBeenCalledTimes(1)
+    refreshSession.mockResolvedValue({ data: { session: APPROVED }, error: null })
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('secret page')).toBeTruthy()
+    expect(refreshSession).toHaveBeenCalledTimes(2)
   })
 })

@@ -3,35 +3,50 @@ import { useEffect, useRef, useState } from 'react'
 import { getSupabase } from './supabase'
 import { hasRole } from './ownership'
 
+type Phase = 'pending' | 'settled' | 'failed'
+
 interface RoleRefresh {
   session: Session | null
   refreshing: boolean
+  failed: boolean
+  retry: () => void
 }
 
 export function useRoleRefresh(session: Session | null): RoleRefresh {
   const [refreshed, setRefreshed] = useState<Session | null>(null)
-  const [settled, setSettled] = useState(false)
-  const started = useRef(false)
-  const current = refreshed ?? session
+  const [phase, setPhase] = useState<Phase>('pending')
+  const [attempt, setAttempt] = useState(0)
+  const ran = useRef(-1)
+  const current = session && refreshed?.user.id === session.user.id ? refreshed : session
   const waitlisted = current !== null && !hasRole(current.user)
 
   useEffect(() => {
-    if (!waitlisted || started.current) {
+    if (!waitlisted || ran.current === attempt) {
       return
     }
-    started.current = true
+    ran.current = attempt
     getSupabase()
       .auth.refreshSession()
       .then(
-        ({ data }) => {
+        ({ data, error }) => {
           setRefreshed(data.session)
-          setSettled(true)
+          setPhase(error ? 'failed' : 'settled')
         },
         () => {
-          setSettled(true)
+          setPhase('failed')
         },
       )
-  }, [waitlisted])
+  }, [waitlisted, attempt])
 
-  return { session: current, refreshing: waitlisted && !settled }
+  function retry() {
+    setPhase('pending')
+    setAttempt((count) => count + 1)
+  }
+
+  return {
+    session: current,
+    refreshing: waitlisted && phase === 'pending',
+    failed: waitlisted && phase === 'failed',
+    retry,
+  }
 }
