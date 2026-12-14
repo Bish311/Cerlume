@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from app.core.text import reject_nul
 
 ProductSource = Literal["abo", "upload"]
+Visibility = Literal["public", "private"]
 
 MAX_INT4 = 2_147_483_647
 MAX_TITLE_CHARS = 200
@@ -33,6 +34,7 @@ class Product(BaseModel):
     details: str | None
     description: str | None
     created_by: UUID | None
+    visibility: Visibility
     created_at: datetime
     updated_at: datetime
 
@@ -61,6 +63,7 @@ class NewProduct(BaseModel):
     description: str | None = None
     embedding: list[float]
     created_by: UUID | None = None
+    visibility: Visibility = "public"
 
 
 class TextUpdate(BaseModel):

@@ -278,6 +278,11 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Visibility
+             * @enum {string}
+             */
+            visibility: "public" | "private";
         };
         /** ProductPage */
         ProductPage: {
@@ -483,6 +488,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
+                mine?: boolean;
             };
             header?: never;
             path?: never;

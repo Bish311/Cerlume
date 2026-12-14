@@ -23,6 +23,7 @@ from tests.fakes import FakeLlm
 SECRET = "bish1-test-secret-with-at-least-32-bytes"
 ADMIN_ID = UUID("00000000-0000-4000-8000-0000000000a1")
 DEMO_ID = UUID("00000000-0000-4000-8000-0000000000d2")
+OTHER_DEMO_ID = UUID("00000000-0000-4000-8000-0000000000d3")
 FUTURE_EXP = 4_102_444_800
 CACHE_TTL_S = 60
 BASE_URL = "http://test"
@@ -68,6 +69,10 @@ def admin_headers() -> dict[str, str]:
 
 def demo_headers() -> dict[str, str]:
     return headers_for(DEMO_ID, "demo")
+
+
+def other_demo_headers() -> dict[str, str]:
+    return headers_for(OTHER_DEMO_ID, "demo")
 
 
 def parse_sse(body: str) -> list[Frame]:

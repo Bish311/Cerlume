@@ -71,6 +71,7 @@ def seed_products(s: Scenario) -> list[Product]:
                 details=None,
                 description=seed.description,
                 created_by=None,
+                visibility="public",
                 created_at=SEED_STAMP,
                 updated_at=SEED_STAMP,
             )

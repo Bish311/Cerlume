@@ -165,4 +165,8 @@ async def test_log_tables_have_time_indexes(pool: asyncpg.Pool) -> None:
     found: list[str] = []
     for record in names:
         found.append(record["indexname"])
-    assert sorted(found) == ["llm_calls_created_at_idx", "search_events_created_at_idx"]
+    assert sorted(found) == [
+        "llm_calls_created_at_idx",
+        "products_visibility_created_at_idx",
+        "search_events_created_at_idx",
+    ]

@@ -77,6 +77,7 @@ async def create_row(deps: AppDeps, state: IngestState) -> UUID:
         description=attributes.description,
         embedding=state.embedding,
         created_by=data.created_by,
+        visibility=data.visibility,
     )
     return await insert_product(deps.pool, product)
 

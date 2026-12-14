@@ -41,6 +41,7 @@ PRODUCT_COLUMNS = (
     "description",
     "embedding",
     "created_by",
+    "visibility",
 )
 
 
@@ -113,6 +114,7 @@ def product_defaults() -> dict[str, object]:
         "image_key": "bish1-walnut-side-table.webp",
         "image_url": "http://localhost:8000/images/bish1-walnut-side-table.webp",
         "embedding": embedding,
+        "visibility": "public",
     }
 
 

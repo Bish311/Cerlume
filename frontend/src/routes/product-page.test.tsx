@@ -23,6 +23,7 @@ const PRODUCT: Product = {
   created_by: null,
   created_at: '2026-12-12T10:00:00Z',
   updated_at: '2026-12-12T10:00:00Z',
+  visibility: 'public',
 }
 
 function renderPage() {

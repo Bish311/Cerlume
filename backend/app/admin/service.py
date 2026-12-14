@@ -1,15 +1,10 @@
-from uuid import UUID
-
 from pydantic import BaseModel
 
-from app.catalog.repo import delete_by_creator, list_image_keys
+from app.catalog.repo import delete_private, list_image_keys
 from app.core.deps import AppDeps
-from app.core.errors import InvalidDemoUser, InvalidKey, StorageFailure
+from app.core.errors import InvalidKey, StorageFailure
 from app.core.logging import get_logger
-from app.core.supabase_admin import SupabaseAdmin
 from app.ingestion.nodes_finish import IMAGE_PREFIX
-
-INVALID_DEMO_USER = "DEMO_USER_ID is not a valid user id"
 
 logger = get_logger(__name__)
 
@@ -38,18 +33,9 @@ async def sweep_orphans(deps: AppDeps) -> int:
     return removed
 
 
-def demo_user_uuid(raw: str) -> UUID:
-    try:
-        return UUID(raw)
-    except ValueError as error:
-        raise InvalidDemoUser(INVALID_DEMO_USER) from error
-
-
-async def reset_demo(deps: AppDeps, admin: SupabaseAdmin) -> ResetReport:
-    settings = deps.settings
-    keys = await delete_by_creator(deps.pool, demo_user_uuid(settings.demo_user_id))
+async def reset_demo(deps: AppDeps) -> ResetReport:
+    keys = await delete_private(deps.pool)
     for key in keys:
         await remove_key(deps, key)
     orphans = await sweep_orphans(deps)
-    await admin.set_password(settings.demo_user_id, settings.demo_password)
     return ResetReport(deleted_products=len(keys), deleted_orphans=orphans)

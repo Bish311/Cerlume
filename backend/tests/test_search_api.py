@@ -162,6 +162,33 @@ async def test_second_identical_search_uses_the_cache(
     assert len(await event_rows(pool)) == TWO_EVENTS
 
 
+async def test_search_never_returns_private(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    await seed_lamps(pool)
+    private_id = await insert_fixture_product(
+        pool, title="lamp", category="lamp", visibility="private", image_key="private.webp"
+    )
+    llm = parse_script(wire("lamp"))
+    async with api_client(settings, pool, llm) as api:
+        cold = await post_search(api, {"text": "lamp"})
+        warm = await post_search(api, {"text": "lamp"})
+    assert llm.calls == [PARSER_TASK, "embed"]
+    assert hit_ids(cold.json())
+    assert str(private_id) not in hit_ids(cold.json())
+    assert str(private_id) not in hit_ids(warm.json())
+    assert hit_ids(cold.json()) == hit_ids(warm.json())
+
+
+async def test_image_only_search_never_returns_private(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    private_id = await insert_fixture_product(pool, visibility="private")
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await post_search(api, {}, image=make_image((1, 2, 3)))
+    assert str(private_id) not in hit_ids(response.json())
+
+
 async def test_use_cache_false_calls_the_model_every_time(
     settings: Settings, pool: asyncpg.Pool, redis: RedisClient
 ) -> None:

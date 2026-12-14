@@ -6,6 +6,7 @@ from pydantic import AfterValidator
 
 from app.catalog.schemas import MAX_BRAND_CHARS, MAX_INT4, MAX_TITLE_CHARS
 from app.catalog.service import ensure_demo_capacity
+from app.catalog.service_view import upload_visibility
 from app.core.auth import AuthUser, require_user
 from app.core.budget import ensure_budget
 from app.core.deps import AppDeps, get_deps
@@ -53,6 +54,7 @@ async def upload_product(
         content_type=content_type,
         source="upload",
         created_by=user.id,
+        visibility=upload_visibility(user),
         **fields.model_dump(),
     )
     return sse_response(ingest_events(deps, ingest, "create"))

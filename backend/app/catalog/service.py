@@ -7,11 +7,10 @@ from pydantic import ValidationError
 from app.catalog.repo import (
     count_by_creator,
     get_product,
-    list_products,
     update_price_stock,
 )
 from app.catalog.repo import delete_product as delete_row
-from app.catalog.schemas import Product, ProductPage, ProductPatch, ProductSource
+from app.catalog.schemas import Product, ProductPatch, ProductSource
 from app.core.auth import AuthUser
 from app.core.deps import AppDeps
 from app.core.errors import (
@@ -44,14 +43,6 @@ def ensure_can_modify(user: AuthUser, product: Product) -> None:
 async def ensure_demo_capacity(deps: AppDeps, user: AuthUser) -> None:
     if user.role == "demo" and await count_by_creator(deps.pool, user.id) >= DEMO_PRODUCT_CAP:
         raise DemoLimitReached(CAP_MESSAGE)
-
-
-async def list_page(deps: AppDeps, limit: int, offset: int) -> ProductPage:
-    return await list_products(deps.pool, limit, offset)
-
-
-async def read_product(deps: AppDeps, id: UUID) -> Product:
-    return await get_product(deps.pool, id)
 
 
 async def delete_product(deps: AppDeps, user: AuthUser, id: UUID) -> None:

@@ -6,8 +6,9 @@ from fastapi.responses import StreamingResponse
 
 from app.catalog.repo import MAX_PAGE_SIZE
 from app.catalog.schemas import Product, ProductPage, ProductPatch
-from app.catalog.service import delete_product, list_page, patch_events, read_product
-from app.core.auth import AuthUser, require_user
+from app.catalog.service import delete_product, patch_events
+from app.catalog.service_view import list_page, read_product
+from app.core.auth import AuthUser, optional_user, require_user
 from app.core.deps import AppDeps, get_deps
 from app.core.ratelimit import rate_limit
 from app.core.sse import sse_response
@@ -18,20 +19,23 @@ router = APIRouter(prefix="/products", tags=["products"])
 
 Deps = Annotated[AppDeps, Depends(get_deps)]
 CurrentUser = Annotated[AuthUser, Depends(require_user)]
+Viewer = Annotated[AuthUser | None, Depends(optional_user)]
 
 
 @router.get("")
 async def list_catalogue(
     deps: Deps,
+    viewer: Viewer,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
     offset: Annotated[int, Query(ge=0)] = 0,
+    mine: bool = False,
 ) -> ProductPage:
-    return await list_page(deps, limit, offset)
+    return await list_page(deps, viewer, mine, limit, offset)
 
 
 @router.get("/{product_id}")
-async def get_one(product_id: UUID, deps: Deps) -> Product:
-    return await read_product(deps, product_id)
+async def get_one(product_id: UUID, deps: Deps, viewer: Viewer) -> Product:
+    return await read_product(deps, product_id, viewer)
 
 
 @router.patch("/{product_id}", response_model=None, dependencies=[Depends(rate_limit("edit"))])

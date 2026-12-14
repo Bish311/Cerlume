@@ -82,3 +82,9 @@ def bearer_token(request: Request) -> str:
 def require_user(request: Request) -> AuthUser:
     verifier: TokenVerifier = request.app.state.token_verifier
     return verifier.verify(bearer_token(request))
+
+
+async def optional_user(request: Request) -> AuthUser | None:
+    if "authorization" not in request.headers:
+        return None
+    return require_user(request)

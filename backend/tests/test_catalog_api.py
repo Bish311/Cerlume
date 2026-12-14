@@ -1,4 +1,5 @@
 import io
+from typing import Any
 from uuid import UUID, uuid4
 
 import asyncpg
@@ -17,12 +18,14 @@ from app.ingestion.schemas import Enrichment, StepName
 from tests.api_support import (
     ADMIN_ID,
     DEMO_ID,
+    OTHER_DEMO_ID,
     UPLOAD_PATH,
     Api,
     admin_headers,
     api_client,
     demo_headers,
     event_names,
+    other_demo_headers,
     parse_sse,
     post_upload,
     upload_form,
@@ -39,6 +42,8 @@ from tests.ingest_support import (
 )
 
 OK_STATUS = 200
+TWO_PRODUCTS = 2
+FOUR_PRODUCTS = 4
 NO_CONTENT = 204
 UNAUTHORIZED = 401
 FORBIDDEN = 403
@@ -70,6 +75,13 @@ def encode_flat_png(size: tuple[int, int]) -> bytes:
     buffer = io.BytesIO()
     Image.new("1", size).save(buffer, format="PNG")
     return buffer.getvalue()
+
+
+def ids_in(page: dict[str, Any]) -> list[str]:
+    ids: list[str] = []
+    for item in page["items"]:
+        ids.append(item["id"])
+    return ids
 
 
 def colour_image(index: int) -> bytes:
@@ -109,6 +121,81 @@ async def test_demo_upload_streams_steps_then_done(
     product = await get_product(pool, UUID(frames[-1].data["product_id"]))
     assert product.created_by == DEMO_ID
     assert product.source == "upload"
+
+
+async def test_demo_upload_is_private(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    llm = FakeLlm(enrich_script(enrichment()))
+    async with api_client(settings, pool, llm) as api:
+        response = await post_upload(api, colour_image(1), demo_headers())
+        product_id = parse_sse(response.text)[-1].data["product_id"]
+        anonymous = await api.client.get("/api/products")
+        mine = await api.client.get(
+            "/api/products", params={"mine": "true"}, headers=demo_headers()
+        )
+    assert (await get_product(pool, UUID(product_id))).visibility == "private"
+    assert anonymous.json() == {"items": [], "total": 0}
+    assert ids_in(mine.json()) == [product_id]
+    assert mine.json()["items"][0]["visibility"] == "private"
+
+
+async def test_admin_upload_is_public(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    llm = FakeLlm(enrich_script(enrichment()))
+    async with api_client(settings, pool, llm) as api:
+        response = await post_upload(api, colour_image(1), admin_headers())
+        anonymous = await api.client.get("/api/products")
+    product_id = parse_sse(response.text)[-1].data["product_id"]
+    assert ids_in(anonymous.json()) == [product_id]
+
+
+async def test_private_product_404_for_stranger(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    product_id = await insert_fixture_product(pool, created_by=DEMO_ID, visibility="private")
+    path = f"/api/products/{product_id}"
+    async with api_client(settings, pool, FakeLlm()) as api:
+        anonymous = await api.client.get(path)
+        stranger = await api.client.get(path, headers=other_demo_headers())
+        owner = await api.client.get(path, headers=demo_headers())
+        admin = await api.client.get(path, headers=admin_headers())
+        missing = await api.client.get(f"/api/products/{uuid4()}", headers=other_demo_headers())
+    assert anonymous.status_code == NOT_FOUND
+    assert stranger.status_code == NOT_FOUND
+    assert stranger.json()["error"] == anonymous.json()["error"] == missing.json()["error"]
+    assert stranger.json()["message"] == missing.json()["message"]
+    assert owner.status_code == OK_STATUS
+    assert admin.status_code == OK_STATUS
+
+
+async def test_mine_lists_owned_for_demo_and_everything_for_admin(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    await insert_fixture_product(pool, created_by=DEMO_ID, visibility="private", image_key="a.webp")
+    await insert_fixture_product(pool, created_by=DEMO_ID, image_key="b.webp")
+    await insert_fixture_product(pool, created_by=ADMIN_ID, image_key="c.webp")
+    await insert_fixture_product(
+        pool, created_by=OTHER_DEMO_ID, visibility="private", image_key="d.webp"
+    )
+    async with api_client(settings, pool, FakeLlm()) as api:
+        demo = await api.client.get("/api/products?mine=true", headers=demo_headers())
+        admin = await api.client.get("/api/products?mine=true", headers=admin_headers())
+        public = await api.client.get("/api/products")
+    assert demo.json()["total"] == TWO_PRODUCTS
+    assert admin.json()["total"] == FOUR_PRODUCTS
+    assert public.json()["total"] == TWO_PRODUCTS
+
+
+async def test_mine_requires_a_token(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    async with api_client(settings, pool, FakeLlm()) as api:
+        anonymous = await api.client.get("/api/products", params={"mine": "true"})
+        bad = await api.client.get("/api/products", headers={"Authorization": "Bearer nope"})
+    assert anonymous.status_code == UNAUTHORIZED
+    assert bad.status_code == UNAUTHORIZED
 
 
 async def test_upload_without_token_is_json_401(

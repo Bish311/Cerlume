@@ -32,6 +32,7 @@ function product(id: string, title: string, createdBy: string | null): Product {
     created_by: createdBy,
     created_at: '2026-12-12T10:00:00Z',
     updated_at: '2026-12-12T10:00:00Z',
+    visibility: 'public',
   }
 }
 

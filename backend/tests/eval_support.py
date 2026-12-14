@@ -185,6 +185,7 @@ def catalog_product(product_id: str, title: str = "Bish1 Oak Lamp", **fields: ob
         "details": None,
         "description": "A short lamp description",
         "created_by": None,
+        "visibility": "public",
         "created_at": "2026-12-12T00:00:00Z",
         "updated_at": "2026-12-12T00:00:00Z",
     }

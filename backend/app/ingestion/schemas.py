@@ -9,6 +9,7 @@ from app.catalog.schemas import (
     MAX_INT4,
     MAX_TITLE_CHARS,
     ProductSource,
+    Visibility,
 )
 from app.ingestion.vocab import OTHER, VOCAB
 
@@ -78,6 +79,7 @@ class IngestInput(BaseModel):
     source: ProductSource
     source_id: str | None = None
     created_by: UUID | None = None
+    visibility: Visibility = "public"
     known: dict[str, str] = {}
     product_id: UUID | None = None
 

@@ -28,6 +28,7 @@ INSERT_COLUMNS = (
     "description",
     "embedding",
     "created_by",
+    "visibility",
 )
 
 
