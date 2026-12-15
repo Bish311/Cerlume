@@ -20,9 +20,9 @@ export function useWaitlist() {
 export function useApproveUser() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (id: string) => {
+    mutationFn: async (entry: WaitlistEntry) => {
       const token = await requireToken()
-      await apiRequest(`/api/admin/waitlist/${encodeURIComponent(id)}/approve`, { method: 'POST' }, token)
+      await apiRequest(`/api/admin/waitlist/${encodeURIComponent(entry.id)}/approve`, { method: 'POST' }, token)
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: WAITLIST_KEY }),
   })

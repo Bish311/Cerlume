@@ -50,7 +50,11 @@ export function useChat() {
             } else if (event === 'error') {
               outcome.ended = true
               const failure = chatFailure(data)
-              const mustSignIn = quotaCodeOf(failure.code) === 'sign_in_required'
+              const quotaCode = quotaCodeOf(failure.code)
+              const mustSignIn = quotaCode === 'sign_in_required'
+              if (quotaCode) {
+                setTurns(history)
+              }
               setSignInNeeded(mustSignIn)
               setStreamError(mustSignIn ? null : chatErrorText(failure.code, failure.message))
             }
@@ -60,6 +64,9 @@ export function useChat() {
       } catch (error) {
         if (isAbort(error)) {
           return
+        }
+        if (error instanceof ApiError && error.quotaCode) {
+          setTurns(history)
         }
         if (isSignInRequired(error)) {
           setSignInNeeded(true)

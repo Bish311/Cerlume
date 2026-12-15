@@ -47,6 +47,15 @@ describe('BrowsePage quota', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('hides the backend error while the sign-in prompt is open', async () => {
+    const body = { error: 'sign_in_required', message: 'Sign in to continue', trace_id: 't1' }
+    stubApi(Response.json(body, { status: 401 }))
+    search('grey sofa')
+    await screen.findByRole('dialog')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText('Sign in to continue')).toBeNull()
+  })
+
   it('shows the waitlist message for a waitlisted user and no prompt', async () => {
     const body = { error: 'waitlisted_quota', message: 'x', trace_id: 't2' }
     stubApi(Response.json(body, { status: 429 }))
