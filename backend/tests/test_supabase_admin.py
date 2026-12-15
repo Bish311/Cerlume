@@ -95,3 +95,17 @@ async def test_set_role_puts_app_metadata(settings: Settings) -> None:
     assert seen[0].method == "PUT"
     assert str(seen[0].url).endswith(f"/auth/v1/admin/users/{USER_ID}")
     assert json.loads(seen[0].content) == {"app_metadata": {"role": "demo"}}
+
+
+async def test_secret_key_is_sent_only_as_apikey(settings: Settings) -> None:
+    seen: list[httpx.Request] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(OK_STATUS, json={})
+
+    keyed = settings.model_copy(update={"supabase_service_role_key": "sb_secret_abc"})
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+        await HttpSupabaseAdmin(keyed, client).set_role(UUID(USER_ID), "demo")
+    assert seen[0].headers["apikey"] == "sb_secret_abc"
+    assert "Authorization" not in seen[0].headers
