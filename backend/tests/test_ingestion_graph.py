@@ -39,6 +39,7 @@ from tests.ingest_support import (
     ingest_input,
     make_image,
 )
+from tests.storage_support import all_keys
 
 RED = (200, 30, 30)
 BLUE = (30, 30, 200)
@@ -111,7 +112,7 @@ async def test_not_a_product_raises_and_writes_nothing(
         await collect(deps, ingest_input(make_image(RED)))
     assert await pool.fetchval(COUNT_SQL) == 0
     assert "embed" not in llm.calls
-    assert await deps.storage.list_keys("catalog/") == []
+    assert await all_keys(deps.storage, "catalog/") == []
 
 
 @pytest.mark.parametrize("failure", [LlmOutputInvalid("bad json"), LlmTimeout("slow")])
@@ -124,7 +125,7 @@ async def test_enrich_failure_rejects_upload(
         await collect(deps, ingest_input(make_image(RED)))
     assert await pool.fetchval(COUNT_SQL) == 0
     assert "embed" not in llm.calls
-    assert await deps.storage.list_keys("catalog/") == []
+    assert await all_keys(deps.storage, "catalog/") == []
 
 
 async def test_unsafe_image_rejected_before_not_a_product(
@@ -136,7 +137,7 @@ async def test_unsafe_image_rejected_before_not_a_product(
         await collect(deps, ingest_input(make_image(RED)))
     assert await pool.fetchval(COUNT_SQL) == 0
     assert "embed" not in llm.calls
-    assert await deps.storage.list_keys("catalog/") == []
+    assert await all_keys(deps.storage, "catalog/") == []
 
 
 async def test_known_metadata_not_overwritten(settings: Settings, pool: asyncpg.Pool) -> None:
@@ -169,7 +170,7 @@ async def test_embed_failure_aborts_and_writes_nothing(
     with pytest.raises(LlmUnavailable):
         await collect(deps, ingest_input(make_image(RED)))
     assert await pool.fetchval(COUNT_SQL) == 0
-    assert await deps.storage.list_keys("catalog/") == []
+    assert await all_keys(deps.storage, "catalog/") == []
 
 
 async def test_edit_text_reembeds_without_enrich(settings: Settings, pool: asyncpg.Pool) -> None:

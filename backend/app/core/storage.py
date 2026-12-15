@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from datetime import datetime
 from typing import Protocol
 
 from app.core.config import Settings
@@ -17,7 +18,7 @@ class Storage(Protocol):
 
     async def delete(self, key: str) -> None: ...
 
-    async def list_keys(self, prefix: str) -> list[str]: ...
+    async def list_keys(self, prefix: str, before: datetime) -> list[str]: ...
 
 
 def build_local(settings: Settings) -> Storage:

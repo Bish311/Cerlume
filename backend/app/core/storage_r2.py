@@ -1,5 +1,6 @@
 import asyncio
 from contextlib import AsyncExitStack
+from datetime import datetime
 from importlib import import_module
 
 from botocore.exceptions import BotoCoreError, ClientError
@@ -70,7 +71,7 @@ class R2Storage:
         except (ClientError, BotoCoreError) as error:
             raise StorageFailure(key) from error
 
-    async def list_keys(self, prefix: str) -> list[str]:
+    async def list_keys(self, prefix: str, before: datetime) -> list[str]:
         client = await self._s3()
         keys: list[str] = []
         token = ""
@@ -82,7 +83,9 @@ class R2Storage:
             else:
                 page = await client.list_objects_v2(Bucket=self._bucket, Prefix=prefix)
             for item in page.get("Contents", []):
-                keys.append(item.get("Key", ""))
+                modified = item.get("LastModified")
+                if modified is not None and modified < before:
+                    keys.append(item.get("Key", ""))
             if not page.get("IsTruncated"):
                 return sorted(keys)
             token = page["NextContinuationToken"]

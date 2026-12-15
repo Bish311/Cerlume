@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime
 from pathlib import Path
 
 from app.core.errors import InvalidKey, NotFound, StorageFailure
@@ -50,16 +51,20 @@ class LocalDiskStorage:
         except OSError as error:
             raise StorageFailure(key) from error
 
-    async def list_keys(self, prefix: str) -> list[str]:
+    async def list_keys(self, prefix: str, before: datetime) -> list[str]:
         try:
-            return await asyncio.to_thread(self._scan, prefix)
+            return await asyncio.to_thread(self._scan, prefix, before)
         except OSError as error:
             raise StorageFailure(prefix) from error
 
-    def _scan(self, prefix: str) -> list[str]:
+    def _scan(self, prefix: str, before: datetime) -> list[str]:
         keys: list[str] = []
         for path in self._root.rglob("*"):
             key = path.relative_to(self._root).as_posix()
-            if path.is_file() and key.startswith(prefix):
+            if (
+                path.is_file()
+                and key.startswith(prefix)
+                and path.stat().st_mtime < before.timestamp()
+            ):
                 keys.append(key)
         return sorted(keys)
