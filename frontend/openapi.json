@@ -561,11 +561,16 @@
           "deleted_products": {
             "title": "Deleted Products",
             "type": "integer"
+          },
+          "scrubbed_searches": {
+            "title": "Scrubbed Searches",
+            "type": "integer"
           }
         },
         "required": [
           "deleted_products",
-          "deleted_orphans"
+          "deleted_orphans",
+          "scrubbed_searches"
         ],
         "title": "ResetReport",
         "type": "object"

@@ -2,7 +2,7 @@ from uuid import UUID
 
 from app.catalog.repo_read import Executor
 from app.core.errors import InvalidSearchLimit
-from app.search.repo_events import SearchEventRow, insert_search_event
+from app.search.repo_events import SearchEventRow, insert_search_event, scrub_search_text
 from app.search.schemas import SearchFilters
 
 __all__ = [
@@ -11,6 +11,7 @@ __all__ = [
     "filter_clause",
     "insert_search_event",
     "keyword_ids",
+    "scrub_search_text",
     "vector_ids",
 ]
 FILTER_COLUMNS: tuple[str, ...] = ("category", "colour", "material", "style", "shape")

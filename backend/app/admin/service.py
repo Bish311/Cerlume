@@ -7,8 +7,10 @@ from app.core.deps import AppDeps
 from app.core.errors import InvalidKey, StorageFailure
 from app.core.logging import get_logger
 from app.ingestion.nodes_finish import IMAGE_PREFIX
+from app.search.repo_events import scrub_search_text
 
 SWEEP_GRACE = timedelta(minutes=15)
+SEARCH_TEXT_RETENTION_DAYS = 30
 
 logger = get_logger(__name__)
 
@@ -16,6 +18,7 @@ logger = get_logger(__name__)
 class ResetReport(BaseModel):
     deleted_products: int
     deleted_orphans: int
+    scrubbed_searches: int
 
 
 async def remove_key(deps: AppDeps, key: str) -> bool:
@@ -42,4 +45,8 @@ async def reset_demo(deps: AppDeps, now: datetime) -> ResetReport:
     for key in keys:
         await remove_key(deps, key)
     orphans = await sweep_orphans(deps, now)
-    return ResetReport(deleted_products=len(keys), deleted_orphans=orphans)
+    cutoff = now - timedelta(days=SEARCH_TEXT_RETENTION_DAYS)
+    scrubbed = await scrub_search_text(deps.pool, cutoff)
+    return ResetReport(
+        deleted_products=len(keys), deleted_orphans=orphans, scrubbed_searches=scrubbed
+    )

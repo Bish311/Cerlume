@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import asyncpg
@@ -9,6 +10,7 @@ from app.search.repo import (
     filter_clause,
     insert_search_event,
     keyword_ids,
+    scrub_search_text,
     vector_ids,
 )
 from app.search.schemas import SearchFilters
@@ -30,6 +32,12 @@ LARGEST_ID = UUID("ffffffff-ffff-4fff-8fff-ffffffffffff")
 MIDDLE_ID = UUID("00000000-0000-4000-8000-000000000002")
 SMALLEST_ID = UUID("00000000-0000-4000-8000-000000000001")
 PIN_ID_SQL = "update products set id = $1 where id = $2"
+AGED_EVENT_SQL = """
+insert into search_events (trace_id, session_id, query_text, created_at)
+values ($1, 'session-bish1', 'old walnut table', $2)
+"""
+TEXT_SQL = "select query_text, session_id from search_events where trace_id = $1"
+RETENTION = timedelta(days=30)
 
 
 def one_hot(index: int) -> list[float]:
@@ -263,3 +271,58 @@ async def test_insert_search_event_minimal_row(pool: asyncpg.Pool) -> None:
     await insert_search_event(pool, SearchEventRow(trace_id="trace-bish1"))
     assert await pool.fetchval("select count(*) from search_events") == 1
     assert await pool.fetchval("select parsed_filters from search_events") is None
+
+
+async def seed_aged_event(pool: asyncpg.Pool, trace_id: str, age: timedelta) -> None:
+    await pool.execute(AGED_EVENT_SQL, trace_id, datetime.now(UTC) - age)
+
+
+async def test_scrub_nulls_text_older_than_cutoff_only(pool: asyncpg.Pool) -> None:
+    await seed_aged_event(pool, "trace-old", RETENTION + timedelta(days=1))
+    await seed_aged_event(pool, "trace-new", RETENTION - timedelta(days=1))
+    scrubbed = await scrub_search_text(pool, datetime.now(UTC) - RETENTION)
+    old = await pool.fetchrow(TEXT_SQL, "trace-old")
+    new = await pool.fetchrow(TEXT_SQL, "trace-new")
+    assert scrubbed == 1
+    assert old is not None
+    assert old["query_text"] is None
+    assert old["session_id"] is None
+    assert new is not None
+    assert new["query_text"] == "old walnut table"
+    assert new["session_id"] == "session-bish1"
+    assert await pool.fetchval("select count(*) from search_events") == EVENT_COUNT
+
+
+async def test_scrub_is_idempotent(pool: asyncpg.Pool) -> None:
+    await seed_aged_event(pool, "trace-old", RETENTION + timedelta(days=1))
+    assert await scrub_search_text(pool, datetime.now(UTC) - RETENTION) == 1
+    assert await scrub_search_text(pool, datetime.now(UTC) - RETENTION) == 0
+
+
+async def test_scrub_skips_eval_rows(pool: asyncpg.Pool) -> None:
+    await seed_aged_event(pool, "eval-bish1", RETENTION + timedelta(days=1))
+    scrubbed = await scrub_search_text(pool, datetime.now(UTC) - RETENTION)
+    kept = await pool.fetchrow(TEXT_SQL, "eval-bish1")
+    assert scrubbed == 0
+    assert kept is not None
+    assert kept["query_text"] == "old walnut table"
+
+
+async def test_trigger_still_rejects_other_updates_and_deletes(pool: asyncpg.Pool) -> None:
+    await seed_aged_event(pool, "trace-old", RETENTION + timedelta(days=1))
+    await seed_aged_event(pool, "trace-new", RETENTION - timedelta(days=1))
+    with pytest.raises(asyncpg.RaiseError):
+        await pool.execute("update search_events set result_count = 5 where trace_id = 'trace-old'")
+    with pytest.raises(asyncpg.RaiseError):
+        await pool.execute(
+            "update search_events set query_text = null, result_count = 5 "
+            "where trace_id = 'trace-old'"
+        )
+    with pytest.raises(asyncpg.RaiseError):
+        await pool.execute(
+            "update search_events set query_text = null where trace_id = 'trace-new'"
+        )
+    with pytest.raises(asyncpg.RaiseError):
+        await pool.execute("delete from search_events where trace_id = 'trace-old'")
+    with pytest.raises(asyncpg.RaiseError):
+        await pool.execute("delete from search_events")
