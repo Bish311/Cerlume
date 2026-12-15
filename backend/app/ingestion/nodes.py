@@ -1,6 +1,5 @@
-import asyncio
-
 from app.catalog.repo import find_id_by_sha
+from app.core.decode import decode_in_thread
 from app.core.errors import DuplicateImage, InvalidProductData
 from app.ingestion.images import compress_image, sha256_hex, validate_upload
 from app.ingestion.nodes_shared import NodeUpdate, current_deps, emit
@@ -20,14 +19,14 @@ async def validate(state: IngestState) -> NodeUpdate:
     emit("validate", "running")
     image = require_image(state.data)
     content_type = state.data.content_type or ""
-    await asyncio.to_thread(validate_upload, image, content_type)
+    await decode_in_thread(validate_upload, image, content_type)
     emit("validate", "done")
     return NodeUpdate()
 
 
 async def compress(state: IngestState) -> NodeUpdate:
     emit("compress", "running")
-    compressed = await asyncio.to_thread(compress_image, require_image(state.data))
+    compressed = await decode_in_thread(compress_image, require_image(state.data))
     emit("compress", "done")
     return {"full_webp": compressed.full_webp, "preview_webp": compressed.preview_webp}
 
