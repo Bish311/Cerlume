@@ -83,7 +83,10 @@ def test_plain_numbers_and_plain_prices_are_not_overcounted(text: str, expected:
     assert extract_prices_cents(text) == expected
 
 
-@pytest.mark.parametrize("text", ["3 available", "only 3 available.", "3 available!"])
+@pytest.mark.parametrize(
+    "text",
+    ["3 available", "only 3 available.", "3 available!", "Blue: 3 available\nShipping is free"],
+)
 def test_available_count_is_a_stock_claim(text: str) -> None:
     assert has_stock_claim(text)
 

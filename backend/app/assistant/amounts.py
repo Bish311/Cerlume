@@ -12,7 +12,7 @@ WORD_PRICE = re.compile(NUMBER + r"\s*" + CURRENCY_WORDS + r"\b", re.IGNORECASE)
 PRICE_PATTERNS = (SYMBOL_PRICE, CODE_PRICE, WORD_PRICE, TRAILING_PRICE)
 STOCK_CLAIM = re.compile(
     r"\b\d+\s+(?:\w+\s+)?(?:left|in stock|remaining)\b"
-    r"|\b\d+\s+available\b(?!\s+\w)"
+    r"|\b\d+\s+available\b(?![ \t]+\w)"
     r"|\bin stock:?\s*\d+"
     r"|\b\d+\s+units?\b",
     re.IGNORECASE,

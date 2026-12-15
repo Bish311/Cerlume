@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MAX_IMAGE_BYTES } from '../lib/image-limit'
 import { BrowsePage } from './browse-page'
 
 function stubApi(searchResponse: Response) {
@@ -64,5 +65,44 @@ describe('BrowsePage quota', () => {
       "You're on the waitlist. Free limits reset at midnight UTC.",
     )
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('BrowsePage image size', () => {
+  function chooseImage(size: number) {
+    stubApi(Response.json({ hits: [], parsed: {}, relaxed: [], trace_id: 't1' }))
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <BrowsePage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const file = new File(['x'], 'sofa.jpg', { type: 'image/jpeg' })
+    Object.defineProperty(file, 'size', { value: size })
+    fireEvent.change(screen.getByLabelText(/search by image/i), { target: { files: [file] } })
+  }
+
+  function searchCalls(): number {
+    let count = 0
+    for (const [url] of vi.mocked(fetch).mock.calls) {
+      if (typeof url === 'string' && url.endsWith('/api/search')) {
+        count += 1
+      }
+    }
+    return count
+  }
+
+  it('blocks an image over 10 MB and sends no search', () => {
+    chooseImage(MAX_IMAGE_BYTES + 1)
+    expect(screen.getByRole('alert').textContent).toBe('Images must be 10 MB or smaller.')
+    expect(searchCalls()).toBe(0)
+  })
+
+  it('searches with an image of exactly 10 MB', async () => {
+    chooseImage(MAX_IMAGE_BYTES)
+    await screen.findByText('No products matched your search')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(searchCalls()).toBe(1)
   })
 })

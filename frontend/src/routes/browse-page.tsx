@@ -27,6 +27,11 @@ export function BrowsePage() {
       {browse.signInNeeded && <SignInPrompt message={SEARCH_SIGN_IN_TEXT} onClose={browse.closeSignIn} />}
       <SearchBar text={query.text} pending={search.isPending} onTextChange={browse.setText} onSubmit={browse.submit} />
       <ImageDrop image={query.image} onImage={browse.setImage} />
+      {browse.imageError && (
+        <p role="alert" className="text-danger">
+          {browse.imageError}
+        </p>
+      )}
       <FilterBar filters={query.filters} onChange={browse.setFilter} />
       {searching ? (
         <>
