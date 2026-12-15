@@ -31,7 +31,9 @@ PRODUCT_COLUMNS = (
 SELECT_PRODUCT_SQL = "select " + ", ".join(PRODUCT_COLUMNS) + " from products"
 GET_PRODUCT_SQL = SELECT_PRODUCT_SQL + " where id = $1"
 GET_BY_IDS_SQL = SELECT_PRODUCT_SQL + " where id = any($1::uuid[]) and visibility = 'public'"
-FIND_BY_SHA_SQL = "select id from products where image_sha256 = $1"
+FIND_BY_SHA_SQL = (
+    "select id from products where image_sha256 = $1 and created_by is not distinct from $2"
+)
 FIND_BY_SOURCE_SQL = "select id from products where source = $1 and source_id = $2"
 COUNT_BY_CREATOR_SQL = "select count(*) from products where created_by = $1"
 GET_IMAGE_KEY_SQL = "select image_key from products where id = $1"
@@ -76,8 +78,8 @@ async def get_products_by_ids(
     return ordered
 
 
-async def find_id_by_sha(conn: Executor, sha: str) -> UUID | None:
-    return await conn.fetchval(FIND_BY_SHA_SQL, sha)
+async def find_id_by_sha(conn: Executor, sha: str, owner: UUID | None) -> UUID | None:
+    return await conn.fetchval(FIND_BY_SHA_SQL, sha, owner)
 
 
 async def find_id_by_source(conn: Executor, source: str, source_id: str) -> UUID | None:

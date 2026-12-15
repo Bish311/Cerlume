@@ -6,7 +6,7 @@ from app.catalog.repo_read import Executor
 from app.catalog.schemas import NewProduct
 from app.core.errors import DuplicateImage, DuplicateSource, InvalidProductData
 
-SHA_CONSTRAINT = "products_image_sha256_unique"
+SHA_CONSTRAINT = "products_owner_image_sha256_unique"
 SOURCE_CONSTRAINT = "products_source_source_id_unique"
 VALUE_CHECK_CONSTRAINTS = ("products_price_cents_check", "products_inventory_count_check")
 INSERT_COLUMNS = (

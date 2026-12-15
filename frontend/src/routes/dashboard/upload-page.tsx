@@ -1,7 +1,10 @@
 import { useState, type SyntheticEvent } from 'react'
+import { useSession } from '../../api/auth'
 import { uploadProduct } from '../../api/dashboard'
 import { ProductFields } from '../../components/product-fields'
 import { RunStatus } from '../../components/run-status'
+import { isAdmin } from '../../lib/ownership'
+import { PRIVATE_UPLOAD_NOTICE } from '../../lib/private-notice'
 import { EMPTY_VALUES, uploadFormData, validateValues, type FormValues } from '../../lib/product-form'
 import { useIngestRun } from '../../lib/use-ingest-run'
 
@@ -10,6 +13,7 @@ export function UploadPage() {
   const [image, setImage] = useState<File | undefined>()
   const [formError, setFormError] = useState<string | null>(null)
   const run = useIngestRun()
+  const { session } = useSession()
 
   function submit(event: SyntheticEvent) {
     event.preventDefault()
@@ -25,6 +29,7 @@ export function UploadPage() {
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
       <h1 className="font-display text-3xl">Upload a product</h1>
+      {session && !isAdmin(session.user) && <p className="text-muted">{PRIVATE_UPLOAD_NOTICE}</p>}
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1">
           <span>Photo</span>

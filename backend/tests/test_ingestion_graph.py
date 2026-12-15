@@ -5,6 +5,8 @@ import asyncpg
 import pytest
 
 from app.catalog.repo import get_product
+from app.catalog.service import delete_product
+from app.core.auth import AuthUser
 from app.core.config import Settings
 from app.core.errors import (
     BudgetExceeded,
@@ -45,6 +47,9 @@ RED = (200, 30, 30)
 BLUE = (30, 30, 200)
 COUNT_SQL = "select count(*) from products"
 PRESET_TRACE = "trace-bish1"
+OWNER_ONE = UUID("00000000-0000-4000-8000-0000000000d2")
+OWNER_TWO = UUID("00000000-0000-4000-8000-0000000000d3")
+SELECT_KEYS_SQL = "select image_key from products where created_by = $1"
 
 
 def expected_create_events() -> list[StepEvent]:
@@ -82,7 +87,7 @@ async def test_create_writes_row_with_vocab_values(settings: Settings, pool: asy
     assert product.category == "side-table"
     assert product.title == "Bish1 Walnut Side Table"
     sha = sha256_hex(image)
-    key = f"catalog/{sha}.webp"
+    key = f"catalog/shared/{sha}.webp"
     assert product.image_url.endswith(key)
     assert await deps.storage.get(key)
     row = await pool.fetchrow("select image_key, image_sha256 from products")
@@ -101,6 +106,35 @@ async def test_duplicate_image_raises(settings: Settings, pool: asyncpg.Pool) ->
         await collect(deps, ingest_input(image))
     assert await pool.fetchval(COUNT_SQL) == 1
     assert llm.calls == ["enrich", "embed"]
+
+
+async def test_same_image_from_two_owners_keeps_both_images(
+    settings: Settings, pool: asyncpg.Pool
+) -> None:
+    image = make_image(RED)
+    llm = FakeLlm(enrich_script(enrichment(), enrichment()))
+    deps = build_deps(settings, pool, llm)
+    first = await collect(deps, ingest_input(image, created_by=OWNER_ONE))
+    second = await collect(deps, ingest_input(image, created_by=OWNER_TWO))
+    assert isinstance(first[-1], UUID)
+    assert isinstance(second[-1], UUID)
+    key_one = await pool.fetchval(SELECT_KEYS_SQL, OWNER_ONE)
+    key_two = await pool.fetchval(SELECT_KEYS_SQL, OWNER_TWO)
+    assert key_one != key_two
+    assert await deps.storage.get(key_one)
+    await delete_product(deps, AuthUser(id=OWNER_ONE, role="demo"), first[-1])
+    assert await deps.storage.get(key_two)
+    assert await pool.fetchval(COUNT_SQL) == 1
+
+
+async def test_same_owner_duplicate_is_rejected(settings: Settings, pool: asyncpg.Pool) -> None:
+    image = make_image(RED)
+    llm = FakeLlm(enrich_script(enrichment(), enrichment()))
+    deps = build_deps(settings, pool, llm)
+    await collect(deps, ingest_input(image, created_by=OWNER_ONE))
+    with pytest.raises(DuplicateImage):
+        await collect(deps, ingest_input(image, created_by=OWNER_ONE))
+    assert await pool.fetchval(COUNT_SQL) == 1
 
 
 async def test_not_a_product_raises_and_writes_nothing(
@@ -279,7 +313,7 @@ async def test_insert_time_duplicate_image_raises(
     deps = build_deps(settings, pool, FakeLlm(enrich_script(enrichment(), enrichment())))
     await collect(deps, ingest_input(image))
 
-    async def find_nothing(conn: object, sha: str) -> None:
+    async def find_nothing(conn: object, sha: str, owner: UUID | None) -> None:
         return None
 
     monkeypatch.setattr(nodes, "find_id_by_sha", find_nothing)

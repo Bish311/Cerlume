@@ -34,7 +34,7 @@ async def compress(state: IngestState) -> NodeUpdate:
 async def dedupe(state: IngestState) -> NodeUpdate:
     emit("dedupe", "running")
     sha = sha256_hex(require_image(state.data))
-    if await find_id_by_sha(current_deps().pool, sha) is not None:
+    if await find_id_by_sha(current_deps().pool, sha, state.data.created_by) is not None:
         raise DuplicateImage(DUPLICATE_MESSAGE)
     emit("dedupe", "done")
     return {"sha": sha}

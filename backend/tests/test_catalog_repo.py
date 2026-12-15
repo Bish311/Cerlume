@@ -71,6 +71,7 @@ def new_product(**overrides: object) -> NewProduct:
         description="A small walnut side table",
         embedding=embedding(),
         created_by=CREATOR_ONE,
+        visibility="public",
     )
     return base.model_copy(update=overrides)
 
@@ -124,7 +125,7 @@ async def test_insert_binds_every_text_column_by_name(pool: asyncpg.Pool) -> Non
     assert fetched.description == "description-value"
     assert fetched.image_url == "http://localhost:8000/images/image-url-value.webp"
     assert await get_image_key(pool, product_id) == "image-key-value.webp"
-    assert await find_id_by_sha(pool, SHA_TWO) == product_id
+    assert await find_id_by_sha(pool, SHA_TWO, CREATOR_ONE) == product_id
     assert await find_id_by_source(pool, "upload", "source-id-value") == product_id
 
 
@@ -183,7 +184,28 @@ async def test_concurrent_same_sha_inserts_one_duplicate(pool: asyncpg.Pool) -> 
     assert len(winners) == 1
     assert len(losers) == 1
     assert isinstance(losers[0], DuplicateImage)
-    assert await find_id_by_sha(pool, SHA_ONE) == winners[0]
+    assert await find_id_by_sha(pool, SHA_ONE, CREATOR_ONE) == winners[0]
+
+
+async def test_same_sha_from_two_owners_is_allowed(pool: asyncpg.Pool) -> None:
+    first = await insert_product(pool, new_product(image_sha256=SHA_ONE, image_key="one.webp"))
+    second = await insert_product(
+        pool, new_product(image_sha256=SHA_ONE, image_key="two.webp", created_by=CREATOR_TWO)
+    )
+    assert await find_id_by_sha(pool, SHA_ONE, CREATOR_ONE) == first
+    assert await find_id_by_sha(pool, SHA_ONE, CREATOR_TWO) == second
+    assert await find_id_by_sha(pool, SHA_ONE, None) is None
+
+
+async def test_ownerless_same_sha_is_still_a_duplicate(pool: asyncpg.Pool) -> None:
+    await insert_product(
+        pool, new_product(image_sha256=SHA_ONE, image_key="one.webp", created_by=None)
+    )
+    with pytest.raises(DuplicateImage):
+        await insert_product(
+            pool, new_product(image_sha256=SHA_ONE, image_key="two.webp", created_by=None)
+        )
+    assert await find_id_by_sha(pool, SHA_ONE, None) is not None
 
 
 async def test_duplicate_source_pair_raises_duplicate_source(pool: asyncpg.Pool) -> None:
@@ -216,8 +238,8 @@ async def test_find_by_sha_and_source(pool: asyncpg.Pool) -> None:
     product_id = await insert_product(
         pool, new_product(source="abo", source_id="B0002", image_sha256=SHA_TWO)
     )
-    assert await find_id_by_sha(pool, SHA_TWO) == product_id
-    assert await find_id_by_sha(pool, SHA_ONE) is None
+    assert await find_id_by_sha(pool, SHA_TWO, CREATOR_ONE) == product_id
+    assert await find_id_by_sha(pool, SHA_ONE, CREATOR_ONE) is None
     assert await find_id_by_source(pool, "abo", "B0002") == product_id
     assert await find_id_by_source(pool, "abo", "B9999") is None
 

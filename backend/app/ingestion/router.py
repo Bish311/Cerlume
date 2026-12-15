@@ -48,7 +48,7 @@ async def upload_product(
     content_type = image.content_type or ""
     data = await image.read(MAX_UPLOAD_BYTES + 1)
     validate_upload(data, content_type)
-    await ensure_new_image(deps, data)
+    await ensure_new_image(deps, data, user.id)
     ingest = IngestInput(
         image=data,
         content_type=content_type,
