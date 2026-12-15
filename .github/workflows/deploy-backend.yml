@@ -34,4 +34,7 @@ jobs:
           --min-instances=0
           --max-instances=1
           --cpu-boost
+          --timeout=600
+          --memory=1Gi
+          --concurrency=10
           --quiet
