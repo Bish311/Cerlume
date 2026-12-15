@@ -293,6 +293,25 @@ async def test_bad_requests_are_unprocessable(
     assert await event_rows(pool) == []
 
 
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"text": "lamp", "config": "other"},
+        {"text": "lamp", "filters": "{not json"},
+        {"text": "lamp", "cleared": '["brand"]'},
+        {},
+        {"text": "   "},
+    ],
+)
+async def test_malformed_search_does_not_use_quota(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient, data: dict[str, str]
+) -> None:
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await post_search(api, data)
+    assert response.status_code == UNPROCESSABLE
+    assert await redis.dbsize() == 0
+
+
 async def test_embed_failure_with_text_falls_back_to_keywords(
     settings: Settings, pool: asyncpg.Pool, redis: RedisClient
 ) -> None:

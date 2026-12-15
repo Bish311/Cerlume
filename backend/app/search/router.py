@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from pydantic import TypeAdapter, ValidationError
 
 from app.core.auth import AuthUser, optional_user
@@ -22,6 +22,7 @@ from app.search.service import search
 
 router = APIRouter(prefix="/search", tags=["search"])
 CLEARED_FIELDS = TypeAdapter(list[FilterField])
+count_search = rate_limit("search")
 
 
 @dataclass(frozen=True)
@@ -60,15 +61,17 @@ def read_fields(
     )
 
 
-@router.post("", dependencies=[Depends(rate_limit("search"))])
+@router.post("")
 async def run_search(
+    request: Request,
     deps: Annotated[AppDeps, Depends(get_deps)],
     fields: Annotated[SearchFields, Depends(read_fields)],
     viewer: Annotated[AuthUser | None, Depends(optional_user)],
     image: Annotated[UploadFile | None, File()] = None,
 ) -> SearchResponse:
-    data: bytes | None = None
-    if image is not None:
-        data = await image.read(MAX_UPLOAD_BYTES + 1)
+    data = None if image is None else await image.read(MAX_UPLOAD_BYTES + 1)
+    parsed = build_request(fields, data)
+    await count_search(request)
+    if data is not None and image is not None:
         await decode_in_thread(validate_upload, data, image.content_type or "", MAX_QUERY_PIXELS)
-    return await search(deps, build_request(fields, data), viewer)
+    return await search(deps, parsed, viewer)

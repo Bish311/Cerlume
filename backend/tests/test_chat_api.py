@@ -18,6 +18,7 @@ TOO_MANY = 429
 UNAVAILABLE = 503
 TINY_BUDGET = 100
 TINY_TURN_S = 0.05
+CSP_VALUE = "default-src 'none'; frame-ancestors 'none'"
 
 
 def body(message: str = "hello") -> dict[str, object]:
@@ -34,6 +35,16 @@ async def test_chat_streams_answer_then_done(
     assert response.status_code == OK
     assert event_names(frames) == ["answer", "done"]
     assert frames[0].data["text"] == "I only cover this catalogue."
+
+
+async def test_streamed_chat_has_csp(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    llm = FakeLlm(tool_turns=[answer_turn("I only cover this catalogue.")])
+    async with api_client(settings, pool, llm) as api:
+        response = await api.client.post(CHAT_PATH, json=body())
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert response.headers["content-security-policy"] == CSP_VALUE
 
 
 async def test_model_failure_becomes_an_error_event(

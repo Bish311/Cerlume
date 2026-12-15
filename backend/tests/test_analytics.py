@@ -165,6 +165,13 @@ async def test_analytics_forbidden_for_demo(settings: Settings, pool: asyncpg.Po
         assert await read_summary(api, demo_headers()) == FORBIDDEN
 
 
+async def test_analytics_forbidden_code(settings: Settings, pool: asyncpg.Pool) -> None:
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await api.client.get(SUMMARY_PATH, headers=demo_headers())
+    assert response.status_code == FORBIDDEN
+    assert response.json()["error"] == "forbidden"
+
+
 async def test_window_is_whole_utc_days(pool: asyncpg.Pool) -> None:
     await pool.execute(INSERT_EVENT_SQL, OLDEST_DAY_START, "trace-in", "bish1 in", 10, 1)
     await pool.execute(INSERT_EVENT_SQL, JUST_BEFORE_WINDOW, "trace-out", "bish1 out", 10, 1)

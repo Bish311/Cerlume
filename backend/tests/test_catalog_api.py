@@ -672,6 +672,18 @@ async def test_delete_removes_row_and_stored_file(
             await api.deps.storage.get(STORED_KEY)
 
 
+async def test_delete_uses_edit_quota(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    await redis.set(f"rl:edit:u:{DEMO_ID}:0", str(EDIT_LIMIT))
+    async with api_client(settings, pool, FakeLlm()) as api:
+        product_id = await seed_stored(api, DEMO_ID, pool)
+        response = await api.client.delete(f"/api/products/{product_id}", headers=demo_headers())
+    assert response.status_code == TOO_MANY
+    assert response.json()["error"] == "rate_limited"
+    assert (await get_product(pool, product_id)).id == product_id
+
+
 async def test_delete_survives_storage_failure(
     settings: Settings, pool: asyncpg.Pool, redis: RedisClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
