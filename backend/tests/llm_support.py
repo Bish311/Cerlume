@@ -66,7 +66,14 @@ class SleepRecorder:
         self.delays.append(delay)
 
 
-def chat_response(content: str, cost: float = DEFAULT_COST) -> httpx2.Response:
+def chat_response(content: str, cost: float | None = DEFAULT_COST) -> httpx2.Response:
+    usage: dict[str, object] = {
+        "prompt_tokens": FIXED_TOKENS_IN,
+        "completion_tokens": FIXED_TOKENS_OUT,
+        "total_tokens": FIXED_TOKENS_IN + FIXED_TOKENS_OUT,
+    }
+    if cost is not None:
+        usage["cost"] = cost
     body: dict[str, object] = {
         "id": "gen-1",
         "object": "chat.completion",
@@ -80,12 +87,7 @@ def chat_response(content: str, cost: float = DEFAULT_COST) -> httpx2.Response:
                 "message": {"role": "assistant", "content": content},
             }
         ],
-        "usage": {
-            "prompt_tokens": FIXED_TOKENS_IN,
-            "completion_tokens": FIXED_TOKENS_OUT,
-            "total_tokens": FIXED_TOKENS_IN + FIXED_TOKENS_OUT,
-            "cost": cost,
-        },
+        "usage": usage,
     }
     return httpx2.Response(200, json=body)
 

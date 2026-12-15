@@ -1,5 +1,7 @@
 import asyncio
 import json
+import logging
+from datetime import UTC, datetime
 from typing import cast
 
 import asyncpg
@@ -12,7 +14,13 @@ from app.core.clock import utc_today
 from app.core.config import Settings
 from app.core.errors import BudgetExceeded, LlmOutputInvalid, LlmTimeout, LlmUnavailable
 from app.core.llm import OpenRouterLlm
-from app.core.repo import LlmCallRow, insert_llm_call, spend_today_microusd
+from app.core.repo import (
+    SPEND_TODAY_SQL,
+    LlmCallRow,
+    insert_llm_call,
+    read_budget_day,
+    spend_today_microusd,
+)
 from tests.db import seed_budget_day
 from tests.llm_support import (
     CHAT_TASK,
@@ -44,6 +52,10 @@ BACKOFF_FIRST_S = 0.5
 BACKOFF_SECOND_S = 1.0
 TOTAL_ATTEMPTS = 3
 SPENT_MICROUSD = 150_000
+DAY_BEFORE_END = datetime(2026, 12, 9, 23, 59, 59, tzinfo=UTC)
+DAY_START = datetime(2026, 12, 10, 0, 0, tzinfo=UTC)
+DAY_LAST = datetime(2026, 12, 10, 23, 59, 59, tzinfo=UTC)
+DAY_AFTER_START = datetime(2026, 12, 11, 0, 0, tzinfo=UTC)
 SHORT_WARM_TIMEOUT_S = 0.05
 IMAGE_BYTES = b"bish1-image"
 OVERRIDE_SCHEMA: dict[str, object] = {
@@ -228,6 +240,42 @@ async def test_spend_today_ignores_other_days(settings: Settings, pool: asyncpg.
     )
     assert await spend_today_microusd(pool, created_today) == SEEDED_COST_MICROUSD
     assert await spend_today_microusd(pool, created_today.replace(year=2001)) == 0
+
+
+async def test_unpriced_call_settles_at_reservation(
+    settings: Settings, pool: asyncpg.Pool, caplog: pytest.LogCaptureFixture
+) -> None:
+    logger = logging.getLogger("app.core.llm_log")
+    logger.addHandler(caplog.handler)
+    try:
+        transport = ScriptedTransport([chat_response('{"colour": "walnut"}', cost=None)])
+        llm, _ = build_llm(settings, pool, transport)
+        await llm.complete_json(json_request(settings))
+    finally:
+        logger.removeHandler(caplog.handler)
+    held = settings.reserve_microusd[LIVE_TASK]
+    day = await read_budget_day(pool, utc_today())
+    assert day.spent_microusd == held
+    assert day.reserved_microusd == 0
+    assert "unpriced llm call" in caplog.text
+    assert await pool.fetchval("select cost_microusd from llm_calls") is None
+
+
+async def test_spend_today_uses_utc_day_range(pool: asyncpg.Pool) -> None:
+    for stamp in (DAY_BEFORE_END, DAY_START, DAY_LAST, DAY_AFTER_START):
+        await pool.execute(
+            "insert into llm_calls (created_at, trace_id, task, model, cost_microusd, ok) "
+            "values ($1, 'trace-bish1', 'enrich', 'bish1-model', $2, true)",
+            stamp,
+            SEEDED_COST_MICROUSD,
+        )
+    assert await spend_today_microusd(pool, DAY_START.date()) == 2 * SEEDED_COST_MICROUSD
+    async with pool.acquire() as conn:
+        await conn.execute("set enable_seqscan = off")
+        plan = await conn.fetchval(
+            "explain (format json) " + SPEND_TODAY_SQL.replace("$1", "'2026-12-10'::date")
+        )
+    assert "llm_calls_created_at_idx" in plan
 
 
 async def test_chat_with_tools_parses_tool_calls(settings: Settings, pool: asyncpg.Pool) -> None:
