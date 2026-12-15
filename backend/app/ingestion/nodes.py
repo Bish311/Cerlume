@@ -6,7 +6,7 @@ from app.ingestion.nodes_shared import NodeUpdate, current_deps, emit
 from app.ingestion.schemas import IngestInput, IngestState
 
 IMAGE_REQUIRED_MESSAGE = "an image is required to create a product"
-DUPLICATE_MESSAGE = "an identical image is already in the catalogue"
+DUPLICATE_MESSAGE = "you already uploaded this"
 
 
 def require_image(data: IngestInput) -> bytes:
