@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
   id-token: write
 
@@ -18,6 +19,18 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
+      - name: Require green CI on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state=$(gh run list --repo "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" --workflow ci.yml --json status,conclusion -q '.[0] | "\(.status // "none") \(.conclusion // "none")"')
+          case "$state" in
+            "completed success") exit 0 ;;
+            "none none") echo "No CI run found yet for $GITHUB_SHA. Push the commit and let ci.yml run first." >&2 ;;
+            completed*) echo "CI finished with ${state#completed } for $GITHUB_SHA, not success." >&2 ;;
+            *) echo "CI is still running for $GITHUB_SHA. Wait for it to pass, then deploy." >&2 ;;
+          esac
+          exit 1
       - uses: actions/checkout@v4
       - uses: google-github-actions/auth@v2
         with:
