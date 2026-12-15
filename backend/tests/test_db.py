@@ -21,7 +21,7 @@ TEN_SECONDS = 10.0
 
 
 async def test_lifespan_opens_and_closes_pool(
-    settings: Settings, database_pool: asyncpg.Pool
+    settings: Settings, database_pool: asyncpg.Pool, warm_calls: list[OpenRouterLlm]
 ) -> None:
     env = load_database_env()
     app = create_app(
@@ -30,6 +30,7 @@ async def test_lifespan_opens_and_closes_pool(
         )
     )
     async with app.router.lifespan_context(app):
+        assert warm_calls == [app.state.llm]
         pool: asyncpg.Pool = app.state.pool
         assert await pool.fetchval("select 1") == PING_RESULT
         assert isinstance(app.state.rate_limiter, RateLimiter)

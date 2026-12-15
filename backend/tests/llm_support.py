@@ -33,13 +33,15 @@ class ScriptedTransport:
     def __init__(self, responses: list[httpx2.Response | Exception]) -> None:
         self.responses = list(responses)
         self.bodies: list[dict[str, object]] = []
+        self.paths: list[str] = []
 
     @property
     def hits(self) -> int:
         return len(self.bodies)
 
     def handle(self, request: httpx2.Request) -> httpx2.Response:
-        self.bodies.append(json.loads(request.content))
+        self.paths.append(request.url.path)
+        self.bodies.append(json.loads(request.content or b"{}"))
         scripted = self.responses.pop(0)
         if isinstance(scripted, Exception):
             raise scripted
@@ -120,6 +122,11 @@ def embedding_response(dim: int = EMBED_DIM) -> httpx2.Response:
         "usage": {"prompt_tokens": 4, "total_tokens": 4, "cost": 0.00001},
     }
     return httpx2.Response(200, json=body)
+
+
+def models_response() -> httpx2.Response:
+    model = {"id": "test/model", "object": "model", "created": 1, "owned_by": "TestProvider"}
+    return httpx2.Response(200, json={"object": "list", "data": [model]})
 
 
 def error_response(status: int) -> httpx2.Response:

@@ -6,6 +6,7 @@ import asyncpg
 import httpx2
 import pytest
 
+from app.core import llm as llm_module
 from app.core import llm_wire
 from app.core.clock import utc_today
 from app.core.config import Settings
@@ -30,6 +31,7 @@ from tests.llm_support import (
     error_response,
     fail_today,
     json_request,
+    models_response,
     tool_call_response,
     tool_request,
 )
@@ -42,6 +44,7 @@ BACKOFF_FIRST_S = 0.5
 BACKOFF_SECOND_S = 1.0
 TOTAL_ATTEMPTS = 3
 SPENT_MICROUSD = 150_000
+SHORT_WARM_TIMEOUT_S = 0.05
 IMAGE_BYTES = b"bish1-image"
 OVERRIDE_SCHEMA: dict[str, object] = {
     "type": "object",
@@ -108,6 +111,30 @@ async def test_aclose_closes_http_client(settings: Settings, pool: asyncpg.Pool)
     llm = OpenRouterLlm(settings, pool, http_client=client)
     await llm.aclose()
     assert client.is_closed
+
+
+async def test_warm_calls_models_once(settings: Settings, pool: asyncpg.Pool) -> None:
+    transport = ScriptedTransport([models_response()])
+    llm, _ = build_llm(settings, pool, transport)
+    assert await llm.warm() is None
+    assert transport.paths == ["/api/v1/models"]
+
+
+async def test_warm_swallows_upstream_failure(settings: Settings, pool: asyncpg.Pool) -> None:
+    transport = ScriptedTransport([error_response(500)])
+    llm, _ = build_llm(settings, pool, transport)
+    assert await llm.warm() is None
+    assert transport.hits == 1
+
+
+async def test_warm_gives_up_after_its_timeout(
+    settings: Settings, pool: asyncpg.Pool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(llm_module, "WARM_TIMEOUT_S", SHORT_WARM_TIMEOUT_S)
+    transport = HangingTransport()
+    llm, _ = build_llm(settings, pool, transport)
+    assert await llm.warm() is None
+    assert transport.started.is_set()
 
 
 async def test_provider_omitted_when_order_empty(settings: Settings, pool: asyncpg.Pool) -> None:
