@@ -11,6 +11,7 @@ from app.core.config import Settings
 from app.core.errors import SupabaseAdminFailure
 
 ADMIN_USERS_PATH = "/auth/v1/admin/users"
+SECRET_KEY_PREFIX = "sb_secret_"
 ADMIN_TIMEOUT_S = 10.0
 NOT_FOUND_STATUS = 404
 
@@ -35,13 +36,17 @@ class SupabaseAdmin(Protocol):
     async def set_role(self, user_id: UUID, role: str) -> None: ...
 
 
+def admin_headers(key: str) -> dict[str, str]:
+    headers = {"apikey": key}
+    if not key.startswith(SECRET_KEY_PREFIX):
+        headers["Authorization"] = f"Bearer {key}"
+    return headers
+
+
 class HttpSupabaseAdmin:
     def __init__(self, settings: Settings, http_client: httpx.AsyncClient) -> None:
         self._url = settings.supabase_url.rstrip("/") + ADMIN_USERS_PATH
-        self._headers = {
-            "apikey": settings.supabase_service_role_key,
-            "Authorization": f"Bearer {settings.supabase_service_role_key}",
-        }
+        self._headers = admin_headers(settings.supabase_service_role_key)
         self._http = http_client
 
     async def list_users(self, page: int, per_page: int) -> list[AdminUser]:
