@@ -1,5 +1,4 @@
 import argparse
-import random
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -11,9 +10,10 @@ from eval.aggregate import RESULT_K, is_scored
 from eval.cli import RESULTS_PATH, RUNS_DIR
 from eval.metrics import ndcg_at_k
 from eval.paired_rows import append_paired, paired_row
+from eval.results_cells import degraded_cell
 from eval.run_files import load_run, run_path
 from eval.schemas import ALL_LABEL, QueryResult
-from eval.stats import CI_LOWER_PCT, CI_UPPER_PCT, DEFAULT_ROUNDS, DEFAULT_SEED, percentile
+from eval.stats import DEFAULT_ROUNDS, DEFAULT_SEED, bootstrap_ci
 
 logger = get_logger(__name__)
 
@@ -34,22 +34,8 @@ def paired_bootstrap(
             diffs.append(cand[query_id] - base[query_id])
     if not diffs:
         raise InvalidMetricInput("runs share no scored queries")
-    if iters < 1:
-        raise InvalidMetricInput("iters must be at least 1")
-    rng = random.Random(seed)
-    size = len(diffs)
-    means: list[float] = []
-    for _ in range(iters):
-        total = 0.0
-        for _ in range(size):
-            total += diffs[rng.randrange(size)]
-        means.append(total / size)
-    return PairedResult(
-        queries=size,
-        mean_diff=sum(diffs) / size,
-        low=percentile(means, CI_LOWER_PCT),
-        high=percentile(means, CI_UPPER_PCT),
-    )
+    low, high = bootstrap_ci(diffs, seed, iters)
+    return PairedResult(queries=len(diffs), mean_diff=sum(diffs) / len(diffs), low=low, high=high)
 
 
 def ndcg_by_query(results: list[QueryResult], slice_name: str) -> dict[str, float]:
@@ -85,7 +71,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         logger.error("paired bootstrap aborted: %s", error)
         return 1
     interval = f"{found.mean_diff:+.3f} [{found.low:+.3f}, {found.high:+.3f}]"
-    cells = [str(found.queries), interval, str(args.iters), str(args.seed)]
+    cells = [str(found.queries), interval, degraded_cell(cand_run), str(args.iters), str(args.seed)]
     append_paired(args.results, paired_row(base_run, cand_run, args.slice, cells))
     logger.info("%s vs %s on %s: %s", base_run.run_id, cand_run.run_id, args.slice, interval)
     return 0

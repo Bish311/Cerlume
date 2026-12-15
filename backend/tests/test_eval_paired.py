@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from app.core.errors import InvalidMetricInput
-from eval.paired import main, paired_bootstrap
+from eval.paired import main, ndcg_by_query, paired_bootstrap
 from eval.run_files import run_path, save_run
 from eval.schemas import QueryResult
 from tests.eval_support import PRODUCT_A, PRODUCT_B, eval_run, query_result
@@ -16,6 +16,10 @@ SCORES = {"q1": 0.2, "q2": 0.9, "q3": 0.5, "q4": 0.7}
 BASE_ID = "base0001"
 CAND_ID = "cand0001"
 OVERLAP = 2
+ALL_SCORED = 3
+DEGRADED = 2
+SHARED_COLUMN = 5
+DEGRADED_COLUMN = 7
 
 
 def test_identical_runs_give_zero_interval() -> None:
@@ -62,21 +66,51 @@ def save_pair(runs_dir: Path) -> None:
         for query_id, ranked in hits.items():
             results.append(query_result(query_id, ranked, {PRODUCT_A: 2, PRODUCT_B: 1}))
         results.append(query_result("q3", [PRODUCT_A], {PRODUCT_A: 1}, "price"))
-        run = eval_run().model_copy(update={"run_id": run_id})
+        changes: dict[str, object] = {"run_id": run_id}
+        if run_id == BASE_ID:
+            changes["config"] = "hybrid"
+        else:
+            changes["degraded_calls"] = DEGRADED
+        run = eval_run().model_copy(update=changes)
         save_run(run_path(runs_dir, run_id), run, results)
 
 
-def test_cli_appends_a_labelled_row_without_touching_runs(tmp_path: Path) -> None:
-    save_pair(tmp_path)
-    results = tmp_path / "results.md"
-    argv = ["--base", BASE_ID, "--cand", CAND_ID, "--slice", "attribute"]
-    argv += ["--runs-dir", str(tmp_path), "--results", str(results)]
+def cli_cells(runs_dir: Path, slice_name: str) -> list[str]:
+    results = runs_dir / "results.md"
+    argv = ["--base", BASE_ID, "--cand", CAND_ID, "--slice", slice_name]
+    argv += ["--runs-dir", str(runs_dir), "--results", str(results)]
     assert main(argv) == 0
-    lines = results.read_text(encoding="utf-8").splitlines()
-    assert lines[-1].startswith("| 2026-12-12 |")
-    assert f"{BASE_ID}" in lines[-1]
-    assert "attribute" in lines[-1]
-    assert "judge-only, unverified" in lines[-1]
+    last = results.read_text(encoding="utf-8").splitlines()[-1]
+    return last.strip("| ").split(" | ")
+
+
+def test_cli_row_counts_only_slice_queries(tmp_path: Path) -> None:
+    save_pair(tmp_path)
+    cells = cli_cells(tmp_path, "attribute")
+    assert cells[0] == "2026-12-12"
+    assert cells[4] == "attribute"
+    assert cells[SHARED_COLUMN] == str(OVERLAP)
+    assert cells[-1] == "judge-only, unverified"
+    assert cli_cells(tmp_path, "all")[SHARED_COLUMN] == str(ALL_SCORED)
+
+
+def test_cli_row_shows_candidate_degraded_and_parser_reasoning_only(tmp_path: Path) -> None:
+    save_pair(tmp_path)
+    cells = cli_cells(tmp_path, "attribute")
+    assert cells[1] == f"hybrid ({BASE_ID}, 7ae6910)"
+    assert cells[2] == f"hybrid_parser ({CAND_ID}, 7ae6910, reasoning=low)"
+    assert cells[DEGRADED_COLUMN].startswith(f"{DEGRADED} DEGRADED")
+
+
+def test_ndcg_by_query_filters_slice_and_skips_unlabelled() -> None:
+    results = [
+        query_result("q1", [PRODUCT_A], {PRODUCT_A: 2}),
+        query_result("q2", [PRODUCT_B], {PRODUCT_B: 1}, "price"),
+        query_result("q3", [PRODUCT_A], {}),
+    ]
+    assert ndcg_by_query(results, "attribute") == {"q1": 1.0}
+    assert ndcg_by_query(results, "price") == {"q2": 1.0}
+    assert ndcg_by_query(results, "all") == {"q1": 1.0, "q2": 1.0}
 
 
 def test_cli_fails_on_missing_run(tmp_path: Path) -> None:

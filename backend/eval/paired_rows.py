@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from eval.results_table import TEXT_ENCODING, append_rows
+from eval.run_summary import PARSER_CONFIG
 from eval.schemas import EvalRun
 
 PAIRED_TITLE = "## Paired bootstrap on nDCG@10"
@@ -12,6 +13,7 @@ PAIRED_COLUMNS = (
     "slice",
     "shared queries",
     "mean diff [low, high]",
+    "candidate degraded",
     "iters",
     "seed",
     "labels",
@@ -26,7 +28,10 @@ PAIRED_HEADER = (
 
 
 def run_cell(run: EvalRun) -> str:
-    return f"{run.config} ({run.run_id}, {run.commit}, reasoning={run.parser_reasoning})"
+    parts = [run.run_id, run.commit]
+    if run.config == PARSER_CONFIG:
+        parts.append(f"reasoning={run.parser_reasoning}")
+    return f"{run.config} ({', '.join(parts)})"
 
 
 def paired_row(base: EvalRun, cand: EvalRun, slice_name: str, cells: list[str]) -> str:

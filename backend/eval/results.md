@@ -105,11 +105,11 @@ Labels are judge-only and unverified until the 20-row hand check is done. A row 
 
 Diff is candidate minus base on per-query nDCG@10, paired by query id. The interval is the 2.5th to 97.5th percentile of resampled mean diffs.
 
-| date | base | candidate | split | slice | shared queries | mean diff [low, high] | iters | seed | labels |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-12 | vector_only (43754ced, 82ae07b, reasoning=low) | hybrid (44433ab7, 82ae07b, reasoning=low) | test | all | 45 | +0.011 [-0.041, +0.064] | 1000 | 7 | judge-only, unverified |
-| 2026-12-12 | vector_only (43754ced, 82ae07b, reasoning=low) | hybrid (44433ab7, 82ae07b, reasoning=low) | test | attribute | 10 | +0.130 [+0.064, +0.200] | 1000 | 7 | judge-only, unverified |
-| 2026-12-12 | vector_only (43754ced, 82ae07b, reasoning=low) | hybrid (44433ab7, 82ae07b, reasoning=low) | test | price | 7 | +0.104 [-0.111, +0.259] | 1000 | 7 | judge-only, unverified |
-| 2026-12-12 | hybrid (44433ab7, 82ae07b, reasoning=low) | hybrid_parser (855b8b0f, 82ae07b, reasoning=low) | test | all | 45 | +0.032 [-0.015, +0.075] | 1000 | 7 | judge-only, unverified |
-| 2026-12-12 | hybrid (44433ab7, 82ae07b, reasoning=low) | hybrid_parser (855b8b0f, 82ae07b, reasoning=low) | test | attribute | 10 | +0.042 [-0.014, +0.090] | 1000 | 7 | judge-only, unverified |
-| 2026-12-12 | hybrid (44433ab7, 82ae07b, reasoning=low) | hybrid_parser (855b8b0f, 82ae07b, reasoning=low) | test | price | 7 | +0.112 [-0.027, +0.235] | 1000 | 7 | judge-only, unverified |
+| date | base | candidate | split | slice | shared queries | mean diff [low, high] | candidate degraded | iters | seed | labels |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | vector_only (43754ced, 82ae07b) | hybrid (44433ab7, 82ae07b) | test | all | 45 | +0.011 [-0.041, +0.064] | 0 (parse fail 0/0, embed fail 0/53) | 1000 | 7 | judge-only, unverified |
+| 2026-12-12 | vector_only (43754ced, 82ae07b) | hybrid (44433ab7, 82ae07b) | test | attribute | 10 | +0.130 [+0.064, +0.200] | 0 (parse fail 0/0, embed fail 0/53) | 1000 | 7 | judge-only, unverified |
+| 2026-12-12 | vector_only (43754ced, 82ae07b) | hybrid (44433ab7, 82ae07b) | test | price | 7 | +0.104 [-0.111, +0.259] | 0 (parse fail 0/0, embed fail 0/53) | 1000 | 7 | judge-only, unverified |
+| 2026-12-12 | hybrid (44433ab7, 82ae07b) | hybrid_parser (855b8b0f, 82ae07b, reasoning=low) | test | all | 45 | +0.032 [-0.015, +0.075] | 2 DEGRADED (parse fail 2/42, embed fail 0/53) | 1000 | 7 | judge-only, unverified |
+| 2026-12-12 | hybrid (44433ab7, 82ae07b) | hybrid_parser (855b8b0f, 82ae07b, reasoning=low) | test | attribute | 10 | +0.042 [-0.014, +0.090] | 2 DEGRADED (parse fail 2/42, embed fail 0/53) | 1000 | 7 | judge-only, unverified |
+| 2026-12-12 | hybrid (44433ab7, 82ae07b) | hybrid_parser (855b8b0f, 82ae07b, reasoning=low) | test | price | 7 | +0.112 [-0.027, +0.235] | 2 DEGRADED (parse fail 2/42, embed fail 0/53) | 1000 | 7 | judge-only, unverified |
