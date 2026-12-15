@@ -60,6 +60,8 @@ def test_amounts_are_parsed_to_cents(text: str, expected: list[int]) -> None:
         ("Rs. 500", 50000),
         ("INR 500", 50000),
         ("$5k", 500000),
+        ("$5K", 500000),
+        ("$1.2K", 120000),
     ],
 )
 def test_trailing_and_suffixed_prices_are_checked(text: str, expected: int) -> None:
@@ -81,10 +83,25 @@ def test_plain_numbers_and_plain_prices_are_not_overcounted(text: str, expected:
     assert extract_prices_cents(text) == expected
 
 
-def test_available_count_is_a_stock_claim() -> None:
-    assert has_stock_claim("3 available")
-    assert has_stock_claim("2 available colours")
-    assert not has_stock_claim("available in blue")
+@pytest.mark.parametrize("text", ["3 available", "only 3 available.", "3 available!"])
+def test_available_count_is_a_stock_claim(text: str) -> None:
+    assert has_stock_claim(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "3 colours available",
+        "2 sizes available",
+        "3 available finishes",
+        "3 sofas available",
+        "comes in 3 available finishes",
+        "The lamp is $45 available now",
+        "available in blue",
+    ],
+)
+def test_available_in_prose_is_not_a_stock_claim(text: str) -> None:
+    assert not has_stock_claim(text)
 
 
 @pytest.mark.parametrize(
