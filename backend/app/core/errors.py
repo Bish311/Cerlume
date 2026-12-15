@@ -91,6 +91,12 @@ class LlmTimeout(CerlumeError):
     fixed_message = "the language model took too long"
 
 
+class DatabaseTimeout(CerlumeError):
+    status_code = 504
+    code = "db_timeout"
+    fixed_message = "the database took too long"
+
+
 class LlmOutputInvalid(CerlumeError):
     status_code = 502
     code = "llm_output_invalid"

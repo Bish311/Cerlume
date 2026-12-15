@@ -106,3 +106,28 @@ async def test_close_gives_up_on_a_source_that_ignores_cancel(
     assert probe.cancelled
     assert waited < STUBBORN_S
     assert "did not stop" in caplog.text
+
+
+async def test_second_cancel_still_warns(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(detached, "DETACHED_CANCEL_TIMEOUT_S", SHORT_TIMEOUT_S)
+    probe = Probe()
+    logger = logging.getLogger("app.core.detached")
+    logger.addHandler(caplog.handler)
+    try:
+        stream = run_detached(stubborn(probe))
+        assert await anext(stream) == 1
+        await asyncio.sleep(0)
+        closer = asyncio.ensure_future(stream.aclose())
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        closer.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await closer
+        await asyncio.sleep(STUBBORN_S)
+        probe.release.set()
+        await asyncio.sleep(0)
+    finally:
+        logger.removeHandler(caplog.handler)
+    assert "did not stop" in caplog.text

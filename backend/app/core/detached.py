@@ -3,9 +3,8 @@ from collections.abc import AsyncGenerator
 from contextlib import aclosing
 from dataclasses import dataclass
 
-import anyio
-
 from app.core.logging import get_logger
+from app.core.shield import shielded
 
 QUEUE_SIZE = 1
 DETACHED_CANCEL_TIMEOUT_S = 5.0
@@ -51,6 +50,14 @@ async def pump[T](
     await queue.put(Ended())
 
 
+async def reap(worker: asyncio.Task[None]) -> None:
+    _, pending = await asyncio.wait([worker], timeout=DETACHED_CANCEL_TIMEOUT_S)
+    if pending:
+        logger.warning(STUCK_MESSAGE, DETACHED_CANCEL_TIMEOUT_S)
+    elif not worker.cancelled():
+        worker.exception()
+
+
 async def run_detached[T](source: AsyncGenerator[T]) -> AsyncGenerator[T]:
     queue: asyncio.Queue[Item[T] | Failed | Ended] = asyncio.Queue(QUEUE_SIZE)
     worker = asyncio.create_task(pump(source, queue))
@@ -64,9 +71,4 @@ async def run_detached[T](source: AsyncGenerator[T]) -> AsyncGenerator[T]:
             yield message.value
     finally:
         worker.cancel()
-        with anyio.move_on_after(DETACHED_CANCEL_TIMEOUT_S, shield=True) as scope:
-            await asyncio.wait([worker])
-        if scope.cancelled_caught:
-            logger.warning(STUCK_MESSAGE, DETACHED_CANCEL_TIMEOUT_S)
-        elif not worker.cancelled():
-            worker.exception()
+        await shielded(reap(worker))
