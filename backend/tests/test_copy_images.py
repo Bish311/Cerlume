@@ -1,3 +1,5 @@
+import os
+import time
 from pathlib import Path
 
 import pytest
@@ -11,6 +13,7 @@ from tests.storage_support import all_keys
 PREFIX = "catalog/"
 IMAGE_TYPE = "image/webp"
 BASE_URL = "http://localhost:8000/images"
+AGE_SECONDS = 60
 
 
 def seed_source(source: Path, names: tuple[str, ...]) -> None:
@@ -18,6 +21,11 @@ def seed_source(source: Path, names: tuple[str, ...]) -> None:
         target = source / PREFIX / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(name.encode())
+
+
+def age_file(path: Path) -> None:
+    past = time.time() - AGE_SECONDS
+    os.utime(path, (past, past))
 
 
 def target_storage(tmp_path: Path) -> LocalDiskStorage:
@@ -30,6 +38,7 @@ async def test_uploads_missing_and_skips_present(tmp_path: Path) -> None:
     storage = target_storage(tmp_path)
     await storage.open()
     await storage.put("catalog/bish1.webp", b"existing", IMAGE_TYPE)
+    age_file(tmp_path / "target" / "catalog" / "bish1.webp")
     report = await copy_images.copy_images(storage, source, False)
     assert (report.uploaded, report.skipped) == (1, 1)
     assert await storage.get("catalog/bish1.webp") == b"existing"
