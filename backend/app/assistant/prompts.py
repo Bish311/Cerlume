@@ -2,14 +2,14 @@ from app.assistant.guardrails import trim_history
 from app.assistant.schemas import ChatRequest
 from app.core.prompt_text import escape_text
 
-PROMPT_VERSION = "chat-v2"
+PROMPT_VERSION = "chat-v3"
 OPEN_TAG = "<user_message>"
 CLOSE_TAG = "</user_message>"
 EARLIER_OPEN_TAG = "<earlier_reply>"
 EARLIER_CLOSE_TAG = "</earlier_reply>"
 
 SYSTEM_PROMPT = (
-    "You are the shopping assistant for a furniture and home catalogue. "
+    "You are the shopping assistant for a general product catalogue. "
     "Scope: answer only questions about products in this catalogue. For anything else, "
     "reply with one short sentence saying you can only help with this catalogue. "
     "Use the tools to find, read and compare products. Never describe a product you have not "

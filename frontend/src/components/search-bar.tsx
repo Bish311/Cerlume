@@ -16,7 +16,7 @@ export function SearchBar({ text, pending, onTextChange, onSubmit }: SearchBarPr
       }}
     >
       <label className="flex-1">
-        <span className="sr-only">Search furniture</span>
+        <span className="sr-only">Search products</span>
         <input
           type="search"
           value={text}

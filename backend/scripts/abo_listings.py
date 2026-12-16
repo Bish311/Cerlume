@@ -43,7 +43,7 @@ class AboItem:
     known: dict[str, str]
 
 
-def parse_listing(line: str) -> AboItem | None:
+def parse_listing(line: str, allowed: tuple[str, ...] = TARGET_PRODUCT_TYPES) -> AboItem | None:
     try:
         listing = Listing.model_validate_json(line)
     except ValidationError:
@@ -51,7 +51,7 @@ def parse_listing(line: str) -> AboItem | None:
         return None
     title = english(listing.item_name)
     kind = listing.product_type[0].value if listing.product_type else ""
-    if title is None or not listing.main_image_id or kind not in TARGET_PRODUCT_TYPES:
+    if title is None or not listing.main_image_id or kind not in allowed:
         return None
     known = known_values(kind, listing.color, listing.material, listing.style)
     clipped = title[:MAX_TITLE_CHARS].rstrip()

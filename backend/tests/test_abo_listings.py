@@ -9,6 +9,7 @@ from app.ingestion.schemas import MAX_KNOWN_VALUE_CHARS
 from app.ingestion.vocab import CATEGORY
 from scripts.abo_known import PRODUCT_CATEGORY
 from scripts.abo_listings import TARGET_PRODUCT_TYPES, AboItem, parse_listing
+from scripts.abo_quota_table import WIDER_PRODUCT_TYPES
 from scripts.abo_select import (
     PRICE_MAX_CENTS,
     PRICE_MIN_CENTS,
@@ -257,7 +258,7 @@ def test_ambiguous_product_types_leave_the_category_to_the_model(kind: str) -> N
 
 def test_category_map_uses_target_types_and_real_vocab_names() -> None:
     for kind, category in PRODUCT_CATEGORY.items():
-        assert kind in TARGET_PRODUCT_TYPES
+        assert kind in TARGET_PRODUCT_TYPES + WIDER_PRODUCT_TYPES
         assert category in CATEGORY
 
 

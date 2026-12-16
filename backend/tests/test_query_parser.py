@@ -169,7 +169,7 @@ async def test_slow_call_returns_none(settings: Settings, monkeypatch: pytest.Mo
 
 
 def test_prompt_version_is_pinned() -> None:
-    assert PROMPT_VERSION == "parse-v1"
+    assert PROMPT_VERSION == "parse-v2"
 
 
 def test_schema_is_strict_and_excludes_other() -> None:

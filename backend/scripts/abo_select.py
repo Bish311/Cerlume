@@ -22,10 +22,12 @@ def item_key(item: AboItem) -> str:
     return spread_key(item.item_id)
 
 
-def group_by_type(lines: Iterable[str]) -> dict[str, list[AboItem]]:
+def group_by_type(
+    lines: Iterable[str], allowed: tuple[str, ...] = TARGET_PRODUCT_TYPES
+) -> dict[str, list[AboItem]]:
     seen: dict[str, AboItem] = {}
     for line in lines:
-        item = parse_listing(line)
+        item = parse_listing(line, allowed)
         if item is not None and item.item_id not in seen:
             seen[item.item_id] = item
     groups: dict[str, list[AboItem]] = {}

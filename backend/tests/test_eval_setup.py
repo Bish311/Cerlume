@@ -88,7 +88,7 @@ def test_eval_run_carries_models_prompts_and_degraded_total(settings: Settings) 
     assert run.prompt_versions == {
         "embed": EMBED_PROMPT_VERSION,
         "judge": "judge-v1",
-        "parse": "parse-v1",
+        "parse": "parse-v2",
     }
     assert run.overall.slice == "all"
     assert run.slices[0].slice == "attribute"
