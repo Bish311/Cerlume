@@ -7,13 +7,13 @@ from scripts.abo_quota import select_quota
 from scripts.abo_quota_table import QUOTA_GROUPS, WIDER_PRODUCT_TYPES
 from scripts.abo_select import select_items
 
-WIDER_TOTAL = 700
+WIDER_TOTAL = 744
 GROUP_TOTALS = {
-    "fashion": 200,
+    "fashion": 220,
     "stationery": 100,
     "camping": 77,
-    "kitchen": 130,
-    "electronics": 130,
+    "kitchen": 142,
+    "electronics": 142,
     "toys": 63,
 }
 SMALL_GROUPS = {"shoes": {"SHOES": 3, "HAT": 2}, "toys": {"TOY_FIGURE": 2}}

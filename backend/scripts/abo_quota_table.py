@@ -1,6 +1,6 @@
 QUOTA_GROUPS: dict[str, dict[str, int]] = {
     "fashion": {
-        "SHOES": 45,
+        "SHOES": 65,
         "BOOT": 30,
         "SANDAL": 30,
         "HANDBAG": 35,
@@ -22,14 +22,14 @@ QUOTA_GROUPS: dict[str, dict[str, int]] = {
         "OUTDOOR_RECREATION_PRODUCT": 57,
     },
     "kitchen": {
-        "KITCHEN": 50,
+        "KITCHEN": 62,
         "DRINKING_CUP": 30,
         "SAUTE_FRY_PAN": 20,
         "BAKING_PAN": 15,
         "KITCHEN_KNIFE": 15,
     },
     "electronics": {
-        "CELLULAR_PHONE_CASE": 25,
+        "CELLULAR_PHONE_CASE": 37,
         "HEADPHONES": 25,
         "SPEAKERS": 20,
         "KEYBOARDS": 15,
