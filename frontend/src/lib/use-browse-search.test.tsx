@@ -36,7 +36,7 @@ async function searched() {
     hook.result.current.setText('grey sofa')
   })
   act(() => {
-    hook.result.current.setFilter('colour', 'grey')
+    hook.result.current.submit()
   })
   await waitFor(() => {
     expect(hook.result.current.search.isSuccess).toBe(true)

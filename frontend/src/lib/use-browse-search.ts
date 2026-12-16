@@ -21,13 +21,13 @@ export function useBrowseSearch() {
   })
   const [imageError, setImageError] = useState<string | null>(null)
   const [query, setQuery] = useState<Query>(EMPTY_QUERY)
+  const [submitted, setSubmitted] = useState<Query | undefined>(undefined)
 
   function closeSignIn() {
     setSignInNeeded(false)
   }
 
-  function run(next: Query) {
-    setQuery(next)
+  function send(next: Query) {
     if (!next.text.trim() && !next.image) {
       search.reset()
       return
@@ -46,32 +46,42 @@ export function useBrowseSearch() {
   }
 
   function submit() {
-    run(query)
+    setImageError(null)
+    setSubmitted(query)
+    send(query)
   }
 
   function setImage(image: File | undefined) {
     const problem = image ? imageSizeProblem(image) : null
     setImageError(problem)
-    if (problem) {
-      return
+    if (!problem) {
+      setQuery({ ...query, image })
     }
-    run({ ...query, image })
+  }
+
+  function refilter(filters: SearchFilters, cleared: FilterField[]) {
+    const sameText = !submitted || query.text === submitted.text
+    setQuery({ ...query, filters, cleared: sameText ? cleared : query.cleared })
+    if (submitted) {
+      const next = { ...submitted, filters, cleared }
+      setImageError(null)
+      setSubmitted(next)
+      send(next)
+    }
   }
 
   function setFilter(field: VocabField, value: string) {
-    run({ ...query, filters: { ...query.filters, [field]: value || null } })
+    refilter({ ...query.filters, [field]: value || null }, submitted?.cleared ?? query.cleared)
   }
 
   function removeChip(field: FilterField) {
-    run({
-      ...query,
-      filters: { ...query.filters, [field]: null },
-      cleared: [...query.cleared, field],
-    })
+    const base = submitted?.cleared ?? query.cleared
+    refilter({ ...query.filters, [field]: null }, [...base, field])
   }
 
   function reset() {
     setQuery(EMPTY_QUERY)
+    setSubmitted(undefined)
     setImageError(null)
     search.reset()
   }
