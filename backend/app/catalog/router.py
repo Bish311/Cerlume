@@ -14,6 +14,7 @@ from app.core.ratelimit import rate_limit
 from app.core.sse import sse_response
 
 DEFAULT_PAGE_SIZE = 24
+MAX_OFFSET = 10_000
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -28,7 +29,7 @@ async def list_catalogue(
     deps: Deps,
     viewer: Viewer,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
     mine: bool = False,
 ) -> ProductPage:
     return await list_page(deps, viewer, mine, limit, offset)

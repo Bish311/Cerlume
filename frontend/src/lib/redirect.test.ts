@@ -6,7 +6,7 @@ describe('safeNext', () => {
     expect(safeNext('/dashboard/edit/7?tab=1')).toBe('/dashboard/edit/7?tab=1')
   })
 
-  it.each([null, '', 'https://example.com/x', '//example.com', 'dashboard', '/\\example.com'])(
+  it.each([null, '', 'https://example.com/x', '//example.com', 'dashboard', '/\\example.com', '/\t/evil.com', '/\n/evil.com', '/\u0000x', '/a b', '/\u00a0/evil.com'])(
     'falls back to the dashboard for %s',
     (value) => {
       expect(safeNext(value)).toBe('/dashboard')

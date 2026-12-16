@@ -72,6 +72,8 @@ NEW_BRAND = "Bish1 Joinery"
 NEW_DETAILS = "Two drawers"
 TOO_LONG_TITLE = "x" * 201
 OVER_PAGE_SIZE = 101
+OVER_OFFSET = 10_001
+MAX_OFFSET_OK = 10_000
 FLOOD_SIZE = (13000, 13000)
 
 
@@ -734,12 +736,16 @@ async def test_public_list_and_get(
         missing = await api.client.get(f"/api/products/{uuid4()}")
         too_big = await api.client.get("/api/products", params={"limit": OVER_PAGE_SIZE})
         negative = await api.client.get("/api/products", params={"offset": -1})
+        over_offset = await api.client.get("/api/products", params={"offset": OVER_OFFSET})
+        edge_offset = await api.client.get("/api/products", params={"offset": MAX_OFFSET_OK})
     assert listed.json()["total"] == 1
     assert listed.json()["items"][0]["id"] == str(product_id)
     assert single.json()["id"] == str(product_id)
     assert missing.status_code == NOT_FOUND
     assert too_big.status_code == UNPROCESSABLE
     assert negative.status_code == UNPROCESSABLE
+    assert over_offset.status_code == UNPROCESSABLE
+    assert edge_offset.status_code == OK_STATUS
 
 
 async def test_oversized_upload_is_json_413(

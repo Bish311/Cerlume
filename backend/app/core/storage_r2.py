@@ -1,14 +1,19 @@
+from __future__ import annotations
+
 import asyncio
 from contextlib import AsyncExitStack
 from datetime import datetime
 from importlib import import_module
+from typing import TYPE_CHECKING
 
 from botocore.exceptions import BotoCoreError, ClientError
-from types_aiobotocore_s3 import S3Client
 
 from app.core.config import Settings
 from app.core.errors import NotFound, StorageFailure
 from app.core.storage_key import validate_key
+
+if TYPE_CHECKING:
+    from types_aiobotocore_s3 import S3Client
 
 REGION = "auto"
 MISSING_CODES = frozenset({"NoSuchKey", "404"})

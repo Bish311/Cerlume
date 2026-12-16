@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useSearch } from '../api/search'
+import { imageSizeProblem } from './image-limit'
 import { isSignInRequired } from './quota'
 import type { FilterField, SearchFilters } from '../api/types'
 import type { VocabField } from './vocab'
@@ -18,6 +19,7 @@ export function useBrowseSearch() {
   const search = useSearch((error) => {
     setSignInNeeded(isSignInRequired(error))
   })
+  const [imageError, setImageError] = useState<string | null>(null)
   const [query, setQuery] = useState<Query>(EMPTY_QUERY)
 
   function closeSignIn() {
@@ -48,6 +50,11 @@ export function useBrowseSearch() {
   }
 
   function setImage(image: File | undefined) {
+    const problem = image ? imageSizeProblem(image) : null
+    setImageError(problem)
+    if (problem) {
+      return
+    }
     run({ ...query, image })
   }
 
@@ -65,8 +72,9 @@ export function useBrowseSearch() {
 
   function reset() {
     setQuery(EMPTY_QUERY)
+    setImageError(null)
     search.reset()
   }
 
-  return { search, query, signInNeeded, closeSignIn, setText, submit, setImage, setFilter, removeChip, reset }
+  return { search, query, imageError, signInNeeded, closeSignIn, setText, submit, setImage, setFilter, removeChip, reset }
 }

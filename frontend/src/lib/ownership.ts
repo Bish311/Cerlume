@@ -20,3 +20,12 @@ export function hasRole(user: Actor): boolean {
 export function isAdmin(user: Actor): boolean {
   return user.app_metadata.role === 'admin'
 }
+
+export function hasOwnPrivateProduct(products: Product[]): boolean {
+  for (const product of products) {
+    if (product.is_mine && product.visibility === 'private') {
+      return true
+    }
+  }
+  return false
+}

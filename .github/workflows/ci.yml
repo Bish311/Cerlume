@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -77,7 +80,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build --target runtime backend
+      - run: docker build --target runtime -t cerlume-api backend
+      - run: docker run --rm --network none cerlume-api python -c "import app.main"
 
   commits:
     if: github.event_name == 'pull_request'
