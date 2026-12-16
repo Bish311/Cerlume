@@ -99,10 +99,14 @@ describe('BrowsePage image size', () => {
     expect(searchCalls()).toBe(0)
   })
 
-  it('searches with an image of exactly 10 MB', async () => {
+  it('accepts an image of exactly 10 MB and sends no search until Search is pressed', async () => {
     chooseImage(MAX_IMAGE_BYTES)
-    await screen.findByText('No products matched your search')
     expect(screen.queryByRole('alert')).toBeNull()
+    expect(searchCalls()).toBe(0)
+    const button = screen.getByRole('button', { name: 'Search' })
+    expect((button as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(button)
+    await screen.findByText('No products matched your search')
     expect(searchCalls()).toBe(1)
   })
 })
