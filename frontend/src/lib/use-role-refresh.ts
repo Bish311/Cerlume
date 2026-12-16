@@ -2,6 +2,9 @@ import type { Session } from '@supabase/supabase-js'
 import { useEffect, useRef, useState } from 'react'
 import { getSupabase } from './supabase'
 import { hasRole } from './ownership'
+import { withTimeout } from './with-timeout'
+
+const SESSION_REFRESH_TIMEOUT_MS = 10_000
 
 type Phase = 'pending' | 'settled' | 'failed'
 
@@ -25,17 +28,15 @@ export function useRoleRefresh(session: Session | null): RoleRefresh {
       return
     }
     ran.current = attempt
-    getSupabase()
-      .auth.refreshSession()
-      .then(
-        ({ data, error }) => {
-          setRefreshed(data.session)
-          setPhase(error ? 'failed' : 'settled')
-        },
-        () => {
-          setPhase('failed')
-        },
-      )
+    withTimeout(getSupabase().auth.refreshSession(), SESSION_REFRESH_TIMEOUT_MS).then(
+      ({ data, error }) => {
+        setRefreshed(data.session)
+        setPhase(error ? 'failed' : 'settled')
+      },
+      () => {
+        setPhase('failed')
+      },
+    )
   }, [waitlisted, attempt])
 
   function retry() {

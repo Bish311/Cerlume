@@ -8,10 +8,11 @@ import { makeProduct } from '../../test/product-fixture'
 import { ProductsPage } from './products-page'
 
 let session: unknown = null
+const signOut = vi.hoisted(() => vi.fn())
 
 vi.mock('../../lib/supabase', async () => {
   const { fakeSupabase: build } = await import('../../test/fake-supabase')
-  return { getSupabase: () => build(session) }
+  return { getSupabase: () => build(session, signOut) }
 })
 
 function product(id: string, title: string, isMine: boolean, visibility: Product['visibility'] = 'public') {
@@ -42,6 +43,8 @@ function renderPage() {
 }
 
 beforeEach(() => {
+  signOut.mockReset()
+  signOut.mockResolvedValue({ error: null })
   vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000')
   fetchStub = vi.fn((_url: string, init?: RequestInit) =>
     Promise.resolve(
@@ -108,6 +111,7 @@ describe('ProductsPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Delete Bish1 own chair' }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }))
     expect(await screen.findByText('login page')).toBeTruthy()
+    expect(signOut).toHaveBeenCalledTimes(1)
   })
 
   it('shows edit and delete only on the demo user own rows', async () => {

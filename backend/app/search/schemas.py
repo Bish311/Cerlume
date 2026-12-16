@@ -8,6 +8,7 @@ from app.ingestion.vocab import CATEGORY, COLOUR, MATERIAL, OTHER, SHAPE, STYLE,
 
 MAX_QUERY_CHARS = 300
 MAX_SESSION_ID_CHARS = 128
+Origin = Literal["shopper", "assistant"]
 INVERTED_PRICE_MESSAGE = "price_min_cents must not exceed price_max_cents"
 UNKNOWN_VALUE_MESSAGE = "value is not in the vocabulary"
 MISSING_QUERY_MESSAGE = "provide text or an image"

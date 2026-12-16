@@ -12,13 +12,13 @@ WINDOW = """created_at >= (
 ) and trace_id not like 'eval-%'"""
 SEARCHES_PER_DAY_SQL = f"""
 select (created_at at time zone 'utc')::date as day, count(*)::int as count
-from search_events where {WINDOW} group by 1 order by 1
+from search_events where {WINDOW} and origin = 'shopper' group by 1 order by 1
 """
 TOTALS_SQL = f"""
 select count(*)::int as total, count(*) filter (where result_count = 0)::int as zero,
   floor(coalesce(percentile_cont($3) within group (order by latency_ms), 0))::int as p50,
   floor(coalesce(percentile_cont($4) within group (order by latency_ms), 0))::int as p95
-from search_events where {WINDOW}
+from search_events where {WINDOW} and origin = 'shopper'
 """
 COST_PER_DAY_SQL = f"""
 select (created_at at time zone 'utc')::date as day, task,
@@ -27,7 +27,7 @@ from llm_calls where {WINDOW} group by 1, 2 order by 1, 2
 """
 TOP_ZERO_QUERIES_SQL = f"""
 select query_text, count(*)::int as count from search_events
-where {WINDOW} and result_count = 0 and query_text is not null
+where {WINDOW} and origin = 'shopper' and result_count = 0 and query_text is not null
 group by query_text order by count desc, query_text limit $3
 """
 

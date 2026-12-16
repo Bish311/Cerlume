@@ -14,7 +14,7 @@ from app.search.filters import merged, plan_filters
 from app.search.query_embed import Resolved, resolve_query
 from app.search.repo import SearchEventRow, insert_search_event
 from app.search.retrieval import Legs, Retrieved, retrieve
-from app.search.schemas import SearchFilters, SearchHit, SearchRequest, SearchResponse
+from app.search.schemas import Origin, SearchFilters, SearchHit, SearchRequest, SearchResponse
 
 MS_PER_S = 1000
 EVENT_ERRORS = (asyncpg.PostgresError, asyncpg.InterfaceError, OSError, TimeoutError)
@@ -45,7 +45,7 @@ async def to_hits(deps: AppDeps, found: Retrieved, viewer: AuthUser | None) -> l
 
 
 async def record_event(
-    deps: AppDeps, req: SearchRequest, response: SearchResponse, started: float
+    deps: AppDeps, req: SearchRequest, response: SearchResponse, started: float, origin: Origin
 ) -> None:
     ids: list[UUID] = []
     for hit in response.hits:
@@ -60,6 +60,7 @@ async def record_event(
         result_ids=ids,
         latency_ms=int((perf_counter() - started) * MS_PER_S),
         result_count=len(ids),
+        origin=origin,
     )
     try:
         await shielded(insert_search_event(deps.pool, row))
@@ -67,7 +68,9 @@ async def record_event(
         logger.warning("search event insert failed: %s", error)
 
 
-async def execute(deps: AppDeps, req: SearchRequest, viewer: AuthUser | None) -> SearchResponse:
+async def execute(
+    deps: AppDeps, req: SearchRequest, viewer: AuthUser | None, origin: Origin
+) -> SearchResponse:
     started = perf_counter()
     preview = None
     if req.image is not None:
@@ -83,17 +86,20 @@ async def execute(deps: AppDeps, req: SearchRequest, viewer: AuthUser | None) ->
         trace_id=trace_id_var.get(),
     )
     logger.info("search done: cache_hit=%s hits=%d", resolved.cache_hit, len(response.hits))
-    await record_event(deps, req, response, started)
+    await record_event(deps, req, response, started, origin)
     return response
 
 
 async def search(
-    deps: AppDeps, req: SearchRequest, viewer: AuthUser | None = None
+    deps: AppDeps,
+    req: SearchRequest,
+    viewer: AuthUser | None = None,
+    origin: Origin = "shopper",
 ) -> SearchResponse:
     if trace_id_var.get():
-        return await execute(deps, req, viewer)
+        return await execute(deps, req, viewer, origin)
     token = trace_id_var.set(uuid4().hex)
     try:
-        return await execute(deps, req, viewer)
+        return await execute(deps, req, viewer, origin)
     finally:
         trace_id_var.reset(token)

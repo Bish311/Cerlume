@@ -2,6 +2,12 @@ import { useApproveUser, useWaitlist } from '../../api/waitlist'
 import { ViewState } from '../../components/view-state'
 import { formatDate } from '../../lib/format'
 
+const NO_EMAIL = '(no email)'
+
+function emailText(email: string): string {
+  return email || NO_EMAIL
+}
+
 export function WaitlistPage() {
   const query = useWaitlist()
   const approve = useApproveUser()
@@ -10,7 +16,7 @@ export function WaitlistPage() {
       <h1 className="font-display text-3xl">Waitlist</h1>
       {approve.isError && (
         <p role="alert" className="text-danger">
-          {approve.error.message}
+          {`Could not approve ${emailText(approve.variables.email)}: ${approve.error.message}`}
         </p>
       )}
       <ViewState query={query} empty="Nobody is waiting" isEmpty={(entries) => entries.length === 0}>
@@ -26,15 +32,15 @@ export function WaitlistPage() {
             <tbody>
               {entries.map((entry) => (
                 <tr key={entry.id} className="border-t border-line">
-                  <td className="py-2">{entry.email}</td>
+                  <td className="py-2">{emailText(entry.email)}</td>
                   <td>{formatDate(entry.created_at)}</td>
                   <td className="py-2">
                     <button
                       type="button"
-                      disabled={approve.isPending}
-                      aria-label={`Approve ${entry.email}`}
+                      disabled={approve.isPending && approve.variables.id === entry.id}
+                      aria-label={`Approve ${emailText(entry.email)}`}
                       onClick={() => {
-                        approve.mutate(entry.id)
+                        approve.mutate(entry)
                       }}
                       className="rounded-chip border border-line px-3 py-1 text-sm"
                     >

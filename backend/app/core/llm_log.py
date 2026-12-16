@@ -100,7 +100,10 @@ class CallLog:
             logger.exception("could not record failed llm call")
 
     async def _settle(self, row: LlmCallRow, reservation: Reservation, maybe_billed: bool) -> None:
-        actual = reservation.held if maybe_billed else row.cost_microusd or 0
+        unpriced = row.ok and row.cost_microusd is None
+        if unpriced:
+            logger.warning("unpriced llm call")
+        actual = reservation.held if maybe_billed or unpriced else row.cost_microusd or 0
         try:
             await reservation.settle(actual)
         except Exception:

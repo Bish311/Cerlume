@@ -34,11 +34,15 @@ select = ["E", "F", "I", "B", "UP", "T20", "ERA", "FIX", "PL", "SIM", "RUF"]
 
 [tool.pyright]
 typeCheckingMode = "strict"
-reportMissingTypeStubs = "none"
 include = ["app", "scripts", "eval", "tests", "../tools"]
 extraPaths = [".."]
 venvPath = "."
 venv = ".venv"
+executionEnvironments = [
+    { root = "app/assistant", extraPaths = [".", ".."], reportMissingTypeStubs = "none" },
+    { root = "app/ingestion", extraPaths = [".", ".."], reportMissingTypeStubs = "none" },
+    { root = "." },
+]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

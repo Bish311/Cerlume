@@ -11,7 +11,8 @@ values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 """
 SPEND_TODAY_SQL = """
 select coalesce(sum(cost_microusd), 0)::bigint from llm_calls
-where (created_at at time zone 'utc')::date = $1
+where created_at >= ($1::date)::timestamp at time zone 'utc'
+  and created_at < ($1::date + 1)::timestamp at time zone 'utc'
 """
 RESERVE_BUDGET_SQL = """
 insert into budget_days (day, reserved_microusd) values ($1, $2)

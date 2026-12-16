@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEMO_SESSION, WAITLISTED_SESSION } from '../test/fake-supabase'
@@ -96,6 +96,26 @@ describe('RequireAuth', () => {
     useSession.mockReturnValue({ session: null, loading: false })
     view.rerender(guard())
     expect(screen.getByText('at /login?next=%2Fdashboard%2Fupload%3Fx%3D1')).toBeTruthy()
+  })
+
+  it('fails the access check when the refresh takes longer than 10 seconds', async () => {
+    vi.useFakeTimers()
+    try {
+      useSession.mockReturnValue({ session: WAITLISTED_SESSION, loading: false })
+      refreshSession.mockReturnValue(new Promise(() => undefined))
+      renderGuard()
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(9999)
+      })
+      expect(screen.queryByRole('alert')).toBeNull()
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1)
+      })
+      expect(screen.getByRole('alert').textContent).toContain("Couldn't check your access.")
+      expect(screen.queryByText('secret page')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it.each([

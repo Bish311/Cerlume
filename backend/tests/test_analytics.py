@@ -60,6 +60,14 @@ async def seed_events(pool: asyncpg.Pool) -> None:
     await pool.execute(INSERT_EVENT_SQL, TOO_OLD, "trace-old", "bish1 old", 999, 0)
 
 
+async def seed_assistant_event(pool: asyncpg.Pool) -> None:
+    await pool.execute(
+        "insert into search_events (created_at, trace_id, query_text, latency_ms, "
+        "result_count, origin) values ($1, 'trace-bot', 'bish1 bot query', 900, 0, 'assistant')",
+        DAY_ONE,
+    )
+
+
 async def seed_calls(pool: asyncpg.Pool) -> None:
     await pool.execute(INSERT_CALL_SQL, DAY_ONE, "trace-0", "query_parse", 100)
     await pool.execute(INSERT_CALL_SQL, DAY_ONE, "trace-1", "query_parse", 50)
@@ -72,6 +80,21 @@ async def test_zero_result_rate_is_one_quarter(pool: asyncpg.Pool) -> None:
     await seed_events(pool)
     summary = await get_summary(pool, now=NOW)
     assert summary.zero_result_rate == ZERO_RATE
+
+
+async def test_assistant_searches_are_excluded_from_analytics(pool: asyncpg.Pool) -> None:
+    await seed_events(pool)
+    await seed_assistant_event(pool)
+    summary = await get_summary(pool, now=NOW)
+    assert summary.zero_result_rate == ZERO_RATE
+    assert summary.latency_p95_ms == P95_MS
+    assert pairs(summary.searches_per_day, "day", "count") == [
+        (date(2026, 12, 10), 2),
+        (date(2026, 12, 11), 2),
+    ]
+    assert pairs(summary.top_zero_result_queries, "query_text", "count") == [
+        ("bish1 teak bench", 1)
+    ]
 
 
 async def test_latency_percentiles(pool: asyncpg.Pool) -> None:
@@ -140,6 +163,13 @@ async def test_analytics_ok_for_admin(settings: Settings, pool: asyncpg.Pool) ->
 async def test_analytics_forbidden_for_demo(settings: Settings, pool: asyncpg.Pool) -> None:
     async with api_client(settings, pool, FakeLlm()) as api:
         assert await read_summary(api, demo_headers()) == FORBIDDEN
+
+
+async def test_analytics_forbidden_code(settings: Settings, pool: asyncpg.Pool) -> None:
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await api.client.get(SUMMARY_PATH, headers=demo_headers())
+    assert response.status_code == FORBIDDEN
+    assert response.json()["error"] == "forbidden"
 
 
 async def test_window_is_whole_utc_days(pool: asyncpg.Pool) -> None:

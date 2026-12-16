@@ -1,8 +1,10 @@
-export function fakeSupabase(session: unknown) {
+const SIGNED_OUT = { error: null }
+
+export function fakeSupabase(session: unknown, signOut: () => Promise<unknown> = () => Promise.resolve(SIGNED_OUT)) {
   return {
     auth: {
       getSession: () => Promise.resolve({ data: { session } }),
-      signOut: () => Promise.resolve({ error: null }),
+      signOut,
       onAuthStateChange: (callback: (event: string, session: unknown) => void) => {
         callback('INITIAL_SESSION', session)
         return { data: { subscription: { unsubscribe: () => undefined } } }

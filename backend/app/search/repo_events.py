@@ -4,14 +4,20 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from app.catalog.repo_read import Executor
-from app.search.schemas import MAX_QUERY_CHARS, MAX_SESSION_ID_CHARS, SearchConfig, SearchFilters
+from app.search.schemas import (
+    MAX_QUERY_CHARS,
+    MAX_SESSION_ID_CHARS,
+    Origin,
+    SearchConfig,
+    SearchFilters,
+)
 
 MAX_TRACE_ID_CHARS = 128
 INSERT_SEARCH_EVENT_SQL = """
 insert into search_events
   (trace_id, session_id, query_text, has_image, parsed_filters, config,
-   result_ids, latency_ms, result_count)
-values ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9)
+   result_ids, latency_ms, result_count, origin)
+values ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10)
 """
 SCRUB_SEARCH_TEXT_SQL = """
 update search_events set query_text = null, session_id = null
@@ -30,6 +36,7 @@ class SearchEventRow(BaseModel):
     result_ids: list[UUID] = []
     latency_ms: int | None = Field(default=None, ge=0)
     result_count: int | None = Field(default=None, ge=0)
+    origin: Origin = "shopper"
 
 
 async def insert_search_event(conn: Executor, row: SearchEventRow) -> None:
@@ -47,6 +54,7 @@ async def insert_search_event(conn: Executor, row: SearchEventRow) -> None:
         row.result_ids,
         row.latency_ms,
         row.result_count,
+        row.origin,
     )
 
 

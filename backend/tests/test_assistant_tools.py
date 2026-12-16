@@ -46,6 +46,12 @@ async def test_search_returns_a_bounded_grounded_set(deps: AppDeps, pool: asyncp
     assert result.status.result_count == len(result.prices)
 
 
+async def test_search_event_is_tagged_assistant(deps: AppDeps, pool: asyncpg.Pool) -> None:
+    await seed_lamps(pool)
+    await run_tool(deps, call("search_products", {"query": "lamp", "filters": {}}))
+    assert await pool.fetchval("select origin from search_events") == "assistant"
+
+
 async def test_search_price_filter_is_applied_and_reported(
     deps: AppDeps, pool: asyncpg.Pool
 ) -> None:

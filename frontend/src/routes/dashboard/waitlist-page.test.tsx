@@ -94,6 +94,33 @@ describe('WaitlistPage', () => {
     vi.stubGlobal('fetch', stub)
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Approve bish1@example.com' }))
-    expect((await screen.findByRole('alert')).textContent).toContain('no such account')
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not approve bish1@example.com: no such account',
+    )
+  })
+
+  it('shows (no email) for an account without an email', async () => {
+    stub = vi.fn<typeof fetch>(() =>
+      Promise.resolve(Response.json([{ id: 'u3', email: '', created_at: '2026-12-12T10:00:00Z' }])),
+    )
+    vi.stubGlobal('fetch', stub)
+    renderPage()
+    expect(await screen.findByText('(no email)')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Approve (no email)' })).toBeTruthy()
+  })
+
+  it('disables only the row that is being approved', async () => {
+    stub = vi.fn<typeof fetch>((_url, init) =>
+      init?.method === 'POST'
+        ? new Promise<Response>(() => undefined)
+        : Promise.resolve(Response.json(ENTRIES)),
+    )
+    vi.stubGlobal('fetch', stub)
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve bish1@example.com' }))
+    await vi.waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Approve bish1@example.com' }).hasAttribute('disabled')).toBe(true)
+    })
+    expect(screen.getByRole('button', { name: 'Approve bishwayan2@example.com' }).hasAttribute('disabled')).toBe(false)
   })
 })

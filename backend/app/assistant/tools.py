@@ -46,7 +46,9 @@ TOOL_SPECS: list[dict[str, object]] = [
 async def search_products(deps: AppDeps, raw: str) -> ToolResult:
     args = SearchArgs.model_validate_json(raw)
     filters = SearchFilters.model_validate(args.filters.model_dump())
-    response = await search(deps, SearchRequest(text=args.query, filters=filters))
+    response = await search(
+        deps, SearchRequest(text=args.query, filters=filters), origin="assistant"
+    )
     products: list[Product] = []
     for hit in response.hits[:TOOL_RESULT_LIMIT]:
         products.append(hit.product)

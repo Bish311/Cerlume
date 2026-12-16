@@ -39,13 +39,15 @@ export function BrowsePage() {
           <button type="button" onClick={browse.reset} className="self-start text-sm text-accent">
             Back to all products
           </button>
-          <ViewState
-            query={search}
-            empty="No products matched your search"
-            isEmpty={(response) => response.hits.length === 0}
-          >
-            {(response) => <ProductGrid products={productsOf(response.hits)} />}
-          </ViewState>
+          {!browse.signInNeeded && (
+            <ViewState
+              query={search}
+              empty="No products matched your search"
+              isEmpty={(response) => response.hits.length === 0}
+            >
+              {(response) => <ProductGrid products={productsOf(response.hits)} />}
+            </ViewState>
+          )}
         </>
       ) : (
         <ViewState

@@ -81,6 +81,39 @@ describe('ChatPage', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it.each([
+    ['sign_in_required', 401],
+    ['waitlisted_quota', 429],
+    ['daily_quota', 429],
+  ])('removes the unanswered message after a %s stop', async (code, status) => {
+    const body = { error: code, message: 'x', trace_id: 't6' }
+    stubChat(() => Response.json(body, { status }))
+    renderPage()
+    send('hello there')
+    await vi.waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false)
+    })
+    expect(screen.queryByText('hello there')).toBeNull()
+  })
+
+  it('removes the unanswered message when the stream stops on a quota error', async () => {
+    const error = { error: 'daily_quota', message: 'x', trace_id: 't7' }
+    stubChat(() => new Response(`event: error\ndata: ${JSON.stringify(error)}\n\n`))
+    renderPage()
+    send('hello there')
+    await screen.findByRole('alert')
+    expect(screen.queryByText('hello there')).toBeNull()
+  })
+
+  it('keeps the message when the stop is not a quota stop', async () => {
+    const body = { error: 'rate_limited', message: 'slow down', trace_id: 't8' }
+    stubChat(() => Response.json(body, { status: 429 }))
+    renderPage()
+    send('hello there')
+    await screen.findByRole('alert')
+    expect(screen.getByText('hello there')).toBeTruthy()
+  })
+
   it('has a polite log and one persistent status element', async () => {
     stubChat(() => new Response(turn('Sure.')))
     renderPage()

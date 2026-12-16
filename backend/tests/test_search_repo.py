@@ -293,6 +293,26 @@ async def test_scrub_nulls_text_older_than_cutoff_only(pool: asyncpg.Pool) -> No
     assert await pool.fetchval("select count(*) from search_events") == EVENT_COUNT
 
 
+async def test_scrub_works_on_a_row_with_origin_set(pool: asyncpg.Pool) -> None:
+    await pool.execute(
+        "insert into search_events (trace_id, session_id, query_text, origin, created_at) "
+        "values ('trace-old', 'session-bish1', 'old walnut table', 'assistant', $1)",
+        datetime.now(UTC) - RETENTION - timedelta(days=1),
+    )
+    assert await scrub_search_text(pool, datetime.now(UTC) - RETENTION) == 1
+    assert await pool.fetchval("select origin from search_events") == "assistant"
+
+
+async def test_origin_defaults_to_shopper_and_stores_assistant(pool: asyncpg.Pool) -> None:
+    await insert_search_event(pool, SearchEventRow(trace_id="trace-bish1"))
+    await insert_search_event(pool, SearchEventRow(trace_id="trace-bish2", origin="assistant"))
+    rows = await pool.fetch("select trace_id, origin from search_events order by trace_id")
+    assert rows[0]["origin"] == "shopper"
+    assert rows[1]["origin"] == "assistant"
+    with pytest.raises(asyncpg.CheckViolationError):
+        await pool.execute("insert into search_events (trace_id, origin) values ('t', 'other')")
+
+
 async def test_scrub_is_idempotent(pool: asyncpg.Pool) -> None:
     await seed_aged_event(pool, "trace-old", RETENTION + timedelta(days=1))
     assert await scrub_search_text(pool, datetime.now(UTC) - RETENTION) == 1
@@ -321,6 +341,11 @@ async def test_trigger_still_rejects_other_updates_and_deletes(pool: asyncpg.Poo
     with pytest.raises(asyncpg.RaiseError):
         await pool.execute(
             "update search_events set query_text = null where trace_id = 'trace-new'"
+        )
+    with pytest.raises(asyncpg.RaiseError):
+        await pool.execute(
+            "update search_events set query_text = null, origin = 'assistant' "
+            "where trace_id = 'trace-old'"
         )
     with pytest.raises(asyncpg.RaiseError):
         await pool.execute("delete from search_events where trace_id = 'trace-old'")
