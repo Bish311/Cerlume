@@ -1,3 +1,4 @@
+from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -11,6 +12,11 @@ insert into search_events
   (trace_id, session_id, query_text, has_image, parsed_filters, config,
    result_ids, latency_ms, result_count)
 values ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9)
+"""
+SCRUB_SEARCH_TEXT_SQL = """
+update search_events set query_text = null, session_id = null
+where created_at < $1 and trace_id not like 'eval-%'
+  and (query_text is not null or session_id is not null)
 """
 
 
@@ -42,3 +48,8 @@ async def insert_search_event(conn: Executor, row: SearchEventRow) -> None:
         row.latency_ms,
         row.result_count,
     )
+
+
+async def scrub_search_text(conn: Executor, before: datetime) -> int:
+    status = await conn.execute(SCRUB_SEARCH_TEXT_SQL, before)
+    return int(status.split()[-1])

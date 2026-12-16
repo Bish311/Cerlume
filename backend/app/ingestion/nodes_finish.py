@@ -10,6 +10,7 @@ from app.ingestion.schemas import Attributes, IngestInput, IngestState
 from app.ingestion.vocab import OTHER
 
 IMAGE_PREFIX = "catalog/"
+SHARED_OWNER = "shared"
 IMAGE_SUFFIX = ".webp"
 IMAGE_TYPE = "image/webp"
 PRODUCT_ID_MESSAGE = "product_id is required to edit a product"
@@ -56,7 +57,8 @@ async def embed(state: IngestState) -> NodeUpdate:
 
 async def create_row(deps: AppDeps, state: IngestState) -> UUID:
     data, attributes = state.data, state.attributes
-    key = f"{IMAGE_PREFIX}{state.sha}{IMAGE_SUFFIX}"
+    owner = str(data.created_by) if data.created_by else SHARED_OWNER
+    key = f"{IMAGE_PREFIX}{owner}/{state.sha}{IMAGE_SUFFIX}"
     url = await deps.storage.put(key, state.full_webp, IMAGE_TYPE)
     product = NewProduct(
         source=data.source,

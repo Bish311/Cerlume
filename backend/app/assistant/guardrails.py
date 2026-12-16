@@ -7,6 +7,7 @@ from app.assistant.schemas import ChatMessage, GroundingContext
 MAX_HISTORY_TURNS = 10
 REF_OPENER = "[[product:"
 PRODUCT_REF = re.compile(r"\[\[product:([0-9a-f-]{36})\]\]")
+URL_PATTERN = re.compile(r"https?://|\bwww\.", re.IGNORECASE)
 SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+|\n+")
 
 __all__ = ["extract_prices_cents", "extract_product_ids", "is_grounded", "trim_history"]
@@ -22,8 +23,8 @@ def extract_product_ids(text: str) -> list[UUID]:
     return ids
 
 
-def allowed_prices(sentence: str, ctx: GroundingContext) -> set[int]:
-    ids = extract_product_ids(sentence)
+def allowed_prices(sentence: str, answer_ids: list[UUID], ctx: GroundingContext) -> set[int]:
+    ids = extract_product_ids(sentence) or answer_ids
     if not ids:
         return set(ctx.prices.values())
     allowed: set[int] = set()
@@ -36,10 +37,10 @@ def is_grounded(answer: str, ctx: GroundingContext) -> bool:
     ids = extract_product_ids(answer)
     if len(ids) != answer.count(REF_OPENER) or not set(ids) <= ctx.ids:
         return False
-    if has_stock_claim(answer):
+    if has_stock_claim(answer) or URL_PATTERN.search(answer):
         return False
     for sentence in SENTENCE_BREAK.split(answer):
-        if not set(extract_prices_cents(sentence)) <= allowed_prices(sentence, ctx):
+        if not set(extract_prices_cents(sentence)) <= allowed_prices(sentence, ids, ctx):
             return False
     return True
 

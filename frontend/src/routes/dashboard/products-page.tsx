@@ -7,6 +7,7 @@ import { Pager } from '../../components/pager'
 import { ViewState } from '../../components/view-state'
 import { formatPrice } from '../../lib/format'
 import { canModify } from '../../lib/ownership'
+import { PRIVATE_UPLOAD_NOTICE } from '../../lib/private-notice'
 
 const PAGE_SIZE = 20
 const ACTION_CLASS = 'rounded-chip border border-line px-3 py-1 text-sm'
@@ -22,6 +23,9 @@ export function ProductsPage() {
     <ViewState query={query} empty="No products yet" isEmpty={(page) => page.items.length === 0}>
       {(page) => (
         <>
+          {page.items.some((product) => product.is_mine && product.visibility === 'private') && (
+            <p className="text-muted">{PRIVATE_UPLOAD_NOTICE}</p>
+          )}
           {remove.isError && (
             <p role="alert" className="text-danger">
               {remove.error.message}

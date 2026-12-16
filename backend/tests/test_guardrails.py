@@ -3,6 +3,7 @@ from uuid import UUID, uuid4
 import pytest
 from pydantic import ValidationError
 
+from app.assistant.amounts import has_stock_claim
 from app.assistant.guardrails import (
     MAX_HISTORY_TURNS,
     extract_prices_cents,
@@ -49,6 +50,71 @@ def context() -> GroundingContext:
 )
 def test_amounts_are_parsed_to_cents(text: str, expected: list[int]) -> None:
     assert extract_prices_cents(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("45\u20ac", 4500),
+        ("45 \u20ac", 4500),
+        ("Rs. 500", 50000),
+        ("INR 500", 50000),
+        ("$5k", 500000),
+        ("$5K", 500000),
+        ("$1.2K", 120000),
+    ],
+)
+def test_trailing_and_suffixed_prices_are_checked(text: str, expected: int) -> None:
+    assert extract_prices_cents(text) == [expected]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("5k steps", []),
+        ("in 2024", []),
+        ("cars 5", []),
+        ("$45 and $50", [4500, 5000]),
+        ("$45 $50", [4500, 5000]),
+        ("$45kg", [4500]),
+    ],
+)
+def test_plain_numbers_and_plain_prices_are_not_overcounted(text: str, expected: list[int]) -> None:
+    assert extract_prices_cents(text) == expected
+
+
+@pytest.mark.parametrize("text", ["3 available", "only 3 available.", "3 available!"])
+def test_available_count_is_a_stock_claim(text: str) -> None:
+    assert has_stock_claim(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "3 colours available",
+        "2 sizes available",
+        "3 available finishes",
+        "3 sofas available",
+        "comes in 3 available finishes",
+        "The lamp is $45 available now",
+        "available in blue",
+    ],
+)
+def test_available_in_prose_is_not_a_stock_claim(text: str) -> None:
+    assert not has_stock_claim(text)
+
+
+@pytest.mark.parametrize(
+    "text", ["see https://example.com/x", "visit www.example.com", "HTTP://EXAMPLE.COM"]
+)
+def test_answer_with_url_is_not_grounded(text: str) -> None:
+    assert not is_grounded(text, context())
+
+
+def test_refless_price_sentence_uses_answer_refs() -> None:
+    ctx = GroundingContext(prices={KNOWN_ID: 1000, OTHER_ID: 9900})
+    assert not is_grounded(f"Try [[product:{KNOWN_ID}]]. It costs $99.", ctx)
+    assert is_grounded(f"Try [[product:{KNOWN_ID}]]. It costs $10.", ctx)
 
 
 def test_product_ids_are_extracted_in_order() -> None:

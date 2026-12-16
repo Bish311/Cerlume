@@ -353,6 +353,8 @@ export interface components {
             deleted_orphans: number;
             /** Deleted Products */
             deleted_products: number;
+            /** Scrubbed Searches */
+            scrubbed_searches: number;
         };
         /** SearchFilters */
         SearchFilters: {

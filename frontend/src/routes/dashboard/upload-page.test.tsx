@@ -1,14 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { useSession } from '../../api/auth'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEMO_SESSION } from '../../test/fake-supabase'
+import { PRIVATE_UPLOAD_NOTICE } from '../../lib/private-notice'
+import { ADMIN_SESSION, DEMO_SESSION } from '../../test/fake-supabase'
 import { sentForm } from '../../test/request'
 import { UploadPage } from './upload-page'
 
+let session: unknown = DEMO_SESSION
+
 vi.mock('../../lib/supabase', async () => {
   const { fakeSupabase } = await import('../../test/fake-supabase')
-  return { getSupabase: () => fakeSupabase(DEMO_SESSION) }
+  return { getSupabase: () => fakeSupabase(session) }
 })
 
 const STEPS = ['validate', 'compress', 'dedupe', 'enrich', 'embed', 'upsert']
@@ -26,6 +30,11 @@ function LoginMarker() {
   return <p>{`login ${location.search}`}</p>
 }
 
+function SessionProbe() {
+  const { session } = useSession()
+  return session ? <p>session loaded</p> : null
+}
+
 function renderPage() {
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -34,6 +43,7 @@ function renderPage() {
           <Route path="/dashboard/upload" element={<UploadPage />} />
           <Route path="/login" element={<LoginMarker />} />
         </Routes>
+        <SessionProbe />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -49,6 +59,7 @@ function fillAndSubmit() {
 }
 
 beforeEach(() => {
+  session = DEMO_SESSION
   vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000')
 })
 
@@ -73,11 +84,11 @@ describe('UploadPage', () => {
   })
 
   it('shows the message of a 409 duplicate', async () => {
-    const body = { error: 'duplicate_image', message: 'this image is already in the catalogue', trace_id: 't1' }
+    const body = { error: 'duplicate_image', message: 'you already uploaded this', trace_id: 't1' }
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(body, { status: 409 })))
     renderPage()
     fillAndSubmit()
-    expect((await screen.findByRole('alert')).textContent).toContain('already in the catalogue')
+    expect((await screen.findByRole('alert')).textContent).toContain('you already uploaded this')
     expect(screen.queryByRole('link', { name: 'View product' })).toBeNull()
   })
 
@@ -102,6 +113,20 @@ describe('UploadPage', () => {
     renderPage()
     fillAndSubmit()
     expect((await screen.findByRole('alert')).textContent).toBe('Could not reach the server')
+  })
+
+  it('tells a demo user that private uploads are removed every night', async () => {
+    vi.stubGlobal('fetch', vi.fn())
+    renderPage()
+    expect(await screen.findByText(PRIVATE_UPLOAD_NOTICE)).toBeTruthy()
+  })
+
+  it('does not show the nightly removal notice to an admin', async () => {
+    session = ADMIN_SESSION
+    vi.stubGlobal('fetch', vi.fn())
+    renderPage()
+    await screen.findByText('session loaded')
+    expect(screen.queryByText(PRIVATE_UPLOAD_NOTICE)).toBeNull()
   })
 
   it('uses a decimal keypad for the price', () => {

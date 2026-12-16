@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 import asyncpg
 import pytest
 
-from app.admin.service import SWEEP_GRACE, sweep_orphans
+from app.admin.service import SEARCH_TEXT_RETENTION_DAYS, SWEEP_GRACE, sweep_orphans
 from app.catalog.repo import list_image_keys
 from app.core.config import Settings
 from app.core.deps import AppDeps, get_deps
@@ -61,6 +61,7 @@ async def test_reset_deletes_private_only(settings: Settings, pool: asyncpg.Pool
     assert response.json() == {
         "deleted_products": DELETED_PRODUCTS,
         "deleted_orphans": DELETED_ORPHANS,
+        "scrubbed_searches": 0,
     }
     assert remaining == [ADMIN_KEY]
     assert kept == {ADMIN_KEY}
@@ -151,3 +152,18 @@ async def test_upload_committed_during_listing_keeps_its_image(
     assert response.status_code == OK_STATUS
     assert response.json()["deleted_orphans"] == 0
     assert ORPHAN_KEY in remaining
+
+
+async def test_reset_reports_scrubbed_searches(settings: Settings, pool: asyncpg.Pool) -> None:
+    aged = datetime.now(UTC) - timedelta(days=SEARCH_TEXT_RETENTION_DAYS + 1)
+    await pool.execute(
+        "insert into search_events (trace_id, query_text, created_at) values ('t-old', 'x', $1)",
+        aged,
+    )
+    await pool.execute("insert into search_events (trace_id, query_text) values ('t-new', 'y')")
+    async with api_client(reset_settings(settings), pool, FakeLlm()) as api:
+        response = await api.client.post(RESET_PATH, headers={SECRET_HEADER: SECRET})
+    assert response.json()["scrubbed_searches"] == 1
+    assert (
+        await pool.fetchval("select query_text from search_events where trace_id = 't-new'") == "y"
+    )

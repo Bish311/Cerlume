@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
+from uuid import UUID
 
 from app.catalog.repo import find_id_by_sha
 from app.core.deps import AppDeps
@@ -11,8 +12,8 @@ from app.ingestion.nodes import DUPLICATE_MESSAGE
 from app.ingestion.schemas import IngestInput, IngestMode, StepEvent
 
 
-async def ensure_new_image(deps: AppDeps, image: bytes) -> None:
-    if await find_id_by_sha(deps.pool, sha256_hex(image)) is not None:
+async def ensure_new_image(deps: AppDeps, image: bytes, owner: UUID) -> None:
+    if await find_id_by_sha(deps.pool, sha256_hex(image), owner) is not None:
         raise DuplicateImage(DUPLICATE_MESSAGE)
 
 

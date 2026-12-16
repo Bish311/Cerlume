@@ -406,6 +406,7 @@ async def test_second_identical_upload_is_json_409(
     assert second.status_code == CONFLICT
     assert second.headers["content-type"].startswith("application/json")
     assert second.json()["error"] == "duplicate_image"
+    assert second.json()["message"] == "you already uploaded this"
     assert llm.calls == ["enrich", "embed"]
 
 

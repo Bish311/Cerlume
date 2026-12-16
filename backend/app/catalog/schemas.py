@@ -74,7 +74,7 @@ class NewProduct(BaseModel):
     description: str | None = None
     embedding: list[float]
     created_by: UUID | None = None
-    visibility: Visibility = "public"
+    visibility: Visibility
 
 
 class TextUpdate(BaseModel):
