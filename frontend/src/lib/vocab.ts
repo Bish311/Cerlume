@@ -15,7 +15,7 @@ export const VOCAB = {
   material: [
     'wood', 'metal', 'fabric', 'leather', 'velvet', 'glass', 'marble', 'plastic', 'rattan',
     'wicker', 'bamboo', 'ceramic', 'stone', 'wool', 'cotton', 'linen', 'faux-leather', 'foam',
-    'nylon', 'canvas', 'stainless-steel', 'rubber', 'paper', 'silicone', 'other',
+    'nylon', 'canvas', 'rubber', 'paper', 'silicone', 'other',
   ],
   style: [
     'modern', 'contemporary', 'mid-century', 'scandinavian', 'industrial', 'rustic',

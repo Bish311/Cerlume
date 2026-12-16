@@ -50,6 +50,11 @@ def test_map_to_vocab_keeps_synonyms_to_colour_only() -> None:
     assert map_to_vocab("material", "gray") == "other"
 
 
+def test_map_to_vocab_folds_stainless_steel_into_metal() -> None:
+    assert map_to_vocab("material", "Stainless Steel") == "metal"
+    assert "stainless-steel" not in VOCAB["material"]
+
+
 def test_map_to_vocab_none_is_other() -> None:
     assert map_to_vocab("colour", None) == "other"
 

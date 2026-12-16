@@ -18,6 +18,7 @@ from app.ingestion.graph import run_ingest
 from scripts.abo_download import Downloader, image_url, images_index
 from scripts.abo_image import SOURCE, build_input
 from scripts.abo_listings import AboItem
+from scripts.abo_quota_table import price_band
 from scripts.abo_report import ImportReport
 from scripts.abo_select import price_and_stock
 
@@ -75,7 +76,7 @@ class Importer:
             return
         url = image_url(self.index, item.main_image_id)
         image = await asyncio.to_thread(self.downloader.fetch, url)
-        price, stock = price_and_stock(item.item_id)
+        price, stock = price_and_stock(item.item_id, price_band(item.product_type))
         data = build_input(item, image, price, stock)
         async for _ in run_ingest(self.deps, data, "create"):
             pass

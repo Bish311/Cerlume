@@ -1,3 +1,13 @@
+from scripts.abo_select import DEFAULT_BAND
+
+PRICE_BANDS: dict[str, tuple[int, int]] = {
+    "fashion": (1500, 19999),
+    "stationery": (199, 3999),
+    "camping": (1999, 39999),
+    "kitchen": (499, 14999),
+    "electronics": (799, 29999),
+    "toys": (499, 7999),
+}
 QUOTA_GROUPS: dict[str, dict[str, int]] = {
     "fashion": {
         "SHOES": 65,
@@ -54,3 +64,10 @@ def quota_types(groups: dict[str, dict[str, int]]) -> tuple[str, ...]:
 
 
 WIDER_PRODUCT_TYPES = quota_types(QUOTA_GROUPS)
+
+
+def price_band(kind: str) -> tuple[int, int]:
+    for name, quotas in QUOTA_GROUPS.items():
+        if kind in quotas:
+            return PRICE_BANDS[name]
+    return DEFAULT_BAND

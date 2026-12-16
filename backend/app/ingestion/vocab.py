@@ -100,7 +100,6 @@ MATERIAL = (
     "foam",
     "nylon",
     "canvas",
-    "stainless-steel",
     "rubber",
     "paper",
     "silicone",
@@ -151,6 +150,10 @@ COLOUR_SYNONYMS = {
     "multi-colored": "multicolour",
 }
 
+MATERIAL_SYNONYMS = {"stainless-steel": "metal"}
+
+SYNONYMS = {"colour": COLOUR_SYNONYMS, "material": MATERIAL_SYNONYMS}
+
 VocabField = Literal["category", "colour", "material", "style", "shape"]
 
 VOCAB: dict[VocabField, tuple[str, ...]] = {
@@ -166,8 +169,7 @@ def map_to_vocab(field: VocabField, value: str | None) -> str:
     if value is None:
         return OTHER
     cleaned = SEPARATORS.sub("-", value.strip().lower())
-    if field == "colour":
-        cleaned = COLOUR_SYNONYMS.get(cleaned, cleaned)
+    cleaned = SYNONYMS.get(field, {}).get(cleaned, cleaned)
     if cleaned in VOCAB[field]:
         return cleaned
     return OTHER

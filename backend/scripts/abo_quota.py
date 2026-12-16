@@ -26,10 +26,23 @@ def take(
     return taken
 
 
-def select_quota(lines: Iterable[str], groups: dict[str, dict[str, int]]) -> list[AboItem]:
-    pool = group_by_type(lines, quota_types(groups))
+def drop_reserved(pool: dict[str, list[AboItem]], reserved: set[str]) -> dict[str, list[AboItem]]:
+    kept: dict[str, list[AboItem]] = {}
+    for kind, items in pool.items():
+        kept[kind] = []
+        for item in items:
+            if item.item_id not in reserved:
+                kept[kind].append(item)
+    return kept
+
+
+def select_quota(
+    lines: Iterable[str], groups: dict[str, dict[str, int]], reserved: set[str] | None = None
+) -> list[AboItem]:
+    blocked = reserved or set()
+    pool = drop_reserved(group_by_type(lines, quota_types(groups)), blocked)
     cursors = dict.fromkeys(quota_types(groups), 0)
-    images: set[str] = set()
+    images = set(blocked)
     chosen: list[AboItem] = []
     for quotas in groups.values():
         owed = 0
