@@ -100,3 +100,16 @@ Labels are judge-only and unverified until the 20-row hand check is done. A row 
 | 2026-12-12 | 82ae07b | hybrid_parser | test | on replay=300 | image | 40 | 40 | 0.825 [0.675, 0.925] | 0.754 [0.618, 0.868] | 0.742 [0.596, 0.867] | 1.000 | 0.000 | 102.8 | 1030.1 | $0.023200 | 11 DEGRADED (parse fail 11/52, embed fail 0/63) | live=openai/gpt-6-luna reasoning=low embed=google/gemini-embedding-2 judge=openai/gpt-6.1-terra judge_reasoning=medium providers=- rrf_k=60 floor=0.60 paraphrase=paraphrase-v1 | embed=embed-v1 judge=judge-v1 parse=parse-v1 | judge-only, unverified |
 | 2026-12-12 | 82ae07b | hybrid_parser | test | on replay=300 | image_text | 35 | 35 | 0.757 [0.720, 0.799] | 0.789 [0.772, 0.806] | 1.000 [1.000, 1.000] | 0.897 | 0.000 | 123.2 | 2669.4 | $0.032942 | 11 DEGRADED (parse fail 11/52, embed fail 0/63) | live=openai/gpt-6-luna reasoning=low embed=google/gemini-embedding-2 judge=openai/gpt-6.1-terra judge_reasoning=medium providers=- rrf_k=60 floor=0.60 paraphrase=paraphrase-v1 | embed=embed-v1 judge=judge-v1 parse=parse-v1 | judge-only, unverified |
 | 2026-12-12 | 82ae07b | hybrid_parser | test | on replay=300 | no_answer | 43 | 0 | n/a | n/a | n/a | n/a | 0.233 | 24.6 | 1809.5 | $0.018697 | 11 DEGRADED (parse fail 11/52, embed fail 0/63) | live=openai/gpt-6-luna reasoning=low embed=google/gemini-embedding-2 judge=openai/gpt-6.1-terra judge_reasoning=medium providers=- rrf_k=60 floor=0.60 paraphrase=paraphrase-v1 | embed=embed-v1 judge=judge-v1 parse=parse-v1 | judge-only, unverified |
+
+## Paired bootstrap on nDCG@10
+
+Diff is candidate minus base on per-query nDCG@10, paired by query id. The interval is the 2.5th to 97.5th percentile of resampled mean diffs.
+
+| date | base | candidate | split | slice | shared queries | mean diff [low, high] | candidate degraded | iters | seed | labels |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | vector_only (43754ced, 82ae07b) | hybrid (44433ab7, 82ae07b) | test | all | 45 | +0.011 [-0.041, +0.064] | 0 (parse fail 0/0, embed fail 0/53) | 1000 | 7 | judge-only, unverified |
+| 2026-12-12 | vector_only (43754ced, 82ae07b) | hybrid (44433ab7, 82ae07b) | test | attribute | 10 | +0.130 [+0.064, +0.200] | 0 (parse fail 0/0, embed fail 0/53) | 1000 | 7 | judge-only, unverified |
+| 2026-12-12 | vector_only (43754ced, 82ae07b) | hybrid (44433ab7, 82ae07b) | test | price | 7 | +0.104 [-0.111, +0.259] | 0 (parse fail 0/0, embed fail 0/53) | 1000 | 7 | judge-only, unverified |
+| 2026-12-12 | hybrid (44433ab7, 82ae07b) | hybrid_parser (855b8b0f, 82ae07b, reasoning=low) | test | all | 45 | +0.032 [-0.015, +0.075] | 2 DEGRADED (parse fail 2/42, embed fail 0/53) | 1000 | 7 | judge-only, unverified |
+| 2026-12-12 | hybrid (44433ab7, 82ae07b) | hybrid_parser (855b8b0f, 82ae07b, reasoning=low) | test | attribute | 10 | +0.042 [-0.014, +0.090] | 2 DEGRADED (parse fail 2/42, embed fail 0/53) | 1000 | 7 | judge-only, unverified |
+| 2026-12-12 | hybrid (44433ab7, 82ae07b) | hybrid_parser (855b8b0f, 82ae07b, reasoning=low) | test | price | 7 | +0.112 [-0.027, +0.235] | 2 DEGRADED (parse fail 2/42, embed fail 0/53) | 1000 | 7 | judge-only, unverified |
