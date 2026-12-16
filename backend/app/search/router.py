@@ -1,4 +1,3 @@
-import asyncio
 from dataclasses import dataclass
 from typing import Annotated
 
@@ -6,6 +5,7 @@ from fastapi import APIRouter, Depends, File, Form, UploadFile
 from pydantic import TypeAdapter, ValidationError
 
 from app.core.auth import AuthUser, optional_user
+from app.core.decode import decode_in_thread
 from app.core.deps import AppDeps, get_deps
 from app.core.error_handlers import describe
 from app.core.errors import InvalidSearchRequest
@@ -70,5 +70,5 @@ async def run_search(
     data: bytes | None = None
     if image is not None:
         data = await image.read(MAX_UPLOAD_BYTES + 1)
-        await asyncio.to_thread(validate_upload, data, image.content_type or "", MAX_QUERY_PIXELS)
+        await decode_in_thread(validate_upload, data, image.content_type or "", MAX_QUERY_PIXELS)
     return await search(deps, build_request(fields, data), viewer)

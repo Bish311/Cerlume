@@ -1,4 +1,3 @@
-import asyncio
 from time import perf_counter
 from uuid import UUID, uuid4
 
@@ -6,6 +5,7 @@ import asyncpg
 
 from app.catalog.repo_read import get_products_by_ids
 from app.core.auth import AuthUser
+from app.core.decode import decode_in_thread
 from app.core.deps import AppDeps
 from app.core.logging import get_logger, trace_id_var
 from app.core.shield import shielded
@@ -71,7 +71,7 @@ async def execute(deps: AppDeps, req: SearchRequest, viewer: AuthUser | None) ->
     started = perf_counter()
     preview = None
     if req.image is not None:
-        preview = await asyncio.to_thread(compress_preview, req.image)
+        preview = await decode_in_thread(compress_preview, req.image)
     resolved = await resolve_query(deps, req, preview)
     plan = plan_filters(req.filters, resolved.parsed, req.cleared)
     found = await retrieve(deps.pool, build_legs(req, resolved), plan)

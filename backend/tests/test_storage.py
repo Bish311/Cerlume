@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 
@@ -11,12 +12,14 @@ from app.core.config import Settings
 from app.core.errors import InvalidKey, NotFound, StorageFailure
 from app.core.storage import LocalDiskStorage, R2Storage, build_storage
 from app.main import create_app
+from tests.storage_support import all_keys
 
 BASE_URL = "http://localhost:8000/images"
 BUCKET = "bish1-bucket"
 PAYLOAD = b"bish1-image-bytes"
 WEBP = "image/webp"
 OK_STATUS = 200
+ONE_MINUTE = timedelta(minutes=1)
 
 
 def build_local(tmp_path: Path) -> LocalDiskStorage:
@@ -34,12 +37,14 @@ class FakeBody:
 class FakeS3:
     def __init__(self) -> None:
         self.objects: dict[str, bytes] = {}
+        self.modified: dict[str, datetime] = {}
         self.page_size = 2
 
     async def put_object(self, *, Bucket: str, Key: str, Body: bytes, ContentType: str) -> object:
         assert Bucket == BUCKET
         assert ContentType == WEBP
         self.objects[Key] = Body
+        self.modified[Key] = datetime.now(UTC)
         return {}
 
     async def get_object(self, *, Bucket: str, Key: str) -> Mapping[str, Any]:
@@ -58,9 +63,9 @@ class FakeS3:
                 keys.append(key)
         start = int(params.get("ContinuationToken", "0"))
         page = keys[start : start + self.page_size]
-        contents: list[dict[str, str]] = []
+        contents: list[dict[str, Any]] = []
         for key in page:
-            contents.append({"Key": key})
+            contents.append({"Key": key, "LastModified": self.modified[key]})
         more = start + self.page_size < len(keys)
         return {
             "Contents": contents,
@@ -101,7 +106,14 @@ async def test_local_list_keys_sorted(tmp_path: Path) -> None:
     await storage.put("catalog/b.webp", PAYLOAD, WEBP)
     await storage.put("catalog/a.webp", PAYLOAD, WEBP)
     await storage.put("uploads/c.webp", PAYLOAD, WEBP)
-    assert await storage.list_keys("catalog/") == ["catalog/a.webp", "catalog/b.webp"]
+    assert await all_keys(storage, "catalog/") == ["catalog/a.webp", "catalog/b.webp"]
+
+
+async def test_local_list_keys_skips_keys_newer_than_before(tmp_path: Path) -> None:
+    storage = build_local(tmp_path)
+    await storage.put("catalog/a.webp", PAYLOAD, WEBP)
+    assert await storage.list_keys("catalog/", datetime.now(UTC) - ONE_MINUTE) == []
+    assert await storage.list_keys("catalog/", datetime.now(UTC) + ONE_MINUTE) == ["catalog/a.webp"]
 
 
 async def test_local_delete_removes_file(tmp_path: Path) -> None:
@@ -155,7 +167,7 @@ async def test_local_list_keys_scan_error_is_storage_failure(
 
     monkeypatch.setattr(Path, "rglob", refuse)
     with pytest.raises(StorageFailure):
-        await build_local(tmp_path).list_keys("catalog/")
+        await all_keys(build_local(tmp_path), "catalog/")
 
 
 BAD_KEYS = [
@@ -270,7 +282,17 @@ async def test_r2_list_keys_follows_pages(settings: Settings) -> None:
         await storage.put(f"catalog/{name}.webp", PAYLOAD, WEBP)
     await storage.put("uploads/z.webp", PAYLOAD, WEBP)
     expected = ["catalog/a.webp", "catalog/b.webp", "catalog/c.webp"]
-    assert await storage.list_keys("catalog/") == expected
+    assert await all_keys(storage, "catalog/") == expected
+
+
+async def test_r2_list_keys_skips_keys_newer_than_before(settings: Settings) -> None:
+    client = FakeS3()
+    storage = build_r2(settings, client)
+    await storage.put("catalog/old.webp", PAYLOAD, WEBP)
+    await storage.put("catalog/new.webp", PAYLOAD, WEBP)
+    client.modified["catalog/old.webp"] = datetime.now(UTC) - ONE_MINUTE - ONE_MINUTE
+    cutoff = datetime.now(UTC) - ONE_MINUTE
+    assert await storage.list_keys("catalog/", cutoff) == ["catalog/old.webp"]
 
 
 async def test_r2_delete_failure_is_storage_failure(settings: Settings) -> None:

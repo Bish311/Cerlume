@@ -13,28 +13,20 @@ from pydantic import BaseModel
 from app.core import llm_wire as wire
 from app.core.clock import utc_today
 from app.core.config import Settings
-from app.core.errors import CerlumeError, LlmTimeout, LlmUnavailable
+from app.core.llm_classify import classify
 from app.core.llm_log import CallLog
 from app.core.llm_retry import BACKOFF_BASE_S, MAX_RETRIES, Send, Sleep, retrying
 from app.core.llm_types import CallSpec, JsonRequest, ToolRequest, ToolTurn
+from app.core.logging import get_logger
 
-RATE_LIMITED_STATUS = 429
-SERVER_ERROR_STATUS = 500
 EMBED_TASK = "embed"
 EMBED_PROMPT_VERSION = "embed-v1"
 EMBED_TIMEOUT_S = 30.0
+WARM_TIMEOUT_S = 5.0
+
+logger = get_logger(__name__)
 
 __all__ = ["BACKOFF_BASE_S", "MAX_RETRIES", "OpenRouterLlm"]
-
-
-def classify(error: openai.APIError) -> tuple[CerlumeError, bool]:
-    if isinstance(error, openai.APITimeoutError):
-        return LlmTimeout(str(error)), True
-    if isinstance(error, openai.APIStatusError):
-        status = error.status_code
-        retryable = status == RATE_LIMITED_STATUS or status >= SERVER_ERROR_STATUS
-        return LlmUnavailable(f"{status}: {error.message}"), retryable
-    return LlmUnavailable(str(error)), isinstance(error, openai.APIConnectionError)
 
 
 class OpenRouterLlm:
@@ -58,6 +50,13 @@ class OpenRouterLlm:
 
     async def aclose(self) -> None:
         await self._client.close()
+
+    async def warm(self) -> None:
+        try:
+            async with asyncio.timeout(WARM_TIMEOUT_S):
+                await self._client.models.list()
+        except (openai.APIError, TimeoutError) as error:
+            logger.warning("openrouter warm-up failed: %s", error)
 
     async def complete_json[T: BaseModel](self, req: JsonRequest[T]) -> T:
         fmt = wire.json_schema_format(req.output_model, req.json_schema)

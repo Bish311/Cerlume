@@ -52,6 +52,7 @@ def build_lifespan(
                 app.state.token_verifier = TokenVerifier(settings)
                 app.state.llm = OpenRouterLlm(settings, app.state.pool)
                 stack.push_async_callback(app.state.llm.aclose)
+                await app.state.llm.warm()
                 http_client = httpx.AsyncClient()
                 stack.push_async_callback(http_client.aclose)
                 app.state.supabase_admin = HttpSupabaseAdmin(settings, http_client)

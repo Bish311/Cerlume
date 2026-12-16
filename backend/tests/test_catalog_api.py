@@ -43,6 +43,7 @@ from tests.ingest_support import (
     enrichment,
     make_image,
 )
+from tests.storage_support import all_keys
 
 OK_STATUS = 200
 TWO_PRODUCTS = 2
@@ -462,7 +463,7 @@ async def test_failed_gate_is_error_event_and_writes_nothing(
     llm = FakeLlm(enrich_script(outcome))
     async with api_client(settings, pool, llm) as api:
         response = await post_upload(api, colour_image(1), demo_headers())
-        keys = await api.deps.storage.list_keys("catalog/")
+        keys = await all_keys(api.deps.storage, "catalog/")
     frames = parse_sse(response.text)
     assert frames[-1].event == "error"
     assert frames[-1].data["error"] == code

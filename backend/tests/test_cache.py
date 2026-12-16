@@ -129,6 +129,7 @@ def test_cached_query_rejects_wrong_shape() -> None:
         CachedQuery.model_validate_json('{"parsed": 3, "embedding": []}')
 
 
+@pytest.mark.usefixtures("warm_calls")
 async def test_lifespan_wires_storage_and_cache(
     settings: Settings, database_pool: asyncpg.Pool, redis: RedisClient
 ) -> None:
@@ -145,6 +146,7 @@ async def test_lifespan_wires_storage_and_cache(
         assert await cache.get("qc:bish1") == CACHED
 
 
+@pytest.mark.usefixtures("warm_calls")
 async def test_lifespan_with_empty_redis_url_disables_cache(
     settings: Settings, database_pool: asyncpg.Pool
 ) -> None:

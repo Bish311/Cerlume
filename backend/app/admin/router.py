@@ -1,4 +1,5 @@
 import hmac
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header
@@ -25,4 +26,4 @@ def secret_matches(expected: str, given: str | None) -> bool:
 async def reset(deps: Deps, x_reset_secret: Annotated[str | None, Header()] = None) -> ResetReport:
     if not secret_matches(deps.settings.reset_secret, x_reset_secret):
         raise Unauthorized(BAD_SECRET)
-    return await reset_demo(deps)
+    return await reset_demo(deps, datetime.now(UTC))

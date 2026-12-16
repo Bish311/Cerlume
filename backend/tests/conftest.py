@@ -7,6 +7,7 @@ import pytest_asyncio
 
 from app.core.config import Settings
 from app.core.db import create_pool
+from app.core.llm import OpenRouterLlm
 from app.core.logging import trace_id_var
 from tests.db import (
     NO_ENV_FILE,
@@ -31,6 +32,17 @@ def trace_id() -> Iterator[str]:
 def isolated_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in Settings.model_fields:
         monkeypatch.delenv(name.upper(), raising=False)
+
+
+@pytest.fixture
+def warm_calls(monkeypatch: pytest.MonkeyPatch) -> list[OpenRouterLlm]:
+    calls: list[OpenRouterLlm] = []
+
+    async def record(self: OpenRouterLlm) -> None:
+        calls.append(self)
+
+    monkeypatch.setattr(OpenRouterLlm, "warm", record)
+    return calls
 
 
 @pytest.fixture

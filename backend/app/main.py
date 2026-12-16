@@ -7,6 +7,7 @@ from app.admin.waitlist_router import router as waitlist_router
 from app.analytics.router import router as analytics_router
 from app.assistant.router import router as assistant_router
 from app.catalog.router import router as catalog_router
+from app.core.body_limit import BodyLimitMiddleware
 from app.core.config import Settings, get_settings
 from app.core.db import build_lifespan
 from app.core.error_handlers import register_error_handlers
@@ -23,6 +24,7 @@ CORS_MAX_AGE_S = 600
 def create_app(settings: Settings | None = None) -> FastAPI:
     resolved = settings or get_settings()
     app = FastAPI(title="Cerlume", lifespan=build_lifespan(resolved))
+    app.add_middleware(BodyLimitMiddleware)
     app.add_middleware(TraceIdMiddleware)
     app.add_middleware(
         CORSMiddleware,
