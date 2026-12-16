@@ -175,9 +175,9 @@ def test_off_catalogue_images_skip_target_types_and_unknown_images() -> None:
     lines = [
         listing("T1", "CHAIR", "t1img"),
         listing("O1", "GARDEN_HOSE", "o1img"),
-        listing("O2", "BOOT", "o2img"),
-        listing("O3", "BOOT", None),
-        listing("O4", "BOOT", "missing"),
+        listing("O2", "GARDEN_HOSE", "o2img"),
+        listing("O3", "GARDEN_HOSE", None),
+        listing("O4", "GARDEN_HOSE", "missing"),
         "not json",
     ]
     index = {"t1img": "a/t1", "o1img": "a/o1", "o2img": "a/o2"}

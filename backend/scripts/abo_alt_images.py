@@ -6,7 +6,10 @@ from pydantic import BaseModel, ValidationError
 from app.core.logging import get_logger
 from scripts.abo_known import english
 from scripts.abo_listings import TARGET_PRODUCT_TYPES, Listing
+from scripts.abo_quota_table import WIDER_PRODUCT_TYPES
 from scripts.abo_select import spread_key
+
+IN_CATALOGUE_TYPES = TARGET_PRODUCT_TYPES + WIDER_PRODUCT_TYPES
 
 logger = get_logger(__name__)
 
@@ -52,7 +55,7 @@ def offcatalog_candidate(line: str, index: dict[str, str]) -> OffCatalogImage | 
     kind = listing.product_type[0].value if listing.product_type else ""
     title = english(listing.item_name)
     image = listing.main_image_id
-    if not kind or kind in TARGET_PRODUCT_TYPES or title is None or image not in index:
+    if not kind or kind in IN_CATALOGUE_TYPES or title is None or image not in index:
         return None
     return OffCatalogImage(listing.item_id, image, title)
 

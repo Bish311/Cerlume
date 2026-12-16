@@ -22,7 +22,7 @@ function search(text: string) {
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  fireEvent.change(screen.getByLabelText('Search furniture'), { target: { value: text } })
+  fireEvent.change(screen.getByLabelText('Search products'), { target: { value: text } })
   fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 }
 

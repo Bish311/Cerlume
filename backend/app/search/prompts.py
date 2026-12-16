@@ -1,11 +1,11 @@
 from app.core.prompt_text import escape_text
 
-PROMPT_VERSION = "parse-v1"
+PROMPT_VERSION = "parse-v2"
 OPEN_TAG = "<user_query>"
 CLOSE_TAG = "</user_query>"
 
 SYSTEM_PROMPT = (
-    "You turn a shopper's search words for a home and furniture catalogue into filters. "
+    "You turn a shopper's search words for a general product catalogue into filters. "
     "Return only the requested JSON. "
     "text: the query reduced to the product words, without price or stock phrases. "
     "Set category, colour, material, style and shape only when the query clearly names them, "

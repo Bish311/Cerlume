@@ -29,6 +29,32 @@ CATEGORY = (
     "cushion",
     "vase",
     "planter",
+    "shoes",
+    "boots",
+    "sandals",
+    "handbag",
+    "hat",
+    "backpack",
+    "wallet",
+    "stationery",
+    "pen",
+    "notebook",
+    "tent",
+    "sleeping-bag",
+    "camping-gear",
+    "cookware",
+    "kitchen-tool",
+    "knife",
+    "cup",
+    "phone-case",
+    "headphones",
+    "speaker",
+    "keyboard",
+    "mouse",
+    "computer-accessory",
+    "tripod",
+    "toy",
+    "puzzle",
     OTHER,
 )
 COLOUR = (
@@ -72,6 +98,11 @@ MATERIAL = (
     "linen",
     "faux-leather",
     "foam",
+    "nylon",
+    "canvas",
+    "rubber",
+    "paper",
+    "silicone",
     OTHER,
 )
 STYLE = (
@@ -90,6 +121,8 @@ STYLE = (
     "art-deco",
     "glam",
     "transitional",
+    "casual",
+    "sporty",
     OTHER,
 )
 SHAPE = (
@@ -117,6 +150,10 @@ COLOUR_SYNONYMS = {
     "multi-colored": "multicolour",
 }
 
+MATERIAL_SYNONYMS = {"stainless-steel": "metal"}
+
+SYNONYMS = {"colour": COLOUR_SYNONYMS, "material": MATERIAL_SYNONYMS}
+
 VocabField = Literal["category", "colour", "material", "style", "shape"]
 
 VOCAB: dict[VocabField, tuple[str, ...]] = {
@@ -132,8 +169,7 @@ def map_to_vocab(field: VocabField, value: str | None) -> str:
     if value is None:
         return OTHER
     cleaned = SEPARATORS.sub("-", value.strip().lower())
-    if field == "colour":
-        cleaned = COLOUR_SYNONYMS.get(cleaned, cleaned)
+    cleaned = SYNONYMS.get(field, {}).get(cleaned, cleaned)
     if cleaned in VOCAB[field]:
         return cleaned
     return OTHER

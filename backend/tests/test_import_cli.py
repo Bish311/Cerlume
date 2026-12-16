@@ -11,6 +11,7 @@ from tests.import_support import Recorder
 
 SECRET_VALUE = "bishwayan2-secret-dim"
 DRY_RUN_ITEMS = 2
+ARGPARSE_ERROR_CODE = 2
 
 
 def listing_line(number: int) -> str:
@@ -60,6 +61,45 @@ def test_dry_run_plans_counts_without_database_or_model(
         import_abo.logger.removeHandler(recorder)
     assert code == 0
     assert f"selected {DRY_RUN_ITEMS} items: {{'CHAIR': {DRY_RUN_ITEMS}}}" in recorder.messages
+
+
+def wider_cache(cache: Path) -> None:
+    for shard in LISTING_SHARDS:
+        target = cache / "listings" / "metadata" / f"listings_{shard}.json.gz"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        lines = ""
+        if shard == "0":
+            record = {
+                "item_id": "B0BishShoe",
+                "item_name": [{"language_tag": "en_US", "value": "Bish1 Shoe"}],
+                "product_type": [{"value": "SHOES"}],
+                "main_image_id": "imgshoe",
+            }
+            lines = json.dumps(record) + "\n" + listing_line(1) + "\n"
+        target.write_bytes(gzip.compress(lines.encode()))
+
+
+def test_wider_batch_dry_run_selects_only_the_new_types(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cache = tmp_path / "cache"
+    wider_cache(cache)
+    monkeypatch.setattr(import_abo, "ENV_ROOT", tmp_path / "env")
+    recorder = record_logs()
+    try:
+        argv = ["--target", "local", "--batch", "wider", "--dry-run", "--cache-dir", str(cache)]
+        code = import_abo.main(argv)
+    finally:
+        import_abo.logger.removeHandler(recorder)
+    assert code == 0
+    assert "selected 1 items: {'SHOES': 1}" in recorder.messages
+
+
+def test_limit_is_refused_for_the_wider_batch(tmp_path: Path) -> None:
+    argv = ["--target", "local", "--batch", "wider", "--limit", "5", "--dry-run"]
+    with pytest.raises(SystemExit) as raised:
+        import_abo.main([*argv, "--cache-dir", str(tmp_path)])
+    assert raised.value.code == ARGPARSE_ERROR_CODE
 
 
 def test_invalid_settings_are_logged_by_field_name_only(

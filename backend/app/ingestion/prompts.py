@@ -2,13 +2,13 @@ import base64
 
 from app.core.prompt_text import escape_text
 
-PROMPT_VERSION = "enrich-v2"
+PROMPT_VERSION = "enrich-v3"
 IMAGE_DATA_URL_PREFIX = "data:image/webp;base64,"
 OPEN_TAG = "<product_data>"
 CLOSE_TAG = "</product_data>"
 
 SYSTEM_PROMPT = (
-    "You label product photos for a home and furniture catalogue. "
+    "You label product photos for a general product catalogue. "
     "Return only the requested JSON. "
     "Set is_product to false when the image shows no purchasable product. "
     "Set is_safe to false when the image shows nudity, sexual content, gore or hate symbols. "

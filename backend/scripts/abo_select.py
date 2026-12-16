@@ -9,9 +9,7 @@ STOCK_MAX = 40
 PRICE_STEP_CENTS = 100
 PRICE_ENDING_CENTS = 99
 SEED_HEX_DIGITS = 16
-FIRST_STEP = (PRICE_MIN_CENTS - PRICE_ENDING_CENTS + PRICE_STEP_CENTS - 1) // PRICE_STEP_CENTS
-LAST_STEP = (PRICE_MAX_CENTS - PRICE_ENDING_CENTS) // PRICE_STEP_CENTS
-PRICE_SLOTS = LAST_STEP - FIRST_STEP + 1
+DEFAULT_BAND = (PRICE_MIN_CENTS, PRICE_MAX_CENTS)
 
 
 def spread_key(item_id: str) -> str:
@@ -22,10 +20,12 @@ def item_key(item: AboItem) -> str:
     return spread_key(item.item_id)
 
 
-def group_by_type(lines: Iterable[str]) -> dict[str, list[AboItem]]:
+def group_by_type(
+    lines: Iterable[str], allowed: tuple[str, ...] = TARGET_PRODUCT_TYPES
+) -> dict[str, list[AboItem]]:
     seen: dict[str, AboItem] = {}
     for line in lines:
-        item = parse_listing(line)
+        item = parse_listing(line, allowed)
         if item is not None and item.item_id not in seen:
             seen[item.item_id] = item
     groups: dict[str, list[AboItem]] = {}
@@ -62,9 +62,11 @@ def select_items(lines: Iterable[str], limit: int) -> list[AboItem]:
     return chosen
 
 
-def price_and_stock(item_id: str) -> tuple[int, int]:
+def price_and_stock(item_id: str, band: tuple[int, int] = DEFAULT_BAND) -> tuple[int, int]:
+    low, high = band
+    first_step = (low - PRICE_ENDING_CENTS + PRICE_STEP_CENTS - 1) // PRICE_STEP_CENTS
+    slots = (high - PRICE_ENDING_CENTS) // PRICE_STEP_CENTS - first_step + 1
     seed = int(spread_key(item_id)[:SEED_HEX_DIGITS], 16)
-    step = FIRST_STEP + seed % PRICE_SLOTS
-    price = step * PRICE_STEP_CENTS + PRICE_ENDING_CENTS
-    stock = seed // PRICE_SLOTS % (STOCK_MAX + 1)
+    price = (first_step + seed % slots) * PRICE_STEP_CENTS + PRICE_ENDING_CENTS
+    stock = seed // slots % (STOCK_MAX + 1)
     return price, stock
