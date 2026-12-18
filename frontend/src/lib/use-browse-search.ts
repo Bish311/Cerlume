@@ -1,33 +1,37 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearch } from '../api/search'
+import { EMPTY_QUERY, loadSaved, save } from './browse-storage'
 import { imageSizeProblem } from './image-limit'
 import { isSignInRequired } from './quota'
-import type { FilterField, SearchFilters } from '../api/types'
+import type { FilterField, SearchFilters, SearchResponse } from '../api/types'
+import type { Query } from './browse-storage'
 import type { VocabField } from './vocab'
 
-interface Query {
-  text: string
-  image: File | undefined
-  filters: SearchFilters
-  cleared: FilterField[]
-}
-
-const EMPTY_QUERY: Query = { text: '', image: undefined, filters: {}, cleared: [] }
+const IMAGE_LOST_HINT = 'Add the image again to apply filters'
 
 export function useBrowseSearch() {
+  const [saved] = useState(loadSaved)
   const [signInNeeded, setSignInNeeded] = useState(false)
   const search = useSearch((error) => {
     setSignInNeeded(isSignInRequired(error))
   })
   const [imageError, setImageError] = useState<string | null>(null)
-  const [query, setQuery] = useState<Query>(EMPTY_QUERY)
-  const [submitted, setSubmitted] = useState<Query | undefined>(undefined)
+  const [query, setQuery] = useState<Query>(saved?.query ?? EMPTY_QUERY)
+  const [submitted, setSubmitted] = useState<Query | undefined>(saved?.submitted)
+  const [restored, setRestored] = useState<SearchResponse | undefined>(saved?.response)
+  const [offset, setOffset] = useState(saved?.offset ?? 0)
+  const response = search.data ?? restored
+
+  useEffect(() => {
+    save({ query, submitted, response, offset })
+  }, [query, submitted, response, offset])
 
   function closeSignIn() {
     setSignInNeeded(false)
   }
 
   function send(next: Query) {
+    setRestored(undefined)
     if (!next.text.trim() && !next.image) {
       search.reset()
       return
@@ -63,10 +67,18 @@ export function useBrowseSearch() {
     const sameText = !submitted || query.text === submitted.text
     setQuery({ ...query, filters, cleared: sameText ? cleared : query.cleared })
     if (submitted) {
-      const next = { ...submitted, filters, cleared }
       setImageError(null)
+      if (submitted.imageLost && !submitted.text.trim()) {
+        // nothing to rerun: keep submitted and the response as the pair they were saved as
+        setImageError(IMAGE_LOST_HINT)
+        return
+      }
+      const next = { ...submitted, filters, cleared, imageLost: false }
       setSubmitted(next)
       send(next)
+      if (submitted.imageLost) {
+        setImageError(IMAGE_LOST_HINT)
+      }
     }
   }
 
@@ -83,8 +95,9 @@ export function useBrowseSearch() {
     setQuery(EMPTY_QUERY)
     setSubmitted(undefined)
     setImageError(null)
+    setRestored(undefined)
     search.reset()
   }
 
-  return { search, query, imageError, signInNeeded, closeSignIn, setText, submit, setImage, setFilter, removeChip, reset }
+  return { search: { ...search, data: response, isIdle: search.isIdle && !restored }, offset, setOffset, query, imageError, signInNeeded, closeSignIn, setText, submit, setImage, setFilter, removeChip, reset }
 }

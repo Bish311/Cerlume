@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
+import { clearSaved } from '../lib/browse-storage'
 import { ConfigError } from '../lib/errors'
 import { getSupabase, sendCode, verifyCode } from '../lib/supabase'
 import { ApiError } from './client'
@@ -82,6 +83,7 @@ export function useSignOut() {
     },
     onSuccess: () => {
       queryClient.clear()
+      clearSaved()
     },
   })
 }

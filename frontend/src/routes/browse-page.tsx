@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useProducts } from '../api/products'
 import { FilterBar } from '../components/filter-bar'
 import { FilterChips } from '../components/filter-chips'
@@ -16,8 +15,8 @@ import { useBrowseSearch } from '../lib/use-browse-search'
 const PAGE_SIZE = 24
 
 export function BrowsePage() {
-  const [offset, setOffset] = useState(0)
   const browse = useBrowseSearch()
+  const { offset, setOffset } = browse
   const catalogue = useProducts(PAGE_SIZE, offset)
   const { search, query } = browse
   const searching = !search.isIdle

@@ -6,6 +6,8 @@ export function ProductCard({ product }: { product: Product }) {
   return (
     <Link
       to={`/p/${product.id}`}
+      target="_blank"
+      rel="noopener noreferrer"
       className="flex w-full flex-col overflow-hidden rounded-card border border-line bg-surface transition-colors hover:bg-raised"
     >
       <img

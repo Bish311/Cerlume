@@ -93,6 +93,16 @@ describe('useSignOut', () => {
     })
   })
 
+  it('drops the saved browse search after a successful sign out', async () => {
+    sessionStorage.setItem('cerlume.browse', '{"v":1}')
+    signOut.mockResolvedValue({ error: null })
+    const { result } = setup()
+    result.current.mutate()
+    await waitFor(() => {
+      expect(sessionStorage.getItem('cerlume.browse')).toBeNull()
+    })
+  })
+
   it('fails and keeps the cache when sign out returns an error', async () => {
     signOut.mockResolvedValue({ error: new Error('network down') })
     const { result, clear } = setup()
