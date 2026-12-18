@@ -7,6 +7,8 @@ import type { FilterField, SearchFilters, SearchResponse } from '../api/types'
 import type { Query } from './browse-storage'
 import type { VocabField } from './vocab'
 
+const IMAGE_LOST_HINT = 'Add the image again to apply filters'
+
 export function useBrowseSearch() {
   const [saved] = useState(loadSaved)
   const [signInNeeded, setSignInNeeded] = useState(false)
@@ -65,12 +67,17 @@ export function useBrowseSearch() {
     const sameText = !submitted || query.text === submitted.text
     setQuery({ ...query, filters, cleared: sameText ? cleared : query.cleared })
     if (submitted) {
-      const next = { ...submitted, filters, cleared }
       setImageError(null)
+      if (submitted.imageLost && !submitted.text.trim()) {
+        // nothing to rerun: keep submitted and the response as the pair they were saved as
+        setImageError(IMAGE_LOST_HINT)
+        return
+      }
+      const next = { ...submitted, filters, cleared, imageLost: false }
       setSubmitted(next)
-      // a restored image search has lost its image: with no text there is nothing to rerun
-      if (next.text.trim() || next.image) {
-        send(next)
+      send(next)
+      if (submitted.imageLost) {
+        setImageError(IMAGE_LOST_HINT)
       }
     }
   }

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAX_IMAGE_BYTES } from '../lib/image-limit'
+import { makeProduct } from '../test/product-fixture'
 import { BrowsePage } from './browse-page'
 
 function stubApi(searchResponse: Response) {
@@ -66,6 +67,35 @@ describe('BrowsePage quota', () => {
       "You're on the waitlist. Free limits reset at midnight UTC.",
     )
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('BrowsePage restore', () => {
+  it('shows the saved results and chips without a new search request', () => {
+    const hit = { score: 0.9, product: makeProduct({ title: 'Bish1 restored sofa' }) }
+    sessionStorage.setItem(
+      'cerlume.browse',
+      JSON.stringify({
+        v: 1,
+        query: { text: 'grey sofa', filters: {}, cleared: [] },
+        submitted: { text: 'grey sofa', filters: {}, cleared: [] },
+        response: { hits: [hit], parsed: { colour: 'grey' }, relaxed: [], trace_id: 't1' },
+        offset: 0,
+      }),
+    )
+    stubApi(Response.json({ hits: [], parsed: {}, relaxed: [], trace_id: 't2' }))
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <BrowsePage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(screen.getByDisplayValue('grey sofa')).toBeTruthy()
+    expect(screen.getByText('Bish1 restored sofa')).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Applied filters' })).toBeTruthy()
+    const searched = vi.mocked(fetch).mock.calls.some(([url]) => typeof url === 'string' && url.endsWith('/api/search'))
+    expect(searched).toBe(false)
   })
 })
 

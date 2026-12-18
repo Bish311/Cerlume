@@ -6,6 +6,7 @@ export interface Query {
   image: File | undefined
   filters: SearchFilters
   cleared: FilterField[]
+  imageLost?: boolean
 }
 
 export const EMPTY_QUERY: Query = { text: '', image: undefined, filters: {}, cleared: [] }
@@ -23,13 +24,22 @@ const STORAGE_VERSION = 1
 // a File cannot go in sessionStorage: it survives in-app navigation only, not a reload
 let keptImages: { query?: File; submitted?: File } = {}
 
-function isSavedQuery(value: unknown): value is Omit<Query, 'image'> {
+function isSavedQuery(value: unknown): value is Omit<Query, 'image' | 'imageLost'> & { hadImage?: unknown } {
   return (
     isRecord(value) &&
     typeof value.text === 'string' &&
     isRecord(value.filters) &&
     Array.isArray(value.cleared)
   )
+}
+
+export function clearSaved() {
+  keptImages = {}
+  try {
+    sessionStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // storage blocked: nothing was saved
+  }
 }
 
 function strip({ text, filters, cleared }: Query) {
@@ -55,7 +65,11 @@ export function loadSaved(): Saved | undefined {
     }
     return {
       query: { ...query, image: keptImages.query },
-      submitted: submitted && { ...submitted, image: keptImages.submitted },
+      submitted: submitted && {
+        ...submitted,
+        image: keptImages.submitted,
+        imageLost: submitted.hadImage === true && !keptImages.submitted,
+      },
       response,
       offset,
     }
@@ -71,7 +85,7 @@ export function save({ query, submitted, response, offset }: Saved) {
       sessionStorage.removeItem(STORAGE_KEY)
       return
     }
-    const kept = response && submitted ? strip(submitted) : undefined
+    const kept = response && submitted ? { ...strip(submitted), hadImage: !!submitted.image || !!submitted.imageLost } : undefined
     const body = { v: STORAGE_VERSION, query: strip(query), submitted: kept, response, offset }
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(body))
   } catch {

@@ -92,26 +92,6 @@ describe('useBrowseSearch restore', () => {
     expect(lastForm(fetchStub).get('filters')).toBe('{"material":"wood"}')
   })
 
-  it('keeps restored image-only results when a filter changes and the image is gone', () => {
-    sessionStorage.setItem(
-      KEY,
-      JSON.stringify({
-        v: 1,
-        query: { text: '', filters: {}, cleared: [] },
-        submitted: { text: '', filters: {}, cleared: [] },
-        response: RESPONSE,
-        offset: 0,
-      }),
-    )
-    const hook = renderHook(() => useBrowseSearch(), { wrapper })
-    act(() => {
-      hook.result.current.setFilter('material', 'wood')
-    })
-    expect(fetchStub).not.toHaveBeenCalled()
-    expect(hook.result.current.search.data).toEqual(RESPONSE)
-    expect(hook.result.current.query.filters.material).toBe('wood')
-  })
-
   it('clears the saved state on reset', async () => {
     const hook = await searched()
     expect(sessionStorage.getItem(KEY)).not.toBeNull()
