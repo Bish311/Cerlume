@@ -19,6 +19,7 @@ function lastForm(stub: ReturnType<typeof vi.fn>): FormData {
 let fetchStub: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
+  sessionStorage.clear()
   vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000')
   fetchStub = vi.fn().mockImplementation(() => Promise.resolve(Response.json(RESPONSE)))
   vi.stubGlobal('fetch', fetchStub)

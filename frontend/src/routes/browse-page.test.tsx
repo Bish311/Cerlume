@@ -27,6 +27,7 @@ function search(text: string) {
 }
 
 beforeEach(() => {
+  sessionStorage.clear()
   vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000')
 })
 

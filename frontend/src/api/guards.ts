@@ -2,7 +2,7 @@ import type { AnalyticsSummary, Product, ProductPage, SearchHit, SearchResponse,
 
 type Guard<T> = (value: unknown) => value is T
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 

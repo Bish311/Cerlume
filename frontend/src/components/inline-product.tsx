@@ -13,6 +13,8 @@ export function InlineProduct({ id }: { id: string }) {
   return (
     <Link
       to={`/p/${data.id}`}
+      target="_blank"
+      rel="noopener noreferrer"
       className="my-2 flex max-w-sm items-center gap-3 rounded-card border border-line bg-surface p-2"
     >
       <img src={data.image_url} alt={data.title} className="size-16 rounded-card object-cover" />
