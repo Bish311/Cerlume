@@ -28,6 +28,7 @@ export function CodeForm({ email, onVerified, onBack }: CodeFormProps) {
         autoComplete="one-time-code"
         maxLength={6}
         pattern="[0-9]{6}"
+        className="text-2xl tracking-widest"
         value={code}
         onChange={(event) => {
           setCode(event.target.value)
@@ -45,7 +46,7 @@ export function CodeForm({ email, onVerified, onBack }: CodeFormProps) {
       >
         Sign in
       </button>
-      <button type="button" onClick={onBack} className={`self-start ${buttonClass('quiet', 'sm')}`}>
+      <button type="button" onClick={onBack} className={`-ml-3 self-start ${buttonClass('quiet', 'sm')}`}>
         Use a different email
       </button>
     </form>

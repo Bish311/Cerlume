@@ -63,7 +63,7 @@ export function SignInPrompt({ message, onClose }: SignInPromptProps) {
       aria-labelledby="sign-in-prompt-title"
       className="fixed inset-0 z-20 flex items-center justify-center bg-bg/80 p-gutter"
     >
-      <div className="flex w-full max-w-sm flex-col gap-4 rounded-card border border-line bg-surface p-6">
+      <div className="flex w-full max-w-sm flex-col gap-4 rounded-card bg-surface p-6">
         <h2 id="sign-in-prompt-title" className="font-bold tracking-tight text-2xl">
           {message}
         </h2>

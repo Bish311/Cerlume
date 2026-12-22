@@ -22,6 +22,7 @@ export function EmailForm({ onSent }: EmailFormProps) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
+      <p className="text-muted">We email you a 6-digit code. No password needed.</p>
       <TextField
         label="Email"
         type="email"

@@ -58,6 +58,23 @@ describe('LoginPage', () => {
     expect(screen.queryByText(/demo/i)).toBeNull()
   })
 
+  it('explains code sign-in on the email step only', async () => {
+    renderPage('/login')
+    const line = 'We email you a 6-digit code. No password needed.'
+    expect(screen.getByText(line)).toBeTruthy()
+    await askForCode('bish1@example.com')
+    expect(screen.queryByText(line)).toBeNull()
+  })
+
+  it('enlarges the code field and leaves the email field as it was', async () => {
+    renderPage('/login')
+    expect(screen.getByLabelText('Email').classList.contains('text-2xl')).toBe(false)
+    const field = await askForCode('bish1@example.com')
+    expect(field.classList.contains('text-2xl')).toBe(true)
+    expect(field.classList.contains('tracking-widest')).toBe(true)
+    expect(field.classList.contains('min-h-11')).toBe(true)
+  })
+
   it('sends a code that creates the user, then asks for a 6-digit code', async () => {
     renderPage('/login')
     const field = await askForCode('bish1@example.com')
