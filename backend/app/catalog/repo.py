@@ -1,3 +1,4 @@
+from app.catalog.repo_departments import list_covers, list_shelf_items
 from app.catalog.repo_insert import insert_product
 from app.catalog.repo_list import get_visible, list_all, list_owned, list_public
 from app.catalog.repo_read import (
@@ -30,9 +31,11 @@ __all__ = [
     "get_visible",
     "insert_product",
     "list_all",
+    "list_covers",
     "list_image_keys",
     "list_owned",
     "list_public",
+    "list_shelf_items",
     "update_price_stock",
     "update_text",
 ]

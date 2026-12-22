@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Departments */
+        get: operations["list_departments_api_departments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -261,6 +278,24 @@ export interface components {
             day: string;
             /** Task */
             task: string;
+        };
+        /** DepartmentList */
+        DepartmentList: {
+            /** Departments */
+            departments: components["schemas"]["DepartmentShelf"][];
+        };
+        /** DepartmentShelf */
+        DepartmentShelf: {
+            cover: components["schemas"]["Product"];
+            /** Items */
+            items: components["schemas"]["Product"][];
+            /** Name */
+            name: string;
+            /**
+             * Slug
+             * @enum {string}
+             */
+            slug: "furniture" | "decor" | "kitchen" | "shoes" | "bags" | "electronics" | "stationery" | "toys" | "outdoors";
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -557,6 +592,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_departments_api_departments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentList"];
                 };
             };
         };

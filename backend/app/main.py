@@ -7,6 +7,7 @@ from app.admin.waitlist_router import router as waitlist_router
 from app.analytics.router import router as analytics_router
 from app.assistant.router import router as assistant_router
 from app.catalog.router import router as catalog_router
+from app.catalog.router_departments import router as departments_router
 from app.core.body_limit import BodyLimitMiddleware
 from app.core.config import Settings, get_settings
 from app.core.db import build_lifespan
@@ -40,6 +41,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(waitlist_router, prefix=API_PREFIX)
     app.include_router(analytics_router, prefix=API_PREFIX)
     app.include_router(catalog_router, prefix=API_PREFIX)
+    app.include_router(departments_router, prefix=API_PREFIX)
     app.include_router(ingestion_router, prefix=API_PREFIX)
     app.include_router(search_router, prefix=API_PREFIX)
     app.include_router(assistant_router, prefix=API_PREFIX)

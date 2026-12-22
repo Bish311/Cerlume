@@ -59,6 +59,17 @@ class ProductPage(BaseModel):
     total: int
 
 
+class DepartmentShelf(BaseModel):
+    slug: DepartmentSlug
+    name: str
+    cover: Product
+    items: list[Product]
+
+
+class DepartmentList(BaseModel):
+    departments: list[DepartmentShelf]
+
+
 class ProductListQuery(BaseModel):
     limit: int = Field(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
     offset: int = Field(default=0, ge=0, le=MAX_OFFSET)
