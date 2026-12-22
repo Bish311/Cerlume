@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAX_IMAGE_BYTES } from '../lib/image-limit'
+import { stubObjectUrls } from '../test/object-urls'
 import { makeProduct } from '../test/product-fixture'
 import { renderApp } from '../test/render-app'
 
@@ -91,11 +92,12 @@ describe('BrowsePage restore', () => {
 
 describe('BrowsePage image size', () => {
   function chooseImage(size: number) {
+    stubObjectUrls()
     stubApi(Response.json({ hits: [], parsed: {}, relaxed: [], trace_id: 't1' }))
     renderApp('/')
     const file = new File(['x'], 'sofa.jpg', { type: 'image/jpeg' })
     Object.defineProperty(file, 'size', { value: size })
-    fireEvent.change(screen.getByLabelText(/search by image/i), { target: { files: [file] } })
+    fireEvent.change(screen.getByLabelText('Search with a photo'), { target: { files: [file] } })
   }
 
   function searchCalls(): number {
@@ -111,6 +113,16 @@ describe('BrowsePage image size', () => {
   it('blocks an image over 10 MB and sends no search', () => {
     chooseImage(MAX_IMAGE_BYTES + 1)
     expect(screen.getByRole('alert').textContent).toBe('Images must be 10 MB or smaller.')
+    expect(searchCalls()).toBe(0)
+  })
+
+  it('rejects a dropped text file and keeps the earlier photo', () => {
+    chooseImage(5)
+    const shown = screen.getByRole('img', { name: 'Your photo' }).getAttribute('src')
+    const notes = new File(['bish1'], 'notes.txt', { type: 'text/plain' })
+    fireEvent.drop(screen.getByRole('search'), { dataTransfer: { files: [notes] } })
+    expect(screen.getByRole('alert').textContent).toBe('Choose an image file.')
+    expect(screen.getByRole('img', { name: 'Your photo' }).getAttribute('src')).toBe(shown)
     expect(searchCalls()).toBe(0)
   })
 

@@ -2,10 +2,8 @@ import { useState } from 'react'
 import { useProducts } from '../api/products'
 import { FilterBar } from '../components/filter-bar'
 import { FilterChips } from '../components/filter-chips'
-import { ImageDrop } from '../components/image-drop'
 import { Pager } from '../components/pager'
 import { ProductGrid } from '../components/product-grid'
-import { SearchBar } from '../components/search-bar'
 import { ViewState } from '../components/view-state'
 import { chipsFromResponse } from '../lib/filter-chips'
 import { useBrowse } from '../lib/browse-context'
@@ -23,13 +21,6 @@ export function BrowsePage() {
 
   return (
     <div className="flex flex-col gap-gutter">
-      <SearchBar text={query.text} pending={search.isPending} onTextChange={browse.setText} onSubmit={browse.submit} />
-      <ImageDrop image={query.image} onImage={browse.setImage} />
-      {browse.imageError && (
-        <p role="alert" className="text-danger">
-          {browse.imageError}
-        </p>
-      )}
       <FilterBar filters={query.filters} onChange={browse.setFilter} />
       {searching ? (
         <>

@@ -3,7 +3,7 @@ import { useSession } from '../../api/auth'
 import { uploadProduct } from '../../api/dashboard'
 import { ProductFields } from '../../components/product-fields'
 import { RunStatus } from '../../components/run-status'
-import { imageSizeProblem } from '../../lib/image-limit'
+import { imageProblem } from '../../lib/image-limit'
 import { isAdmin } from '../../lib/ownership'
 import { PRIVATE_UPLOAD_NOTICE } from '../../lib/private-notice'
 import { EMPTY_VALUES, uploadFormData, validateValues, type FormValues } from '../../lib/product-form'
@@ -19,7 +19,7 @@ export function UploadPage() {
 
   function submit(event: SyntheticEvent) {
     event.preventDefault()
-    const problem = validateValues(values) ?? (image ? imageSizeProblem(image) : 'Choose a photo')
+    const problem = validateValues(values) ?? (image ? imageProblem(image) : 'Choose a photo')
     setFormError(problem)
     if (problem || !image) {
       return

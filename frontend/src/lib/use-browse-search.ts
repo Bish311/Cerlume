@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearch } from '../api/search'
 import { EMPTY_QUERY, loadSaved, save } from './browse-storage'
-import { imageSizeProblem } from './image-limit'
+import { imageProblem } from './image-limit'
 import { isSignInRequired } from './quota'
 import type { FilterField, SearchFilters, SearchResponse } from '../api/types'
 import type { Query } from './browse-storage'
@@ -53,7 +53,7 @@ export function useBrowseSearch() {
   }
 
   function setImage(image: File | undefined) {
-    const problem = image ? imageSizeProblem(image) : null
+    const problem = image ? imageProblem(image) : null
     setImageError(problem)
     if (!problem) {
       setQuery({ ...query, image })

@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadSaved } from '../lib/browse-storage'
 import { ADMIN_SESSION, DEMO_SESSION } from '../test/fake-supabase'
+import { stubObjectUrls } from '../test/object-urls'
 import {
   KEY,
   TITLE,
@@ -12,6 +13,7 @@ import {
   submit,
   searched,
   follow,
+  go,
   emit,
   expectCleared,
   expectKept,
@@ -36,14 +38,14 @@ afterEach(() => {
 describe('BrowseProvider when the user changes', () => {
   it('clears the search on sign out and does not save it again', async () => {
     await searched(DEMO_SESSION)
-    follow('Dashboard')
+    follow('Account')
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     await screen.findByRole('heading', { name: 'Sign in' })
     expect(sessionStorage.getItem(KEY)).toBeNull()
-    follow('Cerlume')
+    await go('/')
     expectCleared()
     follow('Chat')
-    follow('Cerlume')
+    await go('/')
     expectCleared()
     fireEvent.change(searchBox(), { target: { value: 'blue lamp' } })
     expect(JSON.parse(sessionStorage.getItem(KEY) ?? 'null')).toEqual({
@@ -54,13 +56,14 @@ describe('BrowseProvider when the user changes', () => {
 
   it('clears the search and the kept image when the session expires', async () => {
     start(DEMO_SESSION)
+    stubObjectUrls()
     const file = new File(['x'], 'sofa.jpg', { type: 'image/jpeg' })
-    fireEvent.change(screen.getByLabelText(/search by image/i), { target: { files: [file] } })
+    fireEvent.change(screen.getByLabelText('Search with a photo'), { target: { files: [file] } })
     submit('grey sofa')
     await screen.findByText(TITLE)
     emit('SIGNED_OUT', null)
     expectCleared()
-    expect(screen.queryByText('sofa.jpg')).toBeNull()
+    expect(screen.queryByRole('img', { name: 'Your photo' })).toBeNull()
     const query = { text: 'grey sofa', filters: {}, cleared: [] }
     sessionStorage.setItem(KEY, JSON.stringify({ v: 2, query, submitted: { ...query, hadImage: true }, response: FOUND }))
     expect(loadSaved()?.query.image).toBeUndefined()
@@ -91,7 +94,7 @@ describe('BrowseProvider when the user changes', () => {
 describe('BrowseProvider after a rejected search', () => {
   async function signInAndGoHome() {
     emit('SIGNED_IN', DEMO_SESSION)
-    follow('Cerlume')
+    await go('/')
     await screen.findByText('No products yet')
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -113,7 +116,7 @@ describe('BrowseProvider after a rejected search', () => {
   it('shows no error when the prompt was dismissed before signing in', async () => {
     await rejected()
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
-    follow('Dashboard')
+    follow('Account')
     await signInAndGoHome()
   })
 })

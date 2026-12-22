@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
-import { Link, Outlet } from 'react-router'
+import { Outlet } from 'react-router'
 import { pingHealth } from '../api/health'
 import { BrowseProvider } from '../components/browse-provider'
+import { SiteHeader } from '../components/site-header'
 import { ThemeSelect } from '../components/theme-select'
 import { WaitlistBanner } from '../components/waitlist-banner'
 
@@ -13,23 +14,9 @@ export function RootLayout() {
   return (
     <BrowseProvider>
       <div className="flex min-h-screen flex-col">
-        <header className="border-b border-line bg-surface">
-          <div className="mx-auto flex max-w-page items-center justify-between p-gutter">
-            <Link to="/" className="font-bold tracking-tight text-2xl text-accent">
-              Cerlume
-            </Link>
-            <nav aria-label="Site" className="flex items-center gap-4">
-              <Link to="/chat" className="text-sm text-muted">
-                Chat
-              </Link>
-              <Link to="/dashboard" className="text-sm text-muted">
-                Dashboard
-              </Link>
-            </nav>
-          </div>
-        </header>
+        <SiteHeader />
         <WaitlistBanner />
-        <main className="mx-auto w-full max-w-page flex-1 p-gutter">
+        <main id="content" tabIndex={-1} className="mx-auto w-full max-w-page flex-1 scroll-mt-32.5 p-gutter **:focus-visible:scroll-mt-34 sm:scroll-mt-19.5 sm:**:focus-visible:scroll-mt-21">
           <Outlet />
         </main>
         <footer className="mx-auto flex w-full max-w-page p-gutter">

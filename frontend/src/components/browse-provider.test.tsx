@@ -12,6 +12,7 @@ import {
   searched,
   searchCount,
   follow,
+  go,
   emit,
   expectCleared,
   expectKept,
@@ -38,7 +39,7 @@ describe('BrowseProvider across pages', () => {
     await searched(null)
     follow('Chat')
     expect(screen.queryByText(TITLE)).toBeNull()
-    follow('Cerlume')
+    await go('/')
     expectKept()
     expect(searchCount()).toBe(1)
   })
@@ -59,7 +60,7 @@ describe('BrowseProvider across pages', () => {
     await waitFor(() => {
       expect(searchCount()).toBe(1)
     })
-    follow('Dashboard')
+    follow('Account')
     await late.arrive(Response.json(SIGN_IN_REQUIRED, { status: 401 }))
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()

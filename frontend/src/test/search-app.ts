@@ -15,6 +15,7 @@ export const FOUND = {
 export const SIGN_IN_REQUIRED = { error: 'sign_in_required', message: 'Sign in to continue', trace_id: 'trace-bish2' }
 
 let fetchStub: ReturnType<typeof vi.fn>
+export let router: ReturnType<typeof renderApp>
 
 function found(): Promise<Response> {
   return Promise.resolve(Response.json(FOUND))
@@ -30,7 +31,7 @@ export function start(session: unknown, answer: () => Promise<Response> = found)
     url.endsWith('/api/search') ? answer() : Promise.resolve(Response.json({ items: [], total: 0 })),
   )
   vi.stubGlobal('fetch', fetchStub)
-  renderApp('/')
+  router = renderApp('/')
 }
 
 export function deferred() {
@@ -72,6 +73,10 @@ export function searchCount(): number {
     }
   }
   return count
+}
+
+export async function go(path: string) {
+  await act(() => router.navigate(path))
 }
 
 export function follow(name: string) {

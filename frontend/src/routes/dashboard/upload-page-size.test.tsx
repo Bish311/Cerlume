@@ -11,7 +11,7 @@ vi.mock('../../lib/supabase', async () => {
   return { getSupabase: () => fakeSupabase(DEMO_SESSION) }
 })
 
-function submitWithImageOfSize(size: number) {
+function submitWithImageOfSize(size: number, type = 'image/jpeg') {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
@@ -22,7 +22,7 @@ function submitWithImageOfSize(size: number) {
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Bish1 walnut chair' } })
   fireEvent.change(screen.getByLabelText('Price (USD)'), { target: { value: '1299' } })
   fireEvent.change(screen.getByLabelText('Stock'), { target: { value: '3' } })
-  const file = new File(['x'], 'chair.jpg', { type: 'image/jpeg' })
+  const file = new File(['x'], 'chair.jpg', { type })
   Object.defineProperty(file, 'size', { value: size })
   fireEvent.change(screen.getByLabelText('Photo'), { target: { files: [file] } })
   fireEvent.click(screen.getByRole('button', { name: 'Upload' }))
@@ -44,6 +44,14 @@ describe('UploadPage image size', () => {
     vi.stubGlobal('fetch', stub)
     submitWithImageOfSize(MAX_IMAGE_BYTES + 1)
     expect(screen.getByRole('alert').textContent).toBe('Images must be 10 MB or smaller.')
+    expect(stub).not.toHaveBeenCalled()
+  })
+
+  it('blocks a file that is not an image before sending anything', () => {
+    const stub = vi.fn()
+    vi.stubGlobal('fetch', stub)
+    submitWithImageOfSize(5, 'text/plain')
+    expect(screen.getByRole('alert').textContent).toBe('Choose an image file.')
     expect(stub).not.toHaveBeenCalled()
   })
 

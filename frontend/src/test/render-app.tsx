@@ -6,9 +6,10 @@ import { APP_ROUTES } from '../routes/app-routes'
 export function renderApp(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter(APP_ROUTES, { initialEntries: [path] })
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
+  return router
 }

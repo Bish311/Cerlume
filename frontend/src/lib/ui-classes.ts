@@ -10,8 +10,8 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
 }
 
 const BUTTON_SIZES = {
-  md: 'min-h-11 px-5',
-  sm: 'min-h-9 px-3 text-sm',
+  md: 'min-h-11 px-5 py-2',
+  sm: 'min-h-9 px-3 py-1 text-sm',
 }
 
 export function buttonClass(variant: ButtonVariant, size: 'md' | 'sm' = 'md'): string {
