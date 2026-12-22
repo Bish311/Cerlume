@@ -4,5 +4,5 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  test: { environment: 'jsdom' },
+  test: { environment: 'jsdom', css: { include: [/theme\/.*\.css/] } },
 })
