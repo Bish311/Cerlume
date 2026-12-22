@@ -7,6 +7,7 @@ import {
   formatPrice,
   formatPriceInput,
   parsePriceCents,
+  shortTitle,
 } from './format'
 
 describe('formatPrice', () => {
@@ -59,5 +60,47 @@ describe('parsePriceCents', () => {
 describe('formatPriceInput', () => {
   it('writes cents as an editable decimal', () => {
     expect(formatPriceInput(129900)).toBe('1299.00')
+  })
+})
+
+describe('shortTitle', () => {
+  it.each([
+    ['BishCo Blocks, 4-Pack', 'BishCo', 'Blocks, 4-Pack'],
+    ['BishCo - Oak Desk', 'bishco', 'Oak Desk'],
+    ['BishCo: Oak Desk', 'BishCo', 'Oak Desk'],
+    ['BishCo – Oak Desk', 'BishCo', 'Oak Desk'],
+    ['House Brand - BishCo Oak Desk', 'BishCo', 'Oak Desk'],
+    ['House Brand – BishCo Oak Desk', 'BishCo', 'Oak Desk'],
+    ['BishCo (Home) Oak Desk', 'BishCo (Home)', 'Oak Desk'],
+    ['B+C. Oak Desk', 'B+C.', 'Oak Desk'],
+    ['BishCo. Lamp', 'BishCo', 'Lamp'],
+    ['BishCo® Lamp', 'BishCo', 'Lamp'],
+    ['BishCo™ Lamp', 'BishCo', 'Lamp'],
+    ['BishCo | Lamp', 'BishCo', 'Lamp'],
+    ['BishCo / Lamp', 'BishCo', 'Lamp'],
+    ['BishCo — Lamp', 'BishCo', 'Lamp'],
+    ['BishCo .5 L Bottle', 'BishCo', '.5 L Bottle'],
+  ])('shortens %s for brand %s', (title, brand, short) => {
+    expect(shortTitle(title, brand)).toBe(short)
+  })
+
+  it.each([
+    ['BishCo Oak Desk', null],
+    ['BishCo Oak Desk', ''],
+    ['BishCo Oak Desk', 'Bishwayan2 Works'],
+    ['BishCo', 'BishCo'],
+    ['BishCo - ', 'BishCo'],
+    ['BishCores Lamp', 'BishCo'],
+    ['MyBishCo Lamp', 'BishCo'],
+    ["BishCo's Oak Desk", 'BishCo'],
+    ['Set of 2 BishCo Lamps', 'BishCo'],
+    ['BxC Oak Desk', 'B.C'],
+    ['BishCo-Lite Lamp', 'BishCo'],
+    ['BishCo.com Lamp', 'BishCo'],
+    ['BishCo_X Lamp', 'BishCo'],
+    ['BishCo\u0301 Lamp', 'BishCo'],
+    ['BishCo-Oak Desk', 'BishCo'],
+  ])('keeps %s for brand %s', (title, brand) => {
+    expect(shortTitle(title, brand)).toBe(title)
   })
 })

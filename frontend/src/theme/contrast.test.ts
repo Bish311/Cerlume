@@ -30,6 +30,8 @@ for (const [, name = '', lightValue = '', darkValue = ''] of css.matchAll(PAIR))
   dark.set(name, darkValue)
 }
 
+const TILE_INK = /--color-tile-ink:\s*(#[0-9a-f]{6});/.exec(css)?.[1] ?? ''
+
 describe('contrastRatio', () => {
   it('gives 21 for black on white', () => {
     expect(contrastRatio('#000000', '#ffffff')).toBe(21)
@@ -42,6 +44,10 @@ describe.each([
 ])('$theme palette', ({ colors }) => {
   it('defines every colour token', () => {
     expect([...colors.keys()].sort()).toEqual(TOKENS)
+  })
+
+  it('keeps text on a photo tile readable', () => {
+    expect(contrastRatio(TILE_INK, colors.get('tile') ?? '')).toBeGreaterThanOrEqual(4.5)
   })
 
   it.each(RULES)('keeps $fronts readable at $minimum to 1 on $backs', ({ minimum, fronts, backs }) => {

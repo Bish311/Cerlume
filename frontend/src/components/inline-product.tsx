@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { useProduct } from '../api/products'
-import { formatPrice } from '../lib/format'
+import { formatPrice, shortTitle } from '../lib/format'
+import { ProductPhoto } from './product-photo'
 
 export function InlineProduct({ id }: { id: string }) {
   const { data, isPending, isError } = useProduct(id)
@@ -15,13 +16,18 @@ export function InlineProduct({ id }: { id: string }) {
       to={`/p/${data.id}`}
       target="_blank"
       rel="noopener noreferrer"
-      className="my-2 flex max-w-sm items-center gap-3 rounded-card border border-line bg-surface p-2"
+      className="group relative my-2 flex max-w-sm items-center gap-3 rounded-card bg-surface p-2"
     >
-      <img src={data.image_url} alt={data.title} className="size-16 rounded-card object-cover" />
-      <span className="flex flex-col">
-        <span className="font-bold tracking-tight">{data.title}</span>
-        <span className="font-semibold text-accent">{formatPrice(data.price_cents)}</span>
+      <div className="w-16 shrink-0">
+        <ProductPhoto src={data.image_url} alt={data.title} />
+      </div>
+      <span className="flex min-w-0 flex-col">
+        <span aria-hidden="true" className="line-clamp-2 break-words text-sm font-medium group-hover:underline">
+          {shortTitle(data.title, data.brand)}
+        </span>
+        <span className="font-bold">{formatPrice(data.price_cents)}</span>
       </span>
+      <span className="sr-only">(opens in new tab)</span>
     </Link>
   )
 }

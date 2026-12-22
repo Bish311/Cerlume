@@ -29,6 +29,7 @@
   --color-surface: var(--surface);
   --color-raised: var(--surface-raised);
   --color-tile: var(--tile);
+  --color-tile-ink: #1d2a22;
   --color-line: var(--line);
   --color-fg: var(--fg);
   --color-muted: var(--muted);
