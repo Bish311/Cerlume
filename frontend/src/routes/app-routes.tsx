@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router'
 import { AnalyticsPage } from './dashboard/analytics-page'
 import { BrowsePage } from './browse-page'
 import { ChatPage } from './chat-page'
+import { AllProductsPage, DepartmentPage } from './department-page'
 import { DashboardLayout } from './dashboard/dashboard-layout'
 import { EditPage } from './dashboard/edit-page'
 import { ProductsPage as DashboardProductsPage } from './dashboard/products-page'
@@ -18,6 +19,8 @@ export const APP_ROUTES: RouteObject[] = [
     element: <RootLayout />,
     children: [
       { path: '/', element: <BrowsePage /> },
+      { path: '/d/:slug', element: <DepartmentPage /> },
+      { path: '/all', element: <AllProductsPage /> },
       { path: '/p/:id', element: <ProductPage /> },
       { path: '/chat', element: <ChatPage /> },
       { path: '/login', element: <LoginPage /> },

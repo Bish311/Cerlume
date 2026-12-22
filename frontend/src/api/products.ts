@@ -2,9 +2,13 @@ import { useQuery } from '@tanstack/react-query'
 import { optionalToken, requireToken } from './auth'
 import { apiFetch } from './client'
 import { isProduct, isProductPage } from './guards'
+import type { DepartmentSlug } from './types'
 
-export async function fetchProducts(limit: number, offset: number) {
+export async function fetchProducts(limit: number, offset: number, department?: DepartmentSlug) {
   const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
+  if (department) {
+    params.set('department', department)
+  }
   return apiFetch(`/api/products?${params.toString()}`, {}, isProductPage, await optionalToken())
 }
 
@@ -17,10 +21,10 @@ export async function fetchProduct(id: string) {
   return apiFetch(`/api/products/${encodeURIComponent(id)}`, {}, isProduct, await optionalToken())
 }
 
-export function useProducts(limit: number, offset: number) {
+export function useProducts(limit: number, offset: number, department?: DepartmentSlug) {
   return useQuery({
-    queryKey: ['products', limit, offset],
-    queryFn: () => fetchProducts(limit, offset),
+    queryKey: ['products', limit, offset, department],
+    queryFn: () => fetchProducts(limit, offset, department),
   })
 }
 

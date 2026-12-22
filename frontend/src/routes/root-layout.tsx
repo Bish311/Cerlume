@@ -1,10 +1,14 @@
 import { useEffect } from 'react'
-import { Outlet } from 'react-router'
+import { Link, Outlet, ScrollRestoration, type Location } from 'react-router'
 import { pingHealth } from '../api/health'
 import { BrowseProvider } from '../components/browse-provider'
 import { SiteHeader } from '../components/site-header'
 import { ThemeSelect } from '../components/theme-select'
 import { WaitlistBanner } from '../components/waitlist-banner'
+
+function scrollKey(location: Location) {
+  return location.key === 'default' ? `${location.pathname}${location.search}${location.hash}` : location.key
+}
 
 export function RootLayout() {
   useEffect(() => {
@@ -19,9 +23,13 @@ export function RootLayout() {
         <main id="content" tabIndex={-1} className="mx-auto w-full max-w-page flex-1 scroll-mt-32.5 p-gutter **:focus-visible:scroll-mt-34 sm:scroll-mt-19.5 sm:**:focus-visible:scroll-mt-21">
           <Outlet />
         </main>
-        <footer className="mx-auto flex w-full max-w-page p-gutter">
+        <footer className="mx-auto flex w-full max-w-page flex-wrap items-center justify-between gap-4 p-gutter">
           <ThemeSelect />
+          <Link to="/all" className="inline-flex min-h-11 items-center text-accent">
+            See all products
+          </Link>
         </footer>
+        <ScrollRestoration getKey={scrollKey} />
       </div>
     </BrowseProvider>
   )

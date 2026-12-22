@@ -1,4 +1,13 @@
-import type { AnalyticsSummary, Product, ProductPage, SearchHit, SearchResponse, WaitlistEntry } from './types'
+import type {
+  AnalyticsSummary,
+  DepartmentList,
+  DepartmentShelf,
+  Product,
+  ProductPage,
+  SearchHit,
+  SearchResponse,
+  WaitlistEntry,
+} from './types'
 
 type Guard<T> = (value: unknown) => value is T
 
@@ -43,6 +52,20 @@ export function isProduct(value: unknown): value is Product {
 
 export function isProductPage(value: unknown): value is ProductPage {
   return isRecord(value) && typeof value.total === 'number' && isArrayOf(value.items, isProduct)
+}
+
+function isDepartmentShelf(value: unknown): value is DepartmentShelf {
+  return (
+    isRecord(value) &&
+    typeof value.slug === 'string' &&
+    typeof value.name === 'string' &&
+    isProduct(value.cover) &&
+    isArrayOf(value.items, isProduct)
+  )
+}
+
+export function isDepartmentList(value: unknown): value is DepartmentList {
+  return isRecord(value) && isArrayOf(value.departments, isDepartmentShelf)
 }
 
 function isSearchHit(value: unknown): value is SearchHit {
