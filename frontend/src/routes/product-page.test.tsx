@@ -60,7 +60,34 @@ describe('ProductPage', () => {
     expect(screen.getByText('$1,299.00')).toBeTruthy()
     expect(screen.getByText('armchair')).toBeTruthy()
     expect(screen.getByText('A low chair with a curved back.')).toBeTruthy()
-    expect(screen.getByRole('link', { name: /back/i }).getAttribute('href')).toBe('/')
+  })
+
+  it('shows the photo in the product tile without lazy loading, under the full title', async () => {
+    const title = 'Bishwayan2 Works walnut lounge chair with a curved back and tapered legs'
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ ...PRODUCT, title })))
+    renderPage()
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe(title)
+    const photo = screen.getByRole('img', { name: title })
+    expect(photo.getAttribute('loading')).toBe('eager')
+    expect(photo.parentElement?.className).toContain('bg-tile')
+  })
+
+  it('leaves out attributes whose value is other', async () => {
+    const product = { ...PRODUCT, colour: 'other', material: 'other' }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(product)))
+    renderPage()
+    expect(await screen.findByText('armchair')).toBeTruthy()
+    expect(screen.queryByText('other')).toBeNull()
+    expect(screen.queryByText('Colour')).toBeNull()
+    expect(screen.queryByText('Material')).toBeNull()
+    expect(screen.getByText('3 in stock')).toBeTruthy()
+  })
+
+  it('links back to browsing', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(PRODUCT)))
+    renderPage()
+    const link = await screen.findByRole('link', { name: 'Back to browsing' })
+    expect(link.getAttribute('href')).toBe('/')
   })
 
   it('shows Product not found for a 404', async () => {
