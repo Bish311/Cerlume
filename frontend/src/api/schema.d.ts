@@ -589,6 +589,7 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 mine?: boolean;
+                department?: ("furniture" | "decor" | "kitchen" | "shoes" | "bags" | "electronics" | "stationery" | "toys" | "outdoors") | null;
             };
             header?: never;
             path?: never;

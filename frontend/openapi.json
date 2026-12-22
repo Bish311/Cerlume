@@ -1033,6 +1033,33 @@
               "title": "Mine",
               "type": "boolean"
             }
+          },
+          {
+            "in": "query",
+            "name": "department",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "furniture",
+                    "decor",
+                    "kitchen",
+                    "shoes",
+                    "bags",
+                    "electronics",
+                    "stationery",
+                    "toys",
+                    "outdoors"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Department"
+            }
           }
         ],
         "responses": {
