@@ -50,4 +50,22 @@ describe('ChatMessage', () => {
     renderMessage('user', `[[product:${ID}]]`)
     expect(screen.getByText(`[[product:${ID}]]`)).toBeTruthy()
   })
+
+  it('sets a user message on the raised surface', () => {
+    renderMessage('user', 'hello')
+    expect(screen.getByText('hello').className).toContain('bg-raised')
+  })
+
+  it('shows an assistant answer as plain text with no box', () => {
+    renderMessage('assistant', 'Sure.')
+    const answer = screen.getByText('Sure.').parentElement
+    expect(answer?.className).not.toMatch(/\b(bg|border|rounded|p|px|py)\b/)
+  })
+
+  it('lets a long word wrap in both kinds of message', () => {
+    renderMessage('user', 'mine')
+    renderMessage('assistant', 'theirs')
+    expect(screen.getByText('mine').className).toContain('wrap-anywhere')
+    expect(screen.getByText('theirs').parentElement?.className).toContain('wrap-anywhere')
+  })
 })
