@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import type { Product } from '../api/types'
 import { formatPrice, shortTitle } from '../lib/format'
+import { CARD_CLASS } from '../lib/ui-classes'
 import { ProductPhoto } from './product-photo'
 
 export function ProductCard({ product }: { product: Product }) {
@@ -9,7 +10,7 @@ export function ProductCard({ product }: { product: Product }) {
       to={`/p/${product.id}`}
       target="_blank"
       rel="noopener noreferrer"
-      className="group relative flex flex-col gap-1"
+      className={`group relative ${CARD_CLASS}`}
     >
       <ProductPhoto src={product.image_url} alt={product.title} />
       <p aria-hidden="true" className="mt-2 line-clamp-2 min-h-10 break-words text-sm font-medium group-hover:underline">

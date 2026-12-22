@@ -122,6 +122,12 @@ describe('home page', () => {
     expect(screen.queryByText(TITLE)).toBeNull()
   })
 
+  it('shows placeholders until the departments arrive', () => {
+    stubApi(() => new Promise<Response>(() => undefined))
+    renderApp('/')
+    expect(screen.getByRole('status').textContent).toBe('Loading products')
+  })
+
   it('says so when there are no products', async () => {
     answer([])
     renderApp('/')

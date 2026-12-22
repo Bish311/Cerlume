@@ -1,3 +1,5 @@
+import { TILE_CLASS } from '../lib/ui-classes'
+
 interface ProductPhotoProps {
   src: string
   alt: string
@@ -6,7 +8,7 @@ interface ProductPhotoProps {
 
 export function ProductPhoto({ src, alt, loading = 'lazy' }: ProductPhotoProps) {
   return (
-    <div className="aspect-square w-full overflow-hidden rounded-card bg-tile p-[8%]">
+    <div className={`${TILE_CLASS} overflow-hidden p-[8%]`}>
       <img src={src} alt={alt} loading={loading} className="size-full object-contain text-tile-ink mix-blend-multiply" />
     </div>
   )

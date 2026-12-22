@@ -67,14 +67,15 @@ describe('department page', () => {
     expect(lastParams().offset).toBe('0')
   })
 
-  it('shows the backend error for a page past the offset limit', async () => {
-    renderApp('/d/shoes?page=99999999999')
-    expect((await screen.findByRole('alert')).textContent).toContain('Offset is too large')
-  })
-
-  it('says so when the page is past the last product', async () => {
-    renderApp('/d/shoes?page=50')
+  it.each([
+    ['/d/shoes?page=50', '/d/shoes'],
+    ['/d/shoes?page=99999999999', '/d/shoes'],
+    ['/all?page=50', '/all'],
+  ])('offers the first page when %s has no products', async (path, first) => {
+    renderApp(path)
     expect(await screen.findByText('No products on this page')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Go to the first page' }).getAttribute('href')).toBe(first)
   })
 
   it('does not reuse the products of another department', async () => {
@@ -95,7 +96,7 @@ describe('department page', () => {
   it('shows loading and requests no products until the departments arrive', () => {
     stubApi(() => new Promise<Response>(() => undefined))
     renderApp('/d/shoes')
-    expect(screen.getByRole('status').textContent).toBe('Loading...')
+    expect(screen.getByRole('status').textContent).toBe('Loading products')
     expect(requested('/api/products')).toHaveLength(0)
   })
 

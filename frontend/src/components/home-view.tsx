@@ -1,6 +1,8 @@
 import { useDepartments } from '../api/departments'
+import { SECTIONS_CLASS } from '../lib/ui-classes'
 import { DepartmentTiles } from './department-tiles'
 import { ProductShelf } from './product-shelf'
+import { HomeSkeleton } from './skeletons'
 import { ViewState } from './view-state'
 
 export function HomeView() {
@@ -14,9 +16,10 @@ export function HomeView() {
         empty="No products yet"
         emptyStatuses={[]}
         isEmpty={(list) => list.departments.length === 0}
+        loading={<HomeSkeleton />}
       >
         {(list) => (
-          <div className="flex flex-col gap-section">
+          <div className={SECTIONS_CLASS}>
             <DepartmentTiles departments={list.departments} />
             {list.departments.map((department) => (
               <ProductShelf key={department.slug} department={department} />

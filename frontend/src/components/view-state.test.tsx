@@ -7,9 +7,11 @@ afterEach(cleanup)
 
 const base = { isPending: false, isError: false, error: null, data: undefined }
 
-function show(query: Parameters<typeof ViewState<string[]>>[0]['query']) {
+type Props = Parameters<typeof ViewState<string[]>>[0]
+
+function show(query: Props['query'], extra: Pick<Props, 'loading' | 'emptyHint'> = {}) {
   render(
-    <ViewState query={query} empty="Nothing here" isEmpty={(rows) => rows.length === 0}>
+    <ViewState query={query} empty="Nothing here" {...extra} isEmpty={(rows) => rows.length === 0}>
       {(rows) => <p>{rows.join(',')}</p>}
     </ViewState>,
   )
@@ -21,10 +23,16 @@ describe('ViewState', () => {
     expect(screen.getByRole('status').textContent).toBe('Loading...')
   })
 
+  it('shows the given placeholder instead while pending', () => {
+    show({ ...base, isPending: true }, { loading: <p>Bish1 placeholder</p> })
+    expect(screen.getByText('Bish1 placeholder')).toBeTruthy()
+    expect(screen.queryByText('Loading...')).toBeNull()
+  })
+
   it('shows the message and trace id on error', () => {
     show({ ...base, isError: true, error: new ApiError(500, 'internal_error', 'boom', 'trace-bish1') })
     expect(screen.getByRole('alert').textContent).toContain('boom')
-    expect(screen.getByRole('alert').textContent).toContain('trace-bish1')
+    expect(screen.getByRole('alert').textContent).toContain('Trace id: trace-bish1')
   })
 
   it('shows the empty state for a 404', () => {
@@ -35,6 +43,14 @@ describe('ViewState', () => {
   it('shows the empty state for empty data', () => {
     show({ ...base, data: [] })
     expect(screen.getByText('Nothing here')).toBeTruthy()
+  })
+
+  it('shows the hint below the empty text only when given', () => {
+    show({ ...base, data: [] })
+    expect(screen.getByText('Nothing here').nextElementSibling).toBeNull()
+    cleanup()
+    show({ ...base, data: [] }, { emptyHint: 'Try fewer words.' })
+    expect(screen.getByText('Nothing here').nextElementSibling?.textContent).toBe('Try fewer words.')
   })
 
   it('renders the data', () => {

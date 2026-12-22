@@ -82,5 +82,5 @@ export function useBrowseSearch() {
     drop()
   }
 
-  return { search: { ...search, data: response, isIdle: search.isIdle && !response }, readout, query, imageError, signInNeeded: isSignInRequired(search.error) && search.error !== dismissed, closeSignIn, setText, submit, setImage, setFilter, removeChip, reset }
+  return { search: { ...search, data: response, isIdle: search.isIdle && !response }, readout, query, submitted, imageError, signInNeeded: isSignInRequired(search.error) && search.error !== dismissed, closeSignIn, setText, submit, setImage, setFilter, removeChip, reset }
 }
