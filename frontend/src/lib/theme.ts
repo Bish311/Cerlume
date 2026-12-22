@@ -1,31 +1,38 @@
-export const THEME_KEY = 'cerlume-theme'
-const DEFAULT_THEME: Theme = 'dark'
+export const THEME_KEY = 'cerlume-theme-choice'
 
-export type Theme = 'dark' | 'light'
+export type ThemeChoice = 'system' | 'light' | 'dark'
 
-function isTheme(value: string | null): value is Theme {
-  return value === 'dark' || value === 'light'
+export function isThemeChoice(value: string | null): value is ThemeChoice {
+  return value === 'system' || value === 'light' || value === 'dark'
 }
 
-export function readTheme(): Theme {
+export function readTheme(): ThemeChoice {
   try {
     const stored = localStorage.getItem(THEME_KEY)
-    return isTheme(stored) ? stored : DEFAULT_THEME
+    return isThemeChoice(stored) ? stored : 'system'
   } catch (error) {
     if (error instanceof DOMException) {
-      return DEFAULT_THEME
+      return 'system'
     }
     throw error
   }
 }
 
-export function applyTheme(theme: Theme): void {
+export function showTheme(choice: ThemeChoice): void {
+  if (choice === 'system') {
+    delete document.documentElement.dataset.theme
+    return
+  }
+  document.documentElement.dataset.theme = choice
+}
+
+export function saveTheme(choice: ThemeChoice): void {
   try {
-    localStorage.setItem(THEME_KEY, theme)
+    localStorage.setItem(THEME_KEY, choice)
   } catch (error) {
     if (!(error instanceof DOMException)) {
       throw error
     }
   }
-  document.documentElement.dataset.theme = theme
+  showTheme(choice)
 }

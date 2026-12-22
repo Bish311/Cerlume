@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, RouterProvider } from 'react-router'
 import './index.css'
 import { queryClient } from './api/query-client'
-import { applyTheme, readTheme } from './lib/theme'
+import { readTheme, showTheme } from './lib/theme'
 import { AnalyticsPage } from './routes/dashboard/analytics-page'
 import { BrowsePage } from './routes/browse-page'
 import { ChatPage } from './routes/chat-page'
@@ -51,7 +51,7 @@ const router = createBrowserRouter([
     ],
   },
 ])
-applyTheme(readTheme())
+showTheme(readTheme())
 const root = document.getElementById('root')
 
 if (root) {

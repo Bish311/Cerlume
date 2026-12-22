@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Link, Outlet } from 'react-router'
 import { pingHealth } from '../api/health'
-import { ThemeToggle } from '../components/theme-toggle'
+import { ThemeSelect } from '../components/theme-select'
 import { WaitlistBanner } from '../components/waitlist-banner'
 
 export function RootLayout() {
@@ -10,7 +10,7 @@ export function RootLayout() {
   }, [])
 
   return (
-    <div className="min-h-screen">
+    <div className="flex min-h-screen flex-col">
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-page items-center justify-between p-gutter">
           <Link to="/" className="font-display text-2xl text-accent">
@@ -23,14 +23,16 @@ export function RootLayout() {
             <Link to="/dashboard" className="text-sm text-muted">
               Dashboard
             </Link>
-            <ThemeToggle />
           </nav>
         </div>
       </header>
       <WaitlistBanner />
-      <main className="mx-auto max-w-page p-gutter">
+      <main className="mx-auto w-full max-w-page flex-1 p-gutter">
         <Outlet />
       </main>
+      <footer className="mx-auto flex w-full max-w-page p-gutter">
+        <ThemeSelect />
+      </footer>
     </div>
   )
 }
