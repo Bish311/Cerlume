@@ -1,4 +1,5 @@
 import type { FormValues } from '../lib/product-form'
+import { FIELD_CLASS } from '../lib/ui-classes'
 
 interface ProductFieldsProps {
   values: FormValues
@@ -15,13 +16,12 @@ interface FieldProps {
   hint?: string
 }
 
-const INPUT_CLASS = 'w-full rounded-card border border-line bg-surface px-3 py-2 text-fg'
 const BRAND_HINT_ID = 'brand-hint'
 
 function Field({ label, field, props, multiline = false, inputMode, hint }: FieldProps) {
   const shared = {
     value: props.values[field],
-    className: INPUT_CLASS,
+    className: FIELD_CLASS,
     onChange: (event: { target: { value: string } }) => {
       props.onChange(field, event.target.value)
     },

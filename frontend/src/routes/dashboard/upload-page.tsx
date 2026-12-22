@@ -7,6 +7,7 @@ import { imageSizeProblem } from '../../lib/image-limit'
 import { isAdmin } from '../../lib/ownership'
 import { PRIVATE_UPLOAD_NOTICE } from '../../lib/private-notice'
 import { EMPTY_VALUES, uploadFormData, validateValues, type FormValues } from '../../lib/product-form'
+import { buttonClass } from '../../lib/ui-classes'
 import { useIngestRun } from '../../lib/use-ingest-run'
 
 export function UploadPage() {
@@ -58,7 +59,7 @@ export function UploadPage() {
         <button
           type="submit"
           disabled={run.pending}
-          className="rounded-card bg-accent px-5 py-2 font-semibold text-accent-ink disabled:opacity-60"
+          className={buttonClass('primary')}
         >
           Upload
         </button>

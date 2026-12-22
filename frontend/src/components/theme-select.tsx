@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { isThemeChoice, readTheme, saveTheme } from '../lib/theme'
+import { FIELD_CLASS } from '../lib/ui-classes'
 
 export function ThemeSelect() {
   const [choice, setChoice] = useState(readTheme)
@@ -15,7 +16,7 @@ export function ThemeSelect() {
             setChoice(picked)
           }
         }}
-        className="rounded-card border border-line bg-surface px-2 py-1 text-fg"
+        className={FIELD_CLASS}
       >
         <option value="system">System</option>
         <option value="light">Light</option>

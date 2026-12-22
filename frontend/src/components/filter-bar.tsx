@@ -1,4 +1,5 @@
 import type { SearchFilters } from '../api/types'
+import { FIELD_CLASS } from '../lib/ui-classes'
 import { VOCAB, VOCAB_FIELDS, type VocabField } from '../lib/vocab'
 
 interface FilterBarProps {
@@ -17,7 +18,7 @@ export function FilterBar({ filters, onChange }: FilterBarProps) {
             onChange={(event) => {
               onChange(field, event.target.value)
             }}
-            className="rounded-card border border-line bg-surface px-2 py-1 text-fg"
+            className={FIELD_CLASS}
           >
             <option value="">Any</option>
             {VOCAB[field].map((option) => (

@@ -1,6 +1,7 @@
 import { useApproveUser, useWaitlist } from '../../api/waitlist'
 import { ViewState } from '../../components/view-state'
 import { formatDate } from '../../lib/format'
+import { buttonClass } from '../../lib/ui-classes'
 
 const NO_EMAIL = '(no email)'
 
@@ -42,7 +43,7 @@ export function WaitlistPage() {
                       onClick={() => {
                         approve.mutate(entry)
                       }}
-                      className="rounded-chip border border-line px-3 py-1 text-sm"
+                      className={buttonClass('secondary', 'sm')}
                     >
                       Approve
                     </button>

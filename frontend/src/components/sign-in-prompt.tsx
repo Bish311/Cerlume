@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router'
 import { loginPath } from '../lib/redirect'
+import { buttonClass } from '../lib/ui-classes'
 
 interface SignInPromptProps {
   message: string
@@ -66,7 +67,7 @@ export function SignInPrompt({ message, onClose }: SignInPromptProps) {
           <Link
             ref={signIn}
             to={loginPath(location.pathname, location.search)}
-            className="rounded-card bg-accent px-5 py-2 font-semibold text-accent-ink"
+            className={buttonClass('primary')}
           >
             Sign in
           </Link>
@@ -74,7 +75,7 @@ export function SignInPrompt({ message, onClose }: SignInPromptProps) {
             ref={dismiss}
             type="button"
             onClick={onClose}
-            className="rounded-card border border-line px-5 py-2 text-muted"
+            className={buttonClass('secondary')}
           >
             Not now
           </button>

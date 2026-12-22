@@ -9,6 +9,7 @@ import { RunStatus } from '../../components/run-status'
 import { ViewState } from '../../components/view-state'
 import { buildPatch, validateValues, valuesFromProduct, type FormValues } from '../../lib/product-form'
 import { canModify } from '../../lib/ownership'
+import { buttonClass } from '../../lib/ui-classes'
 import { useIngestRun } from '../../lib/use-ingest-run'
 
 const NOTHING_CHANGED = 'Nothing changed'
@@ -48,7 +49,7 @@ function EditForm({ product }: { product: Product }) {
         <button
           type="submit"
           disabled={run.pending}
-          className="rounded-card bg-accent px-5 py-2 font-semibold text-accent-ink disabled:opacity-60"
+          className={buttonClass('primary')}
         >
           Save changes
         </button>

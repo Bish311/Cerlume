@@ -8,9 +8,9 @@ import { ViewState } from '../../components/view-state'
 import { formatPrice } from '../../lib/format'
 import { canModify, hasOwnPrivateProduct } from '../../lib/ownership'
 import { PRIVATE_UPLOAD_NOTICE } from '../../lib/private-notice'
+import { buttonClass } from '../../lib/ui-classes'
 
 const PAGE_SIZE = 20
-const ACTION_CLASS = 'rounded-chip border border-line px-3 py-1 text-sm'
 
 export function ProductsPage() {
   const [offset, setOffset] = useState(0)
@@ -59,7 +59,7 @@ export function ProductsPage() {
                         <Link
                           to={`/dashboard/edit/${product.id}`}
                           aria-label={`Edit ${product.title}`}
-                          className={ACTION_CLASS}
+                          className={buttonClass('secondary', 'sm')}
                         >
                           Edit
                         </Link>
@@ -71,7 +71,7 @@ export function ProductsPage() {
                               remove.mutate(product.id)
                               setConfirming(null)
                             }}
-                            className={`${ACTION_CLASS} text-danger`}
+                            className={buttonClass('danger', 'sm')}
                           >
                             Confirm delete
                           </button>
@@ -83,7 +83,7 @@ export function ProductsPage() {
                             onClick={() => {
                               setConfirming(product.id)
                             }}
-                            className={ACTION_CLASS}
+                            className={buttonClass('danger', 'sm')}
                           >
                             Delete
                           </button>

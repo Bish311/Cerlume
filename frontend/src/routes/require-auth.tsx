@@ -3,6 +3,7 @@ import { useSession } from '../api/auth'
 import { LoadingStatus } from '../components/loading-status'
 import { loginPath } from '../lib/redirect'
 import { hasRole } from '../lib/ownership'
+import { buttonClass } from '../lib/ui-classes'
 import { useRoleRefresh } from '../lib/use-role-refresh'
 
 export function RequireAuth() {
@@ -22,7 +23,7 @@ export function RequireAuth() {
         <button
           type="button"
           onClick={role.retry}
-          className="rounded-chip border border-line px-3 py-1 text-sm text-muted"
+          className={buttonClass('secondary', 'sm')}
         >
           Retry
         </button>

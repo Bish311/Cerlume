@@ -1,9 +1,10 @@
 import { NavLink, Outlet } from 'react-router'
 import { useSession, useSignOut } from '../../api/auth'
 import { hasRole, isAdmin } from '../../lib/ownership'
+import { buttonClass } from '../../lib/ui-classes'
 
 const LINK_CLASS = ({ isActive }: { isActive: boolean }) =>
-  `rounded-chip border px-3 py-1 text-sm ${isActive ? 'border-accent text-accent' : 'border-line text-muted'}`
+  isActive ? `${buttonClass('quiet', 'sm')} border border-accent` : buttonClass('secondary', 'sm')
 
 export function DashboardLayout() {
   const signOut = useSignOut()
@@ -34,7 +35,7 @@ export function DashboardLayout() {
           onClick={() => {
             signOut.mutate()
           }}
-          className="ml-auto rounded-chip border border-line px-3 py-1 text-sm text-muted"
+          className={`ml-auto ${buttonClass('secondary', 'sm')}`}
         >
           Sign out
         </button>

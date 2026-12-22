@@ -10,6 +10,7 @@ import { ViewState } from '../components/view-state'
 import { chipsFromResponse } from '../lib/filter-chips'
 import { SEARCH_SIGN_IN_TEXT } from '../lib/quota'
 import { productsOf } from '../lib/search-products'
+import { buttonClass } from '../lib/ui-classes'
 import { useBrowseSearch } from '../lib/use-browse-search'
 
 const PAGE_SIZE = 24
@@ -40,7 +41,7 @@ export function BrowsePage() {
               onRemove={browse.removeChip}
             />
           )}
-          <button type="button" onClick={browse.reset} className="self-start text-sm text-accent">
+          <button type="button" onClick={browse.reset} className={`self-start ${buttonClass('quiet', 'sm')}`}>
             Back to all products
           </button>
           {!browse.signInNeeded && (

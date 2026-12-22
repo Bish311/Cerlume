@@ -1,5 +1,6 @@
 import { useState, type SyntheticEvent } from 'react'
 import { useVerifyCode } from '../api/auth'
+import { buttonClass } from '../lib/ui-classes'
 import { TextField } from './text-field'
 
 interface CodeFormProps {
@@ -40,11 +41,11 @@ export function CodeForm({ email, onVerified, onBack }: CodeFormProps) {
       <button
         type="submit"
         disabled={verify.isPending}
-        className="rounded-card bg-accent px-5 py-2 font-semibold text-accent-ink disabled:opacity-60"
+        className={buttonClass('primary')}
       >
         Sign in
       </button>
-      <button type="button" onClick={onBack} className="self-start text-sm text-accent">
+      <button type="button" onClick={onBack} className={`self-start ${buttonClass('quiet', 'sm')}`}>
         Use a different email
       </button>
     </form>
