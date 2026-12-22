@@ -1,10 +1,13 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAX_IMAGE_BYTES } from '../lib/image-limit'
 import { makeProduct } from '../test/product-fixture'
-import { BrowsePage } from './browse-page'
+import { renderApp } from '../test/render-app'
+
+vi.mock('../lib/supabase', async () => {
+  const { fakeSupabase } = await import('../test/fake-supabase')
+  return { getSupabase: () => fakeSupabase(null) }
+})
 
 function stubApi(searchResponse: Response) {
   vi.stubGlobal(
@@ -16,13 +19,7 @@ function stubApi(searchResponse: Response) {
 }
 
 function search(text: string) {
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter>
-        <BrowsePage />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
+  renderApp('/')
   fireEvent.change(screen.getByLabelText('Search products'), { target: { value: text } })
   fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 }
@@ -76,21 +73,14 @@ describe('BrowsePage restore', () => {
     sessionStorage.setItem(
       'cerlume.browse',
       JSON.stringify({
-        v: 1,
+        v: 2,
         query: { text: 'grey sofa', filters: {}, cleared: [] },
         submitted: { text: 'grey sofa', filters: {}, cleared: [] },
         response: { hits: [hit], parsed: { colour: 'grey' }, relaxed: [], trace_id: 't1' },
-        offset: 0,
       }),
     )
     stubApi(Response.json({ hits: [], parsed: {}, relaxed: [], trace_id: 't2' }))
-    render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MemoryRouter>
-          <BrowsePage />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
+    renderApp('/')
     expect(screen.getByDisplayValue('grey sofa')).toBeTruthy()
     expect(screen.getByText('Bish1 restored sofa')).toBeTruthy()
     expect(screen.getByRole('group', { name: 'Applied filters' })).toBeTruthy()
@@ -102,13 +92,7 @@ describe('BrowsePage restore', () => {
 describe('BrowsePage image size', () => {
   function chooseImage(size: number) {
     stubApi(Response.json({ hits: [], parsed: {}, relaxed: [], trace_id: 't1' }))
-    render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MemoryRouter>
-          <BrowsePage />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
+    renderApp('/')
     const file = new File(['x'], 'sofa.jpg', { type: 'image/jpeg' })
     Object.defineProperty(file, 'size', { value: size })
     fireEvent.change(screen.getByLabelText(/search by image/i), { target: { files: [file] } })

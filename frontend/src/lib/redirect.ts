@@ -1,5 +1,5 @@
 const DEFAULT_NEXT = '/dashboard'
-const LOGIN_PATH = '/login'
+export const LOGIN_PATH = '/login'
 const WHITESPACE = /\s/
 const LAST_CONTROL_CODE = 0x1f
 const DELETE_CODE = 0x7f

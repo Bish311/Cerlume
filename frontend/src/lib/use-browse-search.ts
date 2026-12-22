@@ -11,23 +11,20 @@ const IMAGE_LOST_HINT = 'Add the image again to apply filters'
 
 export function useBrowseSearch() {
   const [saved] = useState(loadSaved)
-  const [signInNeeded, setSignInNeeded] = useState(false)
-  const search = useSearch((error) => {
-    setSignInNeeded(isSignInRequired(error))
-  })
+  const [dismissed, setDismissed] = useState<Error | null>(null)
+  const search = useSearch()
   const [imageError, setImageError] = useState<string | null>(null)
   const [query, setQuery] = useState<Query>(saved?.query ?? EMPTY_QUERY)
   const [submitted, setSubmitted] = useState<Query | undefined>(saved?.submitted)
   const [restored, setRestored] = useState<SearchResponse | undefined>(saved?.response)
-  const [offset, setOffset] = useState(saved?.offset ?? 0)
   const response = search.data ?? restored
 
   useEffect(() => {
-    save({ query, submitted, response, offset })
-  }, [query, submitted, response, offset])
+    save({ query, submitted, response })
+  }, [query, submitted, response])
 
   function closeSignIn() {
-    setSignInNeeded(false)
+    setDismissed(search.error)
   }
 
   function send(next: Query) {
@@ -99,5 +96,5 @@ export function useBrowseSearch() {
     search.reset()
   }
 
-  return { search: { ...search, data: response, isIdle: search.isIdle && !restored }, offset, setOffset, query, imageError, signInNeeded, closeSignIn, setText, submit, setImage, setFilter, removeChip, reset }
+  return { search: { ...search, data: response, isIdle: search.isIdle && !restored }, query, imageError, signInNeeded: isSignInRequired(search.error) && search.error !== dismissed, closeSignIn, setText, submit, setImage, setFilter, removeChip, reset }
 }

@@ -33,11 +33,10 @@ describe('useBrowseSearch restored without its image', () => {
     sessionStorage.setItem(
       KEY,
       JSON.stringify({
-        v: 1,
+        v: 2,
         query: { text: '', filters: {}, cleared: [] },
         submitted: { text: '', filters: {}, cleared: [], hadImage: true },
         response: RESPONSE,
-        offset: 0,
       }),
     )
     const hook = renderHook(() => useBrowseSearch(), { wrapper })
@@ -56,11 +55,10 @@ describe('useBrowseSearch restored without its image', () => {
     sessionStorage.setItem(
       KEY,
       JSON.stringify({
-        v: 1,
+        v: 2,
         query: { text: 'grey sofa', filters: {}, cleared: [] },
         submitted: { text: 'grey sofa', filters: {}, cleared: [], hadImage: true },
         response: RESPONSE,
-        offset: 0,
       }),
     )
     const hook = renderHook(() => useBrowseSearch(), { wrapper })
