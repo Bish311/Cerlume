@@ -28,7 +28,7 @@ export function start(session: unknown, answer: () => Promise<Response> = found)
   })
   liveSupabase.current = supabase
   fetchStub = vi.fn((url: string) =>
-    url.endsWith('/api/search') ? answer() : Promise.resolve(Response.json({ items: [], total: 0 })),
+    url.endsWith('/api/search') ? answer() : Promise.resolve(Response.json({ departments: [] })),
   )
   vi.stubGlobal('fetch', fetchStub)
   router = renderApp('/')

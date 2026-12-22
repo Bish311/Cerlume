@@ -20,7 +20,7 @@ export function RootLayout() {
       <div className="flex min-h-screen flex-col">
         <SiteHeader />
         <WaitlistBanner />
-        <main id="content" tabIndex={-1} className="mx-auto w-full max-w-page flex-1 scroll-mt-32.5 p-gutter **:focus-visible:scroll-mt-34 sm:scroll-mt-19.5 sm:**:focus-visible:scroll-mt-21">
+        <main id="content" tabIndex={-1} className="mx-auto w-full max-w-page flex-1 scroll-mt-32.5 p-gutter **:focus-visible:scroll-mt-34 **:focus-visible:scroll-mb-1 sm:scroll-mt-19.5 sm:**:focus-visible:scroll-mt-21">
           <Outlet />
         </main>
         <footer className="mx-auto flex w-full max-w-page flex-wrap items-center justify-between gap-4 p-gutter">

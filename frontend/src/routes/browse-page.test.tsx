@@ -14,7 +14,7 @@ function stubApi(searchResponse: Response) {
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string) =>
-      Promise.resolve(url.endsWith('/api/search') ? searchResponse : Response.json({ items: [], total: 0 })),
+      Promise.resolve(url.endsWith('/api/search') ? searchResponse : Response.json({ departments: [] })),
     ),
   )
 }
