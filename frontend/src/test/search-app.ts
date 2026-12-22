@@ -34,6 +34,24 @@ export function start(session: unknown, answer: () => Promise<Response> = found)
   router = renderApp('/')
 }
 
+export function sentForm(): FormData {
+  const call = vi.mocked(fetch).mock.calls.at(-1)
+  return call?.[1]?.body as FormData
+}
+
+export function reply(body: unknown, status = 200): () => Promise<Response> {
+  return () => Promise.resolve(Response.json(body, { status }))
+}
+
+export function inTurn(...answers: (() => Promise<Response>)[]): () => Promise<Response> {
+  let next = 0
+  return () => {
+    const answer = answers[next] ?? reply(FOUND)
+    next += 1
+    return answer()
+  }
+}
+
 export function deferred() {
   let resolve: (response: Response) => void = () => undefined
   const promise = new Promise<Response>((done) => {

@@ -9,9 +9,9 @@ interface FilterBarProps {
 
 export function FilterBar({ filters, onChange }: FilterBarProps) {
   return (
-    <div className="flex flex-wrap gap-3">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
       {VOCAB_FIELDS.map((field) => (
-        <label key={field} className="flex flex-col gap-1 text-sm text-muted">
+        <label key={field} className="flex min-w-0 flex-col gap-1 text-sm text-muted">
           <span className="capitalize">{field}</span>
           <select
             value={filters[field] ?? ''}

@@ -1,0 +1,75 @@
+[data-colour='black'] {
+  background: #1c1c1c;
+}
+
+[data-colour='white'] {
+  background: #ffffff;
+}
+
+[data-colour='grey'] {
+  background: #8c8f8d;
+}
+
+[data-colour='beige'] {
+  background: #d9c8a9;
+}
+
+[data-colour='brown'] {
+  background: #7a4a2b;
+}
+
+[data-colour='tan'] {
+  background: #c49a6c;
+}
+
+[data-colour='cream'] {
+  background: #f3ead2;
+}
+
+[data-colour='red'] {
+  background: #c0322b;
+}
+
+[data-colour='orange'] {
+  background: #e07b28;
+}
+
+[data-colour='yellow'] {
+  background: #ecc52f;
+}
+
+[data-colour='green'] {
+  background: #4c8a4a;
+}
+
+[data-colour='blue'] {
+  background: #3a75b8;
+}
+
+[data-colour='navy'] {
+  background: #1f2f55;
+}
+
+[data-colour='purple'] {
+  background: #74509a;
+}
+
+[data-colour='pink'] {
+  background: #e79ab0;
+}
+
+[data-colour='gold'] {
+  background: #c9a23f;
+}
+
+[data-colour='silver'] {
+  background: #bfc4c6;
+}
+
+[data-colour='multicolour'] {
+  background: conic-gradient(#c0322b, #ecc52f, #4c8a4a, #3a75b8, #c0322b);
+}
+
+[data-colour='clear'] {
+  background: transparent;
+}

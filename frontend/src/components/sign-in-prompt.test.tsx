@@ -68,6 +68,25 @@ describe('SignInPrompt', () => {
     expect(document.activeElement).toBe(trigger)
   })
 
+  it.each([
+    ['dismissed', true],
+    ['closed by the page', false],
+  ])('with no opener to return to, focuses the content only when %s', (_, byUser) => {
+    const view = (open: boolean) => (
+      <MemoryRouter>
+        <main id="content" tabIndex={-1}>
+          {open && <SignInPrompt message={MESSAGE} onClose={() => undefined} />}
+        </main>
+      </MemoryRouter>
+    )
+    const { rerender } = render(view(true))
+    if (byUser) {
+      fireEvent.keyDown(document, { key: 'Escape' })
+    }
+    rerender(view(false))
+    expect(document.activeElement === screen.getByRole('main')).toBe(byUser)
+  })
+
   it('keeps Tab and Shift+Tab inside the dialog', () => {
     openFromTrigger()
     const link = screen.getByRole('link', { name: 'Sign in' })

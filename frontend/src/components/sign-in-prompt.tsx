@@ -14,6 +14,7 @@ export function SignInPrompt({ message, onClose }: SignInPromptProps) {
   const signIn = useRef<HTMLAnchorElement>(null)
   const dismiss = useRef<HTMLButtonElement>(null)
   const close = useRef(onClose)
+  const dismissed = useRef(false)
 
   useEffect(() => {
     close.current = onClose
@@ -24,6 +25,7 @@ export function SignInPrompt({ message, onClose }: SignInPromptProps) {
     signIn.current?.focus()
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
+        dismissed.current = true
         close.current()
         return
       }
@@ -45,8 +47,10 @@ export function SignInPrompt({ message, onClose }: SignInPromptProps) {
     document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('keydown', onKeyDown)
-      if (opener instanceof HTMLElement && opener.isConnected) {
+      if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) {
         opener.focus()
+      } else if (dismissed.current) {
+        document.getElementById('content')?.focus()
       }
     }
   }, [])
@@ -74,7 +78,10 @@ export function SignInPrompt({ message, onClose }: SignInPromptProps) {
           <button
             ref={dismiss}
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              dismissed.current = true
+              onClose()
+            }}
             className={buttonClass('secondary')}
           >
             Not now

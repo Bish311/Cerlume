@@ -115,8 +115,11 @@ describe('home page', () => {
     expect(screen.queryByRole('navigation', { name: 'Departments' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Shoes' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Browse Cerlume' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
     expect(screen.getByRole('combobox', { name: 'colour' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Back to all products' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('link', { name: 'Cerlume' }))
+    expect(await screen.findByRole('navigation', { name: 'Departments' })).toBeTruthy()
+    expect(screen.queryByText(TITLE)).toBeNull()
   })
 
   it('says so when there are no products', async () => {
