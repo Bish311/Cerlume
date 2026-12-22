@@ -29,7 +29,7 @@ export function ChatPage() {
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
       {chat.signInNeeded && <SignInPrompt message={CHAT_SIGN_IN_TEXT} onClose={chat.closeSignIn} />}
-      <h1 className="font-display text-3xl">Ask about the catalogue</h1>
+      <h1 className="font-bold tracking-tight text-3xl">Ask about the catalogue</h1>
       <div role="log" aria-live="polite" className="flex flex-col gap-3">
         {chat.turns.map((turn, index) => (
           <ChatMessage key={String(index)} role={turn.role} content={turn.content} />

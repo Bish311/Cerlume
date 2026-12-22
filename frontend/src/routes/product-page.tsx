@@ -26,7 +26,7 @@ export function ProductPage() {
               className="w-full rounded-card border border-line object-cover"
             />
             <div className="flex flex-col gap-gutter">
-              <h1 className="font-display text-3xl">{product.title}</h1>
+              <h1 className="font-bold tracking-tight text-3xl">{product.title}</h1>
               <p className="text-2xl font-semibold text-accent">
                 {formatPrice(product.price_cents)}
               </p>

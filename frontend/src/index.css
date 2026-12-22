@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./theme/fonts.css";
 @import "./theme/tokens.css";
 
 @layer base {

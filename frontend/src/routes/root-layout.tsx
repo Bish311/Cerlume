@@ -13,7 +13,7 @@ export function RootLayout() {
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-page items-center justify-between p-gutter">
-          <Link to="/" className="font-display text-2xl text-accent">
+          <Link to="/" className="font-bold tracking-tight text-2xl text-accent">
             Cerlume
           </Link>
           <nav aria-label="Site" className="flex items-center gap-4">

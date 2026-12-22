@@ -29,7 +29,7 @@ export function UploadPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
-      <h1 className="font-display text-3xl">Upload a product</h1>
+      <h1 className="font-bold tracking-tight text-3xl">Upload a product</h1>
       {session && !isAdmin(session.user) && <p className="text-muted">{PRIVATE_UPLOAD_NOTICE}</p>}
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1">

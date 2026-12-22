@@ -11,7 +11,7 @@ export function LoginPage() {
 
   return (
     <div className="mx-auto flex max-w-sm flex-col gap-6">
-      <h1 className="font-display text-3xl">Sign in</h1>
+      <h1 className="font-bold tracking-tight text-3xl">Sign in</h1>
       {email === null ? (
         <EmailForm onSent={setEmail} />
       ) : (

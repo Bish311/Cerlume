@@ -31,7 +31,7 @@ function EditForm({ product }: { product: Product }) {
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
-      <h1 className="font-display text-3xl">Edit {product.title}</h1>
+      <h1 className="font-bold tracking-tight text-3xl">Edit {product.title}</h1>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <ProductFields
           values={values}

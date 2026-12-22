@@ -13,7 +13,7 @@ export function WaitlistPage() {
   const approve = useApproveUser()
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="font-display text-3xl">Waitlist</h1>
+      <h1 className="font-bold tracking-tight text-3xl">Waitlist</h1>
       {approve.isError && (
         <p role="alert" className="text-danger">
           {`Could not approve ${emailText(approve.variables.email)}: ${approve.error.message}`}

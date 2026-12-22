@@ -42,6 +42,5 @@
   --radius-control: 0.625rem;
   --radius-chip: 999px;
   --container-page: 80rem;
-  --font-sans: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
-  --font-display: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+  --font-sans: 'Hanken Grotesk', 'Segoe UI', system-ui, sans-serif;
 }

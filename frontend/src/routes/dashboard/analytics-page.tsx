@@ -13,7 +13,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-card border border-line bg-surface p-4">
       <dt className="text-sm text-muted">{label}</dt>
-      <dd className="font-display text-3xl">{value}</dd>
+      <dd className="font-bold tracking-tight text-3xl">{value}</dd>
     </div>
   )
 }
@@ -21,7 +21,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="font-display text-xl">{title}</h2>
+      <h2 className="font-bold tracking-tight text-xl">{title}</h2>
       {children}
     </section>
   )
@@ -66,7 +66,7 @@ export function AnalyticsPage() {
   const query = useAnalyticsSummary()
   return (
     <div className="flex flex-col gap-8">
-      <h1 className="font-display text-3xl">Analytics</h1>
+      <h1 className="font-bold tracking-tight text-3xl">Analytics</h1>
       <ViewState
         query={query}
         empty="No searches logged yet"

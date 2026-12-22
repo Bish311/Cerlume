@@ -17,7 +17,7 @@ export function ProductCard({ product }: { product: Product }) {
         className="aspect-square w-full object-cover"
       />
       <div className="flex flex-1 flex-col gap-1 p-3">
-        <h3 className="line-clamp-2 font-display text-base">{product.title}</h3>
+        <h3 className="line-clamp-2 font-bold tracking-tight text-base">{product.title}</h3>
         {product.brand && <p className="text-sm text-muted">{product.brand}</p>}
         <p className="mt-auto pt-2 font-semibold text-accent">
           {formatPrice(product.price_cents)}

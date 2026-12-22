@@ -19,7 +19,7 @@ export function InlineProduct({ id }: { id: string }) {
     >
       <img src={data.image_url} alt={data.title} className="size-16 rounded-card object-cover" />
       <span className="flex flex-col">
-        <span className="font-display">{data.title}</span>
+        <span className="font-bold tracking-tight">{data.title}</span>
         <span className="font-semibold text-accent">{formatPrice(data.price_cents)}</span>
       </span>
     </Link>
