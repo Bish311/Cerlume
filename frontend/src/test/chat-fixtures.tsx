@@ -6,6 +6,8 @@ import { ChatPage } from '../routes/chat-page'
 import { makeProduct } from './product-fixture'
 import { sentJson } from './request'
 
+Element.prototype.scrollIntoView = () => undefined
+
 export const ID = '6f1d3c1e-0000-4000-8000-000000000001'
 const PRODUCT = makeProduct({ id: ID, image_url: 'http://x/l.jpg' })
 const STATUS = { tool: 'search_products', query: 'lamps', price_max_cents: 5000, result_count: 8 }

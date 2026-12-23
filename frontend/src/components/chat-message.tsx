@@ -4,10 +4,10 @@ import { InlineProduct } from './inline-product'
 
 export function ChatMessage({ role, content }: ChatTurn) {
   if (role === 'user') {
-    return <p className="self-end rounded-card bg-raised px-4 py-2">{content}</p>
+    return <p className="self-end rounded-card bg-raised px-4 py-2 wrap-anywhere">{content}</p>
   }
   return (
-    <div className="flex flex-col self-start whitespace-pre-wrap">
+    <div className="flex flex-col self-start whitespace-pre-wrap wrap-anywhere">
       {splitAnswer(content).map((part, index) =>
         part.kind === 'product' ? (
           <InlineProduct key={`${String(index)}-${part.id}`} id={part.id} />

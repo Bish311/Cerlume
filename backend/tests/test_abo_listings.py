@@ -113,6 +113,24 @@ def test_long_title_is_cut_to_the_limit_and_right_stripped() -> None:
     assert item.title == "a" * (MAX_TITLE_CHARS - 2)
 
 
+def test_html_codes_in_title_and_brand_are_decoded() -> None:
+    item = parse_listing(
+        listing(
+            item_name=[{"language_tag": "en_US", "value": "Bish1 D&eacute;cor Chair &amp; Stool"}],
+            brand=[{"language_tag": "en_US", "value": "Bishwayan &amp; Co"}],
+        )
+    )
+    assert item is not None
+    assert (item.title, item.brand) == ("Bish1 D\u00e9cor Chair & Stool", "Bishwayan & Co")
+
+
+def test_html_codes_are_decoded_before_the_title_is_cut() -> None:
+    title = "&amp;" + "a" * (MAX_TITLE_CHARS - 1)
+    item = parse_listing(listing(item_name=[{"language_tag": "en_US", "value": title}]))
+    assert item is not None
+    assert item.title == "&" + "a" * (MAX_TITLE_CHARS - 1)
+
+
 def test_long_known_value_is_cut_to_the_ingest_limit() -> None:
     long_value = "x" * (MAX_KNOWN_VALUE_CHARS + 50)
     item = parse_listing(listing(color=[{"language_tag": "en_US", "value": long_value}]))

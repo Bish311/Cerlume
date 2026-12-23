@@ -3,6 +3,7 @@ import { useSession } from '../api/auth'
 import { LoadingStatus } from '../components/loading-status'
 import { loginPath } from '../lib/redirect'
 import { hasRole } from '../lib/ownership'
+import { buttonClass } from '../lib/ui-classes'
 import { useRoleRefresh } from '../lib/use-role-refresh'
 
 export function RequireAuth() {
@@ -17,12 +18,12 @@ export function RequireAuth() {
   }
   if (role.failed) {
     return (
-      <div role="alert" className="flex flex-col items-center gap-3 py-12 text-danger">
-        <p>Couldn&apos;t check your access.</p>
+      <div role="alert" className="flex flex-col items-start gap-3 py-12">
+        <p className="text-xl font-bold text-danger">Couldn&apos;t check your access.</p>
         <button
           type="button"
           onClick={role.retry}
-          className="rounded-chip border border-line px-3 py-1 text-sm text-muted"
+          className={buttonClass('secondary', 'sm')}
         >
           Retry
         </button>

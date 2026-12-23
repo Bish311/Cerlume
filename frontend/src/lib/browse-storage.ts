@@ -15,11 +15,10 @@ export interface Saved {
   query: Query
   submitted: Query | undefined
   response: SearchResponse | undefined
-  offset: number
 }
 
 const STORAGE_KEY = 'cerlume.browse'
-const STORAGE_VERSION = 1
+const STORAGE_VERSION = 2
 
 // a File cannot go in sessionStorage: it survives in-app navigation only, not a reload
 let keptImages: { query?: File; submitted?: File } = {}
@@ -52,41 +51,37 @@ export function loadSaved(): Saved | undefined {
     if (!isRecord(data) || data.v !== STORAGE_VERSION) {
       return undefined
     }
-    const { query, submitted, response, offset } = data
+    const { query, submitted, response } = data
     const valid =
       isSavedQuery(query) &&
       (submitted === undefined || isSavedQuery(submitted)) &&
-      (response === undefined || isSearchResponse(response)) &&
-      typeof offset === 'number' &&
-      Number.isInteger(offset) &&
-      offset >= 0
+      (response === undefined || isSearchResponse(response))
     if (!valid) {
       return undefined
     }
     return {
-      query: { ...query, image: keptImages.query },
+      query: { ...query, ...(!submitted && { filters: {}, cleared: [] }), image: keptImages.query },
       submitted: submitted && {
         ...submitted,
         image: keptImages.submitted,
         imageLost: submitted.hadImage === true && !keptImages.submitted,
       },
       response,
-      offset,
     }
   } catch {
     return undefined
   }
 }
 
-export function save({ query, submitted, response, offset }: Saved) {
+export function save({ query, submitted, response }: Saved) {
   keptImages = { query: query.image, submitted: submitted?.image }
   try {
-    if (query === EMPTY_QUERY && !submitted && !response && offset === 0) {
+    if (query === EMPTY_QUERY && !submitted && !response) {
       sessionStorage.removeItem(STORAGE_KEY)
       return
     }
     const kept = response && submitted ? { ...strip(submitted), hadImage: !!submitted.image || !!submitted.imageLost } : undefined
-    const body = { v: STORAGE_VERSION, query: strip(query), submitted: kept, response, offset }
+    const body = { v: STORAGE_VERSION, query: strip(query), submitted: kept, response }
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(body))
   } catch {
     // storage full or blocked: browsing still works, just without restore

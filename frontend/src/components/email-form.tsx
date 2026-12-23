@@ -1,5 +1,6 @@
 import { useState, type SyntheticEvent } from 'react'
 import { useSendCode } from '../api/auth'
+import { buttonClass } from '../lib/ui-classes'
 import { TextField } from './text-field'
 
 interface EmailFormProps {
@@ -21,6 +22,7 @@ export function EmailForm({ onSent }: EmailFormProps) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
+      <p className="text-muted">We email you a 6-digit code. No password needed.</p>
       <TextField
         label="Email"
         type="email"
@@ -39,7 +41,7 @@ export function EmailForm({ onSent }: EmailFormProps) {
       <button
         type="submit"
         disabled={sendCode.isPending}
-        className="rounded-card bg-accent px-5 py-2 font-semibold text-accent-ink disabled:opacity-60"
+        className={buttonClass('primary')}
       >
         Email me a code
       </button>

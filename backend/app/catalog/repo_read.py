@@ -4,10 +4,9 @@ from uuid import UUID
 import asyncpg
 from asyncpg.pool import PoolConnectionProxy
 
-from app.catalog.schemas import Product, ProductRow
+from app.catalog.schemas import MAX_PAGE_SIZE, Product, ProductRow
 from app.core.errors import NotFound
 
-MAX_PAGE_SIZE = 100
 PRODUCT_COLUMNS = (
     "id",
     "source",

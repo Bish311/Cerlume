@@ -39,3 +39,21 @@ export function parsePriceCents(text: string): number | null {
 export function formatPriceInput(cents: number): string {
   return (cents / CENTS_PER_DOLLAR).toFixed(2)
 }
+
+const REGEX_SYNTAX = /[.*+?^${}()|[\]\\]/g
+const LEADING_SEPARATORS = /^(?:[\s,:|/®™\-–—]|\.(?!\p{N}))+/u
+const READABLE = /[\p{L}\p{N}]/u
+
+export function shortTitle(title: string, brand: string | null): string {
+  if (!brand?.trim()) return title
+  const literal = brand.replace(REGEX_SYNTAX, '\\$&')
+  const found = new RegExp(`(?<![\\p{L}\\p{N}])${literal}(?![\\p{L}\\p{M}\\p{N}_'’]|[.\\-][\\p{L}\\p{N}])`, 'iu').exec(title)
+  if (!found) return title
+  if (found.index > 0 && !/\bbrand\b/i.test(title.slice(0, found.index))) return title
+  const rest = title.slice(found.index + found[0].length).replace(LEADING_SEPARATORS, '')
+  return READABLE.test(rest) ? rest : title
+}
+
+export function formatFound(count: number): string {
+  return `${String(count)} ${count === 1 ? 'product' : 'products'} found`
+}

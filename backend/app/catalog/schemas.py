@@ -4,11 +4,15 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.catalog.departments import DepartmentSlug
 from app.core.text import reject_nul
 
 ProductSource = Literal["abo", "upload"]
 Visibility = Literal["public", "private"]
 
+DEFAULT_PAGE_SIZE = 24
+MAX_PAGE_SIZE = 100
+MAX_OFFSET = 10_000
 MAX_INT4 = 2_147_483_647
 MAX_TITLE_CHARS = 200
 MAX_BRAND_CHARS = 200
@@ -53,6 +57,24 @@ class ProductRow(ProductFields):
 class ProductPage(BaseModel):
     items: list[Product]
     total: int
+
+
+class DepartmentShelf(BaseModel):
+    slug: DepartmentSlug
+    name: str
+    cover: Product
+    items: list[Product]
+
+
+class DepartmentList(BaseModel):
+    departments: list[DepartmentShelf]
+
+
+class ProductListQuery(BaseModel):
+    limit: int = Field(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
+    offset: int = Field(default=0, ge=0, le=MAX_OFFSET)
+    mine: bool = False
+    department: DepartmentSlug | None = None
 
 
 class NewProduct(BaseModel):

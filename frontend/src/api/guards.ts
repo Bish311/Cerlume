@@ -1,4 +1,12 @@
-import type { AnalyticsSummary, Product, ProductPage, SearchHit, SearchResponse, WaitlistEntry } from './types'
+import type {
+  DepartmentList,
+  DepartmentShelf,
+  Product,
+  ProductPage,
+  SearchHit,
+  SearchResponse,
+  WaitlistEntry,
+} from './types'
 
 type Guard<T> = (value: unknown) => value is T
 
@@ -45,6 +53,20 @@ export function isProductPage(value: unknown): value is ProductPage {
   return isRecord(value) && typeof value.total === 'number' && isArrayOf(value.items, isProduct)
 }
 
+function isDepartmentShelf(value: unknown): value is DepartmentShelf {
+  return (
+    isRecord(value) &&
+    typeof value.slug === 'string' &&
+    typeof value.name === 'string' &&
+    isProduct(value.cover) &&
+    isArrayOf(value.items, isProduct)
+  )
+}
+
+export function isDepartmentList(value: unknown): value is DepartmentList {
+  return isRecord(value) && isArrayOf(value.departments, isDepartmentShelf)
+}
+
 function isSearchHit(value: unknown): value is SearchHit {
   return isRecord(value) && typeof value.score === 'number' && isProduct(value.product)
 }
@@ -56,36 +78,6 @@ export function isSearchResponse(value: unknown): value is SearchResponse {
     isRecord(value.parsed) &&
     isArrayOf(value.relaxed, (item): item is string => typeof item === 'string') &&
     isArrayOf(value.hits, isSearchHit)
-  )
-}
-
-type SummaryRow = AnalyticsSummary['cost_per_day'][number]
-type CountRow = AnalyticsSummary['searches_per_day'][number]
-type QueryRow = AnalyticsSummary['top_zero_result_queries'][number]
-
-function isCostRow(v: unknown): v is SummaryRow {
-  return (
-    isRecord(v) && typeof v.day === 'string' && typeof v.task === 'string' && typeof v.cost_microusd === 'number'
-  )
-}
-
-function isCountRow(v: unknown): v is CountRow {
-  return isRecord(v) && typeof v.day === 'string' && typeof v.count === 'number'
-}
-
-function isQueryRow(v: unknown): v is QueryRow {
-  return isRecord(v) && typeof v.query_text === 'string' && typeof v.count === 'number'
-}
-
-export function isAnalyticsSummary(value: unknown): value is AnalyticsSummary {
-  return (
-    isRecord(value) &&
-    typeof value.latency_p50_ms === 'number' &&
-    typeof value.latency_p95_ms === 'number' &&
-    typeof value.zero_result_rate === 'number' &&
-    isArrayOf(value.cost_per_day, isCostRow) &&
-    isArrayOf(value.searches_per_day, isCountRow) &&
-    isArrayOf(value.top_zero_result_queries, isQueryRow)
   )
 }
 

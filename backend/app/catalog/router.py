@@ -4,17 +4,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import StreamingResponse
 
-from app.catalog.repo import MAX_PAGE_SIZE
-from app.catalog.schemas import Product, ProductPage, ProductPatch
+from app.catalog.schemas import Product, ProductListQuery, ProductPage, ProductPatch
 from app.catalog.service import delete_product, patch_events
 from app.catalog.service_view import list_page, read_product
 from app.core.auth import AuthUser, optional_user, require_member
 from app.core.deps import AppDeps, get_deps
 from app.core.ratelimit import rate_limit
 from app.core.sse import sse_response
-
-DEFAULT_PAGE_SIZE = 24
-MAX_OFFSET = 10_000
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -26,13 +22,9 @@ Viewer = Annotated[AuthUser | None, Depends(optional_user)]
 
 @router.get("")
 async def list_catalogue(
-    deps: Deps,
-    viewer: Viewer,
-    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
-    offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
-    mine: bool = False,
+    deps: Deps, viewer: Viewer, query: Annotated[ProductListQuery, Query()]
 ) -> ProductPage:
-    return await list_page(deps, viewer, mine, limit, offset)
+    return await list_page(deps, viewer, query)
 
 
 @router.get("/{product_id}")

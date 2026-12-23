@@ -48,7 +48,7 @@ async function searched() {
 }
 
 describe('useBrowseSearch restore', () => {
-  it('restores text, filters, results and offset after a remount without a new request', async () => {
+  it('restores text, filters and results after a remount without a new request', async () => {
     const first = await searched()
     act(() => {
       first.result.current.removeChip('colour')
@@ -59,9 +59,6 @@ describe('useBrowseSearch restore', () => {
     await waitFor(() => {
       expect(first.result.current.search.isSuccess).toBe(true)
     })
-    act(() => {
-      first.result.current.setOffset(24)
-    })
     first.unmount()
     fetchStub.mockClear()
 
@@ -71,7 +68,6 @@ describe('useBrowseSearch restore', () => {
     expect(second.result.current.query.cleared).toEqual(['colour'])
     expect(second.result.current.search.isIdle).toBe(false)
     expect(second.result.current.search.data).toEqual(RESPONSE)
-    expect(second.result.current.offset).toBe(24)
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(fetchStub).not.toHaveBeenCalled()
   })
@@ -107,14 +103,14 @@ describe('useBrowseSearch restore', () => {
 
   it.each([
     ['not json', '{oops'],
-    ['an old version', JSON.stringify({ v: 0, query: { text: 'x', filters: {}, cleared: [] }, offset: 0 })],
-    ['a bad shape', JSON.stringify({ v: 1, query: { text: 5 }, offset: 'a' })],
-    ['a bad response', JSON.stringify({ v: 1, query: { text: 'x', filters: {}, cleared: [] }, response: { hits: 1 }, offset: 0 })],
+    ['an old version', JSON.stringify({ v: 0, query: { text: 'x', filters: {}, cleared: [] } })],
+    ['a version 1 value', JSON.stringify({ v: 1, query: { text: 'x', filters: {}, cleared: [] }, offset: 0 })],
+    ['a bad shape', JSON.stringify({ v: 2, query: { text: 5 } })],
+    ['a bad response', JSON.stringify({ v: 2, query: { text: 'x', filters: {}, cleared: [] }, response: { hits: 1 } })],
   ])('ignores a corrupt saved value: %s', (_name, value) => {
     sessionStorage.setItem(KEY, value)
     const hook = renderHook(() => useBrowseSearch(), { wrapper })
     expect(hook.result.current.query.text).toBe('')
     expect(hook.result.current.search.isIdle).toBe(true)
-    expect(hook.result.current.offset).toBe(0)
   })
 })

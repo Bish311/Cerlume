@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ADMIN_SESSION } from '../../test/fake-supabase'
 import { WaitlistPage } from './waitlist-page'
@@ -57,6 +57,12 @@ describe('WaitlistPage', () => {
     expect(headers.get('Authorization')).toBe('Bearer jwt-admin')
   })
 
+  it('puts the table in a named region', async () => {
+    renderPage()
+    const region = await screen.findByRole('region', { name: 'Waitlist' })
+    expect(within(region).getByRole('table')).toBeTruthy()
+  })
+
   it('approves an account and drops its row', async () => {
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Approve bish1@example.com' }))
@@ -94,9 +100,9 @@ describe('WaitlistPage', () => {
     vi.stubGlobal('fetch', stub)
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Approve bish1@example.com' }))
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      'Could not approve bish1@example.com: no such account',
-    )
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe('Could not approve bish1@example.com: no such account')
+    expect(alert.classList.contains('wrap-anywhere')).toBe(true)
   })
 
   it('shows (no email) for an account without an email', async () => {

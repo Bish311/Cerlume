@@ -247,6 +247,63 @@
         "title": "DayTaskCost",
         "type": "object"
       },
+      "DepartmentList": {
+        "properties": {
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/DepartmentShelf"
+            },
+            "title": "Departments",
+            "type": "array"
+          }
+        },
+        "required": [
+          "departments"
+        ],
+        "title": "DepartmentList",
+        "type": "object"
+      },
+      "DepartmentShelf": {
+        "properties": {
+          "cover": {
+            "$ref": "#/components/schemas/Product"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Product"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "enum": [
+              "furniture",
+              "decor",
+              "kitchen",
+              "shoes",
+              "bags",
+              "electronics",
+              "stationery",
+              "toys",
+              "outdoors"
+            ],
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "cover",
+          "items"
+        ],
+        "title": "DepartmentShelf",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -974,6 +1031,27 @@
         ]
       }
     },
+    "/api/departments": {
+      "get": {
+        "operationId": "list_departments_api_departments_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepartmentList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Departments",
+        "tags": [
+          "departments"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "health_api_health_get",
@@ -1032,6 +1110,33 @@
               "default": false,
               "title": "Mine",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "department",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "furniture",
+                    "decor",
+                    "kitchen",
+                    "shoes",
+                    "bags",
+                    "electronics",
+                    "stationery",
+                    "toys",
+                    "outdoors"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Department"
             }
           }
         ],

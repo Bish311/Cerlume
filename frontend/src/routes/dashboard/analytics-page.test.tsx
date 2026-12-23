@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AnalyticsSummary } from "../../api/types";
 import { AnalyticsPage } from "./analytics-page";
@@ -61,6 +61,38 @@ describe("AnalyticsPage", () => {
     expect(new Headers(init?.headers).get("Authorization")).toBe(
       "Bearer jwt-admin",
     );
+  });
+
+  it("puts the zero-result table in a named region with column headers", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(SUMMARY)));
+    renderPage();
+    const region = await screen.findByRole("region", { name: "Searches with no results" });
+    const headers = within(region).getAllByRole("columnheader");
+    expect(headers.map((header) => header.getAttribute("scope"))).toEqual(["col", "col"]);
+  });
+
+  it("shows each figure beside its label without boxes", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(SUMMARY)));
+    renderPage();
+    const value = await screen.findByText("38 ms");
+    const label = screen.getByText("Latency p95");
+    expect(value.tagName).toBe("DD");
+    expect(label.tagName).toBe("DT");
+    expect(value.parentElement).toBe(label.parentElement);
+    const list = value.closest("dl");
+    expect(list?.children).toHaveLength(3);
+    expect(list?.querySelector('[class*="border"]')).toBeNull();
+    expect(value.className).toBe("text-2xl font-bold tabular-nums");
+    expect(label.className).toBe("text-sm text-muted");
+  });
+
+  it("puts the spend table in a named region with column headers", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(SUMMARY)));
+    renderPage();
+    const region = await screen.findByRole("region", { name: "LLM spend per day" });
+    const headers = within(region).getAllByRole("columnheader");
+    expect(headers.map((header) => header.getAttribute("scope"))).toEqual(["col", "col", "col", "col"]);
+    expect(within(region).getByRole("cell", { name: "Dec 10, 2026" }).className).toContain("whitespace-nowrap");
   });
 
   it("shows the empty state when nothing was logged", async () => {

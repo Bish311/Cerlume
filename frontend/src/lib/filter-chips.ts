@@ -1,4 +1,4 @@
-import type { SearchFilters } from '../api/types'
+import type { FilterField, SearchFilters, SearchResponse } from '../api/types'
 import { formatPrice } from './format'
 
 export interface Chip {
@@ -9,8 +9,22 @@ export interface Chip {
 
 const TEXT_FIELDS = ['category', 'colour', 'material', 'style', 'shape'] as const
 
+export function spaced(value: string): string {
+  return value.replaceAll('-', ' ')
+}
+
 function isRelaxed(field: string, relaxed: readonly string[]): boolean {
   return relaxed.includes(field)
+}
+
+export function withFilter(response: SearchResponse, field: FilterField, value: string | null): SearchResponse {
+  const relaxed: SearchResponse['relaxed'] = []
+  for (const name of response.relaxed) {
+    if (name !== field) {
+      relaxed.push(name)
+    }
+  }
+  return { ...response, relaxed, parsed: { ...response.parsed, [field]: value } }
 }
 
 export function chipsFromResponse(parsed: SearchFilters, relaxed: readonly string[]): Chip[] {
@@ -18,7 +32,7 @@ export function chipsFromResponse(parsed: SearchFilters, relaxed: readonly strin
   for (const field of TEXT_FIELDS) {
     const value = parsed[field]
     if (value) {
-      chips.push({ field, label: value, relaxed: isRelaxed(field, relaxed) })
+      chips.push({ field, label: spaced(value), relaxed: isRelaxed(field, relaxed) })
     }
   }
   if (parsed.price_min_cents != null) {

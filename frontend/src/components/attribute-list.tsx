@@ -17,7 +17,7 @@ function rowsFor(product: Product): Row[] {
     ['Shape', product.shape],
   ]
   for (const [label, value] of optional) {
-    if (value) {
+    if (value && value !== 'other') {
       rows.push({ label, value })
     }
   }
@@ -31,9 +31,9 @@ function rowsFor(product: Product): Row[] {
 
 export function AttributeList({ product }: { product: Product }) {
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 text-sm">
       {rowsFor(product).map((row) => (
-        <div key={row.label} className="contents">
+        <div key={row.label} className="col-span-2 grid grid-cols-subgrid border-t border-line/40 py-2 first:border-t-0">
           <dt className="text-muted">{row.label}</dt>
           <dd>{row.value}</dd>
         </div>

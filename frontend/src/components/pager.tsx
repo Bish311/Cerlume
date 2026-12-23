@@ -1,3 +1,5 @@
+import { buttonClass } from '../lib/ui-classes'
+
 interface PagerProps {
   offset: number
   total: number
@@ -6,7 +8,6 @@ interface PagerProps {
 }
 
 export function Pager({ offset, total, pageSize, onOffset }: PagerProps) {
-  const buttonClass = 'rounded-card border border-line px-4 py-1 disabled:opacity-40'
   return (
     <nav aria-label="Pages" className="mt-6 flex items-center justify-center gap-4 text-sm">
       <button
@@ -15,7 +16,7 @@ export function Pager({ offset, total, pageSize, onOffset }: PagerProps) {
         onClick={() => {
           onOffset(Math.max(0, offset - pageSize))
         }}
-        className={buttonClass}
+        className={`max-sm:min-h-11 ${buttonClass('secondary', 'sm')}`}
       >
         Previous
       </button>
@@ -28,7 +29,7 @@ export function Pager({ offset, total, pageSize, onOffset }: PagerProps) {
         onClick={() => {
           onOffset(offset + pageSize)
         }}
-        className={buttonClass}
+        className={`max-sm:min-h-11 ${buttonClass('secondary', 'sm')}`}
       >
         Next
       </button>

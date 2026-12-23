@@ -32,6 +32,24 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json(PRODUCT))))
 })
 
+function renderCard(product: Product) {
+  render(
+    <MemoryRouter>
+      <ProductCard product={product} />
+    </MemoryRouter>,
+  )
+}
+
+function renderInline() {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <InlineProduct id={PRODUCT.id} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
 afterEach(() => {
   cleanup()
   vi.unstubAllEnvs()
@@ -40,26 +58,52 @@ afterEach(() => {
 
 describe('product links', () => {
   it('opens a product card in a new tab', () => {
-    render(
-      <MemoryRouter>
-        <ProductCard product={PRODUCT} />
-      </MemoryRouter>,
-    )
+    renderCard(PRODUCT)
     const link = screen.getByRole('link')
     expect(link.getAttribute('target')).toBe('_blank')
     expect(link.getAttribute('rel')).toBe('noopener noreferrer')
   })
 
   it('opens an inline chat product in a new tab', async () => {
-    render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MemoryRouter>
-          <InlineProduct id={PRODUCT.id} />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
+    renderInline()
     const link = await screen.findByRole('link')
     expect(link.getAttribute('target')).toBe('_blank')
     expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+  })
+})
+
+const BRANDED: Product = { ...PRODUCT, title: 'BishCo Oak Desk', brand: 'BishCo' }
+const NAME_ONCE = /^BishCo Oak Desk\s*\$1,299\.00\s*\(opens in new tab\)$/
+
+describe('product card', () => {
+  it('shows the short title and names the link with the full title once', () => {
+    renderCard(BRANDED)
+    expect(screen.getByText('Oak Desk').getAttribute('aria-hidden')).toBe('true')
+    expect(screen.getByRole('link', { name: NAME_ONCE })).toBeTruthy()
+    expect(screen.queryByText('BishCo')).toBeNull()
+  })
+
+  it('blends the photo into a square tinted tile', () => {
+    renderCard(BRANDED)
+    const photo = screen.getByRole('img', { name: 'BishCo Oak Desk' })
+    expect(photo.parentElement?.classList).toContain('aspect-square')
+    expect(photo.parentElement?.classList).toContain('bg-tile')
+    expect(photo.classList).toContain('object-contain')
+    expect(photo.classList).toContain('mix-blend-multiply')
+    expect(photo.classList).toContain('text-tile-ink')
+  })
+
+  it('says sold out next to the price', () => {
+    renderCard({ ...PRODUCT, inventory_count: 0 })
+    expect(screen.getByText('Sold out').parentElement?.textContent).toBe('$1,299.00 Sold out')
+    expect(screen.queryByText('Bishwayan2 Works')).toBeNull()
+  })
+
+  it('gives an inline chat product the same name', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json(BRANDED))))
+    renderInline()
+    expect(await screen.findByRole('link', { name: NAME_ONCE })).toBeTruthy()
+    expect(screen.getByText('Oak Desk')).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'BishCo Oak Desk' }).classList).toContain('mix-blend-multiply')
   })
 })

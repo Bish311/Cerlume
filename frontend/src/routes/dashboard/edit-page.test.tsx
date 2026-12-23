@@ -93,7 +93,10 @@ describe('EditPage', () => {
     session = DEMO_SESSION
     respond('')
     renderPage()
-    expect(await screen.findByText(/only edit your own products/i)).toBeTruthy()
+    const notice = await screen.findByRole('alert')
+    expect(notice.textContent).toBe('You can only edit your own products.')
+    expect(notice.classList.contains('font-bold')).toBe(true)
+    expect(notice.classList.contains('text-center')).toBe(false)
     expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull()
   })
 
@@ -114,6 +117,23 @@ describe('EditPage', () => {
     await screen.findByRole('button', { name: 'Save changes' })
     const headers = new Headers(stub.mock.calls[0]?.[1]?.headers)
     expect(headers.get('Authorization')).toBe('Bearer jwt-admin')
+  })
+
+  it('wraps a long title in the heading and in a failed save', async () => {
+    const failure = { error: 'conflict', message: 'Bish1walnutchair is locked', trace_id: 't1' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>((_url, init) =>
+        Promise.resolve(
+          init?.method === 'PATCH' ? Response.json(failure, { status: 409 }) : Response.json(PRODUCT),
+        ),
+      ),
+    )
+    renderPage()
+    fireEvent.change(await screen.findByLabelText('Price (USD)'), { target: { value: '999.00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect((await screen.findByRole('alert')).classList.contains('wrap-anywhere')).toBe(true)
+    expect(screen.getByRole('heading', { level: 1 }).classList.contains('wrap-anywhere')).toBe(true)
   })
 
   it('does not call the server when nothing changed', async () => {

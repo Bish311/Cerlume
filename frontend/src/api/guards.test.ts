@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { isAnalyticsSummary, isProduct, isProductPage, isSearchResponse, isWaitlistEntry } from './guards'
+import { isAnalyticsSummary } from './analytics-guards'
+import { isDepartmentList, isProduct, isProductPage, isSearchResponse, isWaitlistEntry } from './guards'
 
 const product = {
   id: 'p1',
@@ -37,6 +38,8 @@ const analytics = {
   zero_result_rate: 0.1,
 }
 
+const departments = { departments: [{ slug: 'decor', name: 'Decor', cover: product, items: [product] }] }
+
 const entry = { id: 'u1', email: 'bish1@example.com', created_at: '2026-01-01T00:00:00Z' }
 
 describe('guards accept real fixtures', () => {
@@ -45,6 +48,7 @@ describe('guards accept real fixtures', () => {
   it('product page', () => { expect(isProductPage({ items: [product], total: 1 })).toBe(true); })
   it('search response', () => { expect(isSearchResponse(search)).toBe(true); })
   it('analytics summary', () => { expect(isAnalyticsSummary(analytics)).toBe(true); })
+  it('department list', () => { expect(isDepartmentList(departments)).toBe(true); })
 })
 
 describe('guards reject malformed bodies', () => {
@@ -70,5 +74,12 @@ describe('guards reject malformed bodies', () => {
   it('analytics summary with a bad series or rate', () => {
     expect(isAnalyticsSummary({ ...analytics, cost_per_day: [{ day: 'x' }] })).toBe(false)
     expect(isAnalyticsSummary({ ...analytics, zero_result_rate: 'x' })).toBe(false)
+  })
+  it('department list with a bad shelf', () => {
+    const [shelf] = departments.departments
+    for (const bad of [{ slug: 1 }, { name: null }, { cover: {} }, { items: [{}] }, { items: undefined }]) {
+      expect(isDepartmentList({ departments: [{ ...shelf, ...bad }] })).toBe(false)
+    }
+    expect(isDepartmentList({ departments: {} })).toBe(false)
   })
 })

@@ -1,11 +1,12 @@
 # Cerlume
 
-Cerlume is a furniture-catalogue search app. A shopper can search by text, by photo, or by both. A shopping assistant answers questions about the catalogue. A signed-in user can upload and edit products, and an admin can see search analytics. An eval harness measures search quality.
+Cerlume is a shop-catalogue search app. Its catalogue covers furniture, decor, kitchen items, shoes, bags, electronics, stationery, toys and outdoor gear. A shopper can browse by department, or search by text, by photo, or by both. A shopping assistant answers questions about the catalogue. A signed-in user can upload and edit products, and an admin can see search analytics. An eval harness measures search quality.
 
 Live demo: not deployed yet.
 
 ## What it does
 
+- **Browse.** The home page `/` shows the departments, each with a shelf of public products: the newest of each category first, then the second newest, and so on. `/d/<department>` lists one department. `/all` lists every public product, including those in no department. The pages use `GET /api/departments` and `GET /api/products`, and call no model.
 - **Search.** Text, image, or text plus image. Text queries run a keyword leg (Postgres full-text) and a vector leg (pgvector), merged by reciprocal rank fusion. An LLM query parser turns phrases such as "grey fabric bench under $480" into a clean search text, soft filters (category, colour, material, style, shape) and hard filters (price, in stock). If fewer than 5 results come back, soft filters are dropped one at a time and the response lists what was relaxed.
 - **Shopping assistant.** A chat page that calls three tools (search, get product, compare products) and streams its steps and answer. Its replies are checked against the tool results of the same turn. See [the assistant](#the-assistant).
 - **Upload.** A signed-in user uploads a photo with a title, a price and a stock count (brand is optional). The form takes no attributes: category, colour, material, style, shape, details and description all come from the LLM enrichment step. A LangGraph pipeline validates the image, compresses it, rejects exact duplicates, enriches it with an LLM (category, colour, material, style, shape, details, description), embeds it and writes the row. The page shows each step live. Uploads from demo accounts are private (see [Sign-in, quotas and private uploads](#sign-in-quotas-and-private-uploads)).
@@ -37,7 +38,7 @@ flowchart LR
     AUTH["Supabase Auth<br/>email-code login"]
 
     FE -->|"/api/search, /api/products,<br/>/api/analytics"| SEARCH
-    FE --> CATALOG
+    FE -->|"/api/departments, /api/products"| CATALOG
     FE -->|"/api/products (upload)"| INGEST
     FE -->|"/api/chat (SSE)"| CHAT
     FE --> AUTH
@@ -191,7 +192,7 @@ Two causes recur across the failures. The parser misses its 2.5 s timeout on 5% 
 
 ### Limits
 
-- **Catalogue size.** 997 products, a sample of one dataset. Results at this size say little about a catalogue of 100,000.
+- **Catalogue size.** The eval ran on 997 products, a sample of one dataset. Results at this size say little about a catalogue of 100,000.
 - **Labels.** Judge-only and unverified until the 20-row hand check. Every number above depends on them. The judge model (`openai/gpt-6.1-terra`) comes from the same provider as the search model (`openai/gpt-6-luna`).
 - **Sample size.** 45 scored test queries, 5 to 10 per slice. Intervals are wide, and one run per configuration was saved, so run-to-run model variation is not measured.
 - **Query set.** Semi-synthetic. Brand, attribute, price and no-answer queries come from catalogue data and templates, paraphrases were written by the live model, and image queries use a second photo of a catalogue product. No real shopper queries were used.
@@ -247,9 +248,10 @@ You need Docker, Node 22, `uv`, and an [OpenRouter](https://openrouter.ai) API k
    cd backend
    uv sync
    uv run python -m scripts.import_abo --target local --limit 1000
+   uv run python -m scripts.import_abo --target local --batch wider
    ```
 
-   Add `--dry-run` to see what would be imported first. The import calls the enrichment and embedding models, so it costs money.
+   The first command imports the furniture batch. The second adds the other product types, and it takes no `--limit`. Add `--dry-run` to see what would be imported first. The import calls the enrichment and embedding models, so it costs money.
 
 ### Tests and eval
 
@@ -283,6 +285,7 @@ Before the first public deploy:
 
 - **Proxy hops.** Set `TRUSTED_PROXY_HOPS=1` on the Cloud Run service. With 0, every anonymous visitor and every waitlisted account shares one rate-limit bucket, because the backend sees only the proxy address.
 - **Email templates.** In the cloud Supabase project, put `{{ .Token }}` in both the "Magic Link" and the "Confirm signup" templates. New users get "Confirm signup" while Confirm email is on, and it should stay on. Hosted Supabase's built-in mailer is heavily limited, so public sign-in needs custom SMTP.
+- **Order.** Deploy the backend first. Check that `GET /api/departments` returns 200. Then deploy the frontend. To roll back, do it in reverse: frontend first, then backend.
 - **Spend cap.** Set a credit limit on the OpenRouter key. `DAILY_BUDGET_MICROUSD` is a soft cap in the app, and the key limit is the hard stop.
 - **Admin.** After you promote yourself with the SQL line from the local setup, sign out and in again so the token carries the role.
 - **Old demo rows.** Rows uploaded under the old shared demo account are public. Copy that account's id before you delete it. After the new code is live, run `update products set visibility = 'private' where created_by = '<old demo user id>';`, then delete the old demo account promptly.
@@ -301,7 +304,7 @@ tools/              repository checks used by CI
 
 ## Data and attribution
 
-The catalogue is built from the [Amazon Berkeley Objects (ABO)](https://amazon-berkeley-objects.s3.amazonaws.com/index.html) dataset, released under CC BY 4.0. The 997 products in this demo are a sample of ABO listings (chairs, sofas, tables, lamps, rugs, shelves, beds, desks, ottomans and mirrors), with their photos. The enrichment text (category, colour, material, style, shape, details, description) and the embeddings were generated from that sample by this project's pipeline, and prices and stock are generated as described above. These are not part of ABO.
+The catalogue is built from the [Amazon Berkeley Objects (ABO)](https://amazon-berkeley-objects.s3.amazonaws.com/index.html) dataset, released under CC BY 4.0. The 1,694 products in this demo are a sample of ABO listings, with their photos. The enrichment text (category, colour, material, style, shape, details, description) and the embeddings were generated from that sample by this project's pipeline, and prices and stock are generated as described above. These are not part of ABO.
 
 ## Licence
 

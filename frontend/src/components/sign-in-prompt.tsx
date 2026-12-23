@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router'
 import { loginPath } from '../lib/redirect'
+import { buttonClass } from '../lib/ui-classes'
 
 interface SignInPromptProps {
   message: string
@@ -13,6 +14,7 @@ export function SignInPrompt({ message, onClose }: SignInPromptProps) {
   const signIn = useRef<HTMLAnchorElement>(null)
   const dismiss = useRef<HTMLButtonElement>(null)
   const close = useRef(onClose)
+  const dismissed = useRef(false)
 
   useEffect(() => {
     close.current = onClose
@@ -23,6 +25,7 @@ export function SignInPrompt({ message, onClose }: SignInPromptProps) {
     signIn.current?.focus()
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
+        dismissed.current = true
         close.current()
         return
       }
@@ -44,8 +47,10 @@ export function SignInPrompt({ message, onClose }: SignInPromptProps) {
     document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('keydown', onKeyDown)
-      if (opener instanceof HTMLElement && opener.isConnected) {
+      if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) {
         opener.focus()
+      } else if (dismissed.current) {
+        document.getElementById('content')?.focus()
       }
     }
   }, [])
@@ -56,25 +61,28 @@ export function SignInPrompt({ message, onClose }: SignInPromptProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="sign-in-prompt-title"
-      className="fixed inset-0 z-10 flex items-center justify-center bg-bg/80 p-gutter"
+      className="fixed inset-0 z-20 flex items-center justify-center bg-bg/80 p-gutter"
     >
-      <div className="flex w-full max-w-sm flex-col gap-4 rounded-card border border-line bg-surface p-6">
-        <h2 id="sign-in-prompt-title" className="font-display text-2xl">
+      <div className="flex w-full max-w-sm flex-col gap-4 rounded-card bg-surface p-6">
+        <h2 id="sign-in-prompt-title" className="font-bold tracking-tight text-2xl">
           {message}
         </h2>
         <div className="flex gap-3">
           <Link
             ref={signIn}
             to={loginPath(location.pathname, location.search)}
-            className="rounded-card bg-accent px-5 py-2 font-semibold text-accent-ink"
+            className={buttonClass('primary')}
           >
             Sign in
           </Link>
           <button
             ref={dismiss}
             type="button"
-            onClick={onClose}
-            className="rounded-card border border-line px-5 py-2 text-muted"
+            onClick={() => {
+              dismissed.current = true
+              onClose()
+            }}
+            className={buttonClass('secondary')}
           >
             Not now
           </button>

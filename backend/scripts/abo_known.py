@@ -1,3 +1,5 @@
+import html
+
 from pydantic import BaseModel
 
 from app.ingestion.schemas import MAX_KNOWN_VALUE_CHARS
@@ -49,7 +51,7 @@ class Tagged(BaseModel):
 
 def english(values: list[Tagged] | None) -> str | None:
     for entry in values or []:
-        text = entry.value.strip()
+        text = html.unescape(entry.value).strip()
         if entry.language_tag.startswith(ENGLISH_PREFIX) and text:
             return text
     return None

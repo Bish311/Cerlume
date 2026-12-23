@@ -7,6 +7,7 @@ import { ADMIN_SESSION, DEMO_SESSION } from '../../test/fake-supabase'
 import { makeProduct } from '../../test/product-fixture'
 import { ProductsPage } from './products-page'
 
+Element.prototype.scrollIntoView = () => undefined
 let session: unknown = null
 const signOut = vi.hoisted(() => vi.fn())
 

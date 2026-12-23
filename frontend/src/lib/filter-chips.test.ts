@@ -19,6 +19,14 @@ describe('chipsFromResponse', () => {
     ])
   })
 
+  it('shows a space where a value has a hyphen', () => {
+    const chips = chipsFromResponse({ category: 'tv-stand', material: 'faux-leather' }, [])
+    expect(chips.map((chip) => [chip.field, chip.label])).toEqual([
+      ['category', 'tv stand'],
+      ['material', 'faux leather'],
+    ])
+  })
+
   it('returns nothing when no filter was parsed', () => {
     expect(chipsFromResponse({}, [])).toEqual([])
   })

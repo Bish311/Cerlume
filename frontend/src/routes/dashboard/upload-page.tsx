@@ -1,12 +1,14 @@
 import { useState, type SyntheticEvent } from 'react'
 import { useSession } from '../../api/auth'
 import { uploadProduct } from '../../api/dashboard'
+import { PageTitle } from '../../components/page-title'
 import { ProductFields } from '../../components/product-fields'
 import { RunStatus } from '../../components/run-status'
-import { imageSizeProblem } from '../../lib/image-limit'
+import { IMAGE_ACCEPT, imageProblem } from '../../lib/image-limit'
 import { isAdmin } from '../../lib/ownership'
 import { PRIVATE_UPLOAD_NOTICE } from '../../lib/private-notice'
 import { EMPTY_VALUES, uploadFormData, validateValues, type FormValues } from '../../lib/product-form'
+import { buttonClass } from '../../lib/ui-classes'
 import { useIngestRun } from '../../lib/use-ingest-run'
 
 export function UploadPage() {
@@ -18,7 +20,7 @@ export function UploadPage() {
 
   function submit(event: SyntheticEvent) {
     event.preventDefault()
-    const problem = validateValues(values) ?? (image ? imageSizeProblem(image) : 'Choose a photo')
+    const problem = validateValues(values) ?? (image ? imageProblem(image) : 'Choose a photo')
     setFormError(problem)
     if (problem || !image) {
       return
@@ -29,18 +31,19 @@ export function UploadPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
-      <h1 className="font-display text-3xl">Upload a product</h1>
+      <PageTitle name="Upload" />
+      <h1 className="font-bold tracking-tight text-3xl">Upload a product</h1>
       {session && !isAdmin(session.user) && <p className="text-muted">{PRIVATE_UPLOAD_NOTICE}</p>}
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1">
           <span>Photo</span>
           <input
             type="file"
-            accept="image/*"
+            accept={IMAGE_ACCEPT}
             onChange={(event) => {
               setImage(event.target.files?.[0])
             }}
-            className="text-muted"
+            className="text-muted file:mr-3 file:min-h-11 file:rounded-control file:border file:border-line file:px-3 file:text-fg"
           />
         </label>
         <ProductFields
@@ -58,7 +61,7 @@ export function UploadPage() {
         <button
           type="submit"
           disabled={run.pending}
-          className="rounded-card bg-accent px-5 py-2 font-semibold text-accent-ink disabled:opacity-60"
+          className={buttonClass('primary')}
         >
           Upload
         </button>

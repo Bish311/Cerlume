@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { requireToken } from "./auth";
 import { apiFetch } from "./client";
-import { isAnalyticsSummary } from "./guards";
+import { isAnalyticsSummary } from "./analytics-guards";
 
 export function useAnalyticsSummary() {
   return useQuery({

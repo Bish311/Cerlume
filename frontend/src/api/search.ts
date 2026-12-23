@@ -29,6 +29,6 @@ export async function searchProducts(input: SearchInput): Promise<SearchResponse
   return apiFetch('/api/search', init, isSearchResponse, await optionalToken())
 }
 
-export function useSearch(onError?: (error: Error) => void) {
-  return useMutation({ mutationFn: searchProducts, onError })
+export function useSearch() {
+  return useMutation({ mutationFn: searchProducts })
 }

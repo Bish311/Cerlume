@@ -1,16 +1,19 @@
 import { NavLink, Outlet } from 'react-router'
 import { useSession, useSignOut } from '../../api/auth'
 import { hasRole, isAdmin } from '../../lib/ownership'
+import { buttonClass } from '../../lib/ui-classes'
 
-const LINK_CLASS = ({ isActive }: { isActive: boolean }) =>
-  `rounded-chip border px-3 py-1 text-sm ${isActive ? 'border-accent text-accent' : 'border-line text-muted'}`
+const LINK_BASE = 'inline-flex min-h-11 items-center'
+const ACTIVE_LINK = 'text-fg font-semibold underline decoration-accent decoration-2 underline-offset-8'
+
+const LINK_CLASS = ({ isActive }: { isActive: boolean }) => `${LINK_BASE} ${isActive ? ACTIVE_LINK : 'text-muted'}`
 
 export function DashboardLayout() {
   const signOut = useSignOut()
   const { session } = useSession()
   return (
     <div className="flex flex-col gap-6">
-      <nav aria-label="Dashboard" className="flex items-center gap-3">
+      <nav aria-label="Dashboard" className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <NavLink to="/dashboard" end className={LINK_CLASS}>
           Products
         </NavLink>
@@ -34,7 +37,7 @@ export function DashboardLayout() {
           onClick={() => {
             signOut.mutate()
           }}
-          className="ml-auto rounded-chip border border-line px-3 py-1 text-sm text-muted"
+          className={`ml-auto max-sm:min-h-11 ${buttonClass('secondary', 'sm')}`}
         >
           Sign out
         </button>

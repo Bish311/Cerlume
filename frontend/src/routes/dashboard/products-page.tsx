@@ -3,14 +3,16 @@ import { Link } from 'react-router'
 import { useSession } from '../../api/auth'
 import { useDeleteProduct } from '../../api/dashboard'
 import { useMyProducts } from '../../api/products'
+import { PageTitle } from '../../components/page-title'
 import { Pager } from '../../components/pager'
+import { TableScroll } from '../../components/table-scroll'
 import { ViewState } from '../../components/view-state'
 import { formatPrice } from '../../lib/format'
 import { canModify, hasOwnPrivateProduct } from '../../lib/ownership'
 import { PRIVATE_UPLOAD_NOTICE } from '../../lib/private-notice'
+import { ProductActions } from './product-actions'
 
 const PAGE_SIZE = 20
-const ACTION_CLASS = 'rounded-chip border border-line px-3 py-1 text-sm'
 
 export function ProductsPage() {
   const [offset, setOffset] = useState(0)
@@ -19,85 +21,75 @@ export function ProductsPage() {
   const query = useMyProducts(PAGE_SIZE, offset)
   const remove = useDeleteProduct()
 
+  function showPage(next: number) {
+    setConfirming(null)
+    setOffset(next)
+  }
+
   return (
-    <ViewState query={query} empty="No products yet" isEmpty={(page) => page.items.length === 0}>
-      {(page) => (
-        <>
-          {hasOwnPrivateProduct(page.items) && <p className="text-muted">{PRIVATE_UPLOAD_NOTICE}</p>}
-          {remove.isError && (
-            <p role="alert" className="text-danger">
-              {remove.error.message}
-            </p>
-          )}
-          <table className="w-full text-left">
-            <thead className="text-sm text-muted">
-              <tr>
-                <th scope="col">Product</th>
-                <th scope="col">Price</th>
-                <th scope="col">Stock</th>
-                <th scope="col">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {page.items.map((product) => (
-                <tr key={product.id} className="border-t border-line">
-                  <td className="py-2">
-                    <Link to={`/p/${product.id}`} className="text-accent">
-                      {product.title}
-                    </Link>
-                    {product.visibility === 'private' && (
-                      <span className="ml-2 rounded-chip border border-line px-2 py-0.5 text-xs text-muted">
-                        Private
-                      </span>
-                    )}
-                  </td>
-                  <td>{formatPrice(product.price_cents)}</td>
-                  <td>{product.inventory_count}</td>
-                  <td className="flex gap-2 py-2">
-                    {session && canModify(session.user, product) && (
-                      <>
-                        <Link
-                          to={`/dashboard/edit/${product.id}`}
-                          aria-label={`Edit ${product.title}`}
-                          className={ACTION_CLASS}
-                        >
-                          Edit
-                        </Link>
-                        {confirming === product.id ? (
-                          <button
-                            type="button"
-                            disabled={remove.isPending}
-                            onClick={() => {
+    <>
+      <PageTitle name="Products" />
+      <ViewState query={query} empty="No products yet" isEmpty={(page) => page.items.length === 0}>
+        {(page) => (
+          <>
+            {hasOwnPrivateProduct(page.items) && <p className="text-muted">{PRIVATE_UPLOAD_NOTICE}</p>}
+            {remove.isError && (
+              <p role="alert" className="wrap-anywhere text-danger">
+                {remove.error.message}
+              </p>
+            )}
+            <TableScroll label="Your products">
+              <table className="w-full text-left">
+                <thead className="bg-raised text-sm text-muted">
+                  <tr>
+                    <th scope="col" className="px-2 py-2 sm:px-3">Product</th>
+                    <th scope="col" className="px-2 py-2 sm:px-3 text-right">Price</th>
+                    <th scope="col" className="px-2 py-2 sm:px-3 text-right">Stock</th>
+                    <th scope="col" className="px-2 py-2 sm:px-3">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {page.items.map((product) => (
+                    <tr key={product.id} className="border-t border-line">
+                      <td className="px-2 py-2 sm:px-3">
+                        <div className="w-max max-w-26 wrap-anywhere sm:max-w-xs lg:max-w-md">
+                          <Link to={`/p/${product.id}`} className="text-accent">
+                            {product.title}
+                          </Link>
+                          {product.visibility === 'private' && (
+                            <span className="ml-2 whitespace-nowrap rounded-chip border border-line px-2 py-0.5 text-xs text-muted">
+                              Private
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-2 py-2 sm:px-3 text-right tabular-nums">{formatPrice(product.price_cents)}</td>
+                      <td className="px-2 py-2 sm:px-3 text-right tabular-nums">{product.inventory_count}</td>
+                      <td className="px-2 py-2 sm:px-3">
+                        {session && canModify(session.user, product) && (
+                          <ProductActions
+                            product={product}
+                            confirming={confirming === product.id}
+                            pending={remove.isPending}
+                            onAsk={() => {
+                              setConfirming(product.id)
+                            }}
+                            onConfirm={() => {
                               remove.mutate(product.id)
                               setConfirming(null)
                             }}
-                            className={`${ACTION_CLASS} text-danger`}
-                          >
-                            Confirm delete
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={remove.isPending}
-                            aria-label={`Delete ${product.title}`}
-                            onClick={() => {
-                              setConfirming(product.id)
-                            }}
-                            className={ACTION_CLASS}
-                          >
-                            Delete
-                          </button>
+                          />
                         )}
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <Pager offset={offset} total={page.total} pageSize={PAGE_SIZE} onOffset={setOffset} />
-        </>
-      )}
-    </ViewState>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableScroll>
+            <Pager offset={offset} total={page.total} pageSize={PAGE_SIZE} onOffset={showPage} />
+          </>
+        )}
+      </ViewState>
+    </>
   )
 }
