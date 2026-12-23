@@ -1,4 +1,5 @@
 import { useApproveUser, useWaitlist } from '../../api/waitlist'
+import { PageTitle } from '../../components/page-title'
 import { TableScroll } from '../../components/table-scroll'
 import { ViewState } from '../../components/view-state'
 import { formatDate } from '../../lib/format'
@@ -15,6 +16,7 @@ export function WaitlistPage() {
   const approve = useApproveUser()
   return (
     <div className="flex flex-col gap-6">
+      <PageTitle name="Waitlist" />
       <h1 className="font-bold tracking-tight text-3xl">Waitlist</h1>
       {approve.isError && (
         <p role="alert" className="wrap-anywhere text-danger">

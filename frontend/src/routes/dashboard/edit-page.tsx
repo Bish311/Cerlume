@@ -4,6 +4,7 @@ import { useSession } from '../../api/auth'
 import { patchProduct } from '../../api/dashboard'
 import { useProduct } from '../../api/products'
 import type { Product } from '../../api/types'
+import { PageTitle } from '../../components/page-title'
 import { ProductFields } from '../../components/product-fields'
 import { RunStatus } from '../../components/run-status'
 import { ViewState } from '../../components/view-state'
@@ -64,16 +65,19 @@ export function EditPage() {
   const query = useProduct(id)
   const { session, loading } = useSession()
   return (
-    <ViewState query={query} empty="Product not found" isEmpty={() => false}>
-      {(product) => {
-        if (loading) {
-          return <p role="status" className="py-12 text-center text-muted">Loading...</p>
-        }
-        if (!session || !canModify(session.user, product)) {
-          return <p role="alert" className="py-12 text-xl font-bold">{NOT_OWNER}</p>
-        }
-        return <EditForm product={product} />
-      }}
-    </ViewState>
+    <>
+      <PageTitle name="Edit product" />
+      <ViewState query={query} empty="Product not found" isEmpty={() => false}>
+        {(product) => {
+          if (loading) {
+            return <p role="status" className="py-12 text-center text-muted">Loading...</p>
+          }
+          if (!session || !canModify(session.user, product)) {
+            return <p role="alert" className="py-12 text-xl font-bold">{NOT_OWNER}</p>
+          }
+          return <EditForm product={product} />
+        }}
+      </ViewState>
+    </>
   )
 }

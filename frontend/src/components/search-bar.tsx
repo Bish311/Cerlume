@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ICON_BUTTON_CLASS } from '../lib/ui-classes'
 import { Icon } from './icon'
 import { PhotoButton } from './photo-button'
@@ -14,13 +14,15 @@ interface SearchBarProps {
 
 export function SearchBar({ text, pending, image, onTextChange, onSubmit, onImage }: SearchBarProps) {
   const [dragging, setDragging] = useState(false)
+  const field = useRef<HTMLInputElement>(null)
   const border = dragging ? 'border-accent' : 'border-line'
   return (
     <form
       role="search"
-      className={`flex items-center gap-1 rounded-card border ${border} bg-surface`}
+      className={`flex items-center gap-1 rounded-card border ${border} bg-surface has-[[type=search]:focus-visible]:outline-2 has-[[type=search]:focus-visible]:outline-offset-2 has-[[type=search]:focus-visible]:outline-accent`}
       onSubmit={(event) => {
         event.preventDefault()
+        field.current?.focus({ preventScroll: true })
         onSubmit()
       }}
       onDragOver={(event) => {
@@ -47,6 +49,7 @@ export function SearchBar({ text, pending, image, onTextChange, onSubmit, onImag
       <label className="min-w-0 flex-1">
         <span className="sr-only">Search products</span>
         <input
+          ref={field}
           type="search"
           value={text}
           maxLength={300}
@@ -54,7 +57,7 @@ export function SearchBar({ text, pending, image, onTextChange, onSubmit, onImag
           onChange={(event) => {
             onTextChange(event.target.value)
           }}
-          className="min-h-11 w-full bg-transparent text-fg placeholder:text-muted"
+          className="min-h-11 w-full bg-transparent text-fg placeholder:text-muted focus-visible:outline-none"
         />
       </label>
       <PhotoButton image={image} onImage={onImage} />

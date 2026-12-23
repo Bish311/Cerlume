@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FOUND, deferred, reply, start, submit } from '../test/search-app'
 
@@ -24,7 +24,7 @@ afterEach(() => {
 
 async function hintAfter(text: string): Promise<string | undefined> {
   submit(text)
-  return (await screen.findByText(EMPTY)).nextElementSibling?.textContent ?? undefined
+  return (await screen.findByText(EMPTY, { ignore: '[role=status]' })).nextElementSibling?.textContent ?? undefined
 }
 
 function addPhoto() {
@@ -43,14 +43,14 @@ describe('search loading and empty results', () => {
 
   it('mentions the filters above when the search understood one', async () => {
     start(null, reply({ ...FOUND, hits: [] }))
-    expect(await hintAfter('grey sofa')).toBe(WITH_FILTERS)
+    expect(await hintAfter('grey sofa')).toBe(`${WITH_FILTERS} See all products`)
   })
 
   it('mentions only the words when nothing can be removed', async () => {
     start(null, reply(NOTHING))
-    expect(await hintAfter('grey sofa')).toBe('Try fewer words.')
+    expect(await hintAfter('grey sofa')).toBe('Try fewer words. See all products')
     fireEvent.change(screen.getByLabelText('Search products'), { target: { value: '' } })
-    expect(screen.getByText('Try fewer words.')).toBeTruthy()
+    expect(screen.getByText('Try fewer words.', { exact: false })).toBeTruthy()
   })
 
   it('mentions the filters above when one is set by hand', async () => {
@@ -58,12 +58,20 @@ describe('search loading and empty results', () => {
     await hintAfter('grey sofa')
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
     fireEvent.change(screen.getByRole('combobox', { name: 'material' }), { target: { value: 'wood' } })
-    expect(await screen.findByText(WITH_FILTERS)).toBeTruthy()
+    expect(await screen.findByText(WITH_FILTERS, { exact: false })).toBeTruthy()
   })
 
-  it('gives no hint for a photo search with no words and no filter', async () => {
+  it('offers only the way to all products for a photo search with no words and no filter', async () => {
     start(null, reply(NOTHING))
     addPhoto()
-    expect(await hintAfter('')).toBeUndefined()
+    expect(await hintAfter('')).toBe('See all products')
+  })
+
+  it('links to all products after the hint sentence', async () => {
+    start(null, reply(NOTHING))
+    submit('grey sofa')
+    const message = await screen.findByText(EMPTY, { ignore: '[role=status]' })
+    const hint = message.nextElementSibling as HTMLElement
+    expect(within(hint).getByRole('link', { name: 'See all products' }).getAttribute('href')).toBe('/all')
   })
 })

@@ -46,6 +46,14 @@ describe('FilterPanel', () => {
     expect(screen.queryByRole('combobox')).toBeNull()
   })
 
+  it('names the options without hyphens and keeps their values', () => {
+    render(<FilterPanel filters={{}} onChange={() => undefined} />)
+    open()
+    const option = screen.getByRole<HTMLOptionElement>('option', { name: 'faux leather' })
+    expect(option.value).toBe('faux-leather')
+    expect(screen.queryByRole('option', { name: 'tv-stand' })).toBeNull()
+  })
+
   it('counts the values set in the five selects only', () => {
     const filters = { colour: 'brown', material: 'wood', style: null, price_max_cents: 8000 }
     render(<FilterPanel filters={filters} onChange={() => undefined} />)

@@ -133,7 +133,7 @@ describe('BrowsePage image size', () => {
     const button = screen.getByRole('button', { name: 'Search' })
     expect((button as HTMLButtonElement).disabled).toBe(false)
     fireEvent.click(button)
-    await screen.findByText('No products matched your search')
+    await screen.findByText('No products matched your search', { ignore: '[role=status]' })
     expect(searchCalls()).toBe(1)
   })
 })

@@ -15,9 +15,10 @@ const DEPARTMENT_COUNT = 9
 const SHELF_COUNT = 2
 const SHELF_CARDS = 8
 const BAR = 'rounded-chip bg-raised'
+export const LOADING_TEXT = 'Loading products'
 
 function LoadingText() {
-  return <p role="status" className="sr-only">Loading products</p>
+  return <p role="status" className="sr-only">{LOADING_TEXT}</p>
 }
 
 function CardSkeleton() {
@@ -35,10 +36,10 @@ function CardSkeleton() {
   )
 }
 
-export function GridSkeleton({ count }: { count: number }) {
+export function GridSkeleton({ count, silent = false }: { count: number; silent?: boolean }) {
   return (
     <>
-      <LoadingText />
+      {!silent && <LoadingText />}
       <ul aria-hidden="true" className={`${GRID_CLASS} motion-safe:animate-pulse`}>
         {Array.from({ length: count }, (_, index) => (
           <li key={index}>

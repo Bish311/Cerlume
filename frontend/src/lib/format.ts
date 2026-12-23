@@ -53,3 +53,7 @@ export function shortTitle(title: string, brand: string | null): string {
   const rest = title.slice(found.index + found[0].length).replace(LEADING_SEPARATORS, '')
   return READABLE.test(rest) ? rest : title
 }
+
+export function formatFound(count: number): string {
+  return `${String(count)} ${count === 1 ? 'product' : 'products'} found`
+}

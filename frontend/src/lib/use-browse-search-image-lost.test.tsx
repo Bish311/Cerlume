@@ -73,3 +73,43 @@ describe('useBrowseSearch restored without its image', () => {
     expect(hook.result.current.imageError).toBe('Add the image again to apply filters')
   })
 })
+
+describe('useBrowseSearch waiting without its image', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function changeTwoMenus(text: string) {
+    const submitted = { text, filters: {}, cleared: [], hadImage: true }
+    const query = { text, filters: {}, cleared: [] }
+    sessionStorage.setItem(KEY, JSON.stringify({ v: 2, query, submitted, response: RESPONSE }))
+    const hook = renderHook(() => useBrowseSearch(), { wrapper })
+    act(() => {
+      hook.result.current.setFilter('material', 'wood')
+    })
+    expect(hook.result.current.imageError).toBe('Add the image again to apply filters')
+    act(() => {
+      hook.result.current.setFilter('colour', 'black')
+    })
+    return hook
+  }
+
+  it('reruns the text alone once, with the hint shown before and after', async () => {
+    const hook = changeTwoMenus('grey sofa')
+    await act(() => vi.advanceTimersByTimeAsync(500))
+    expect(fetchStub).toHaveBeenCalledTimes(1)
+    const call = fetchStub.mock.calls.at(-1) as [string, { body: FormData }]
+    expect(call[1].body.get('filters')).toBe('{"material":"wood","colour":"black"}')
+    expect(hook.result.current.imageError).toBe('Add the image again to apply filters')
+  })
+
+  it('sends nothing for a photo search, however long the wait', async () => {
+    changeTwoMenus('')
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(fetchStub).not.toHaveBeenCalled()
+  })
+})

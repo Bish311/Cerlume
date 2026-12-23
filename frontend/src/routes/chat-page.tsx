@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { StepList, type StepLine } from '../components/progress-steps'
 import { ChatExamples } from '../components/chat-examples'
 import { ChatMessage } from '../components/chat-message'
+import { PageTitle } from '../components/page-title'
 import { SignInPrompt } from '../components/sign-in-prompt'
 import { statusText } from '../lib/chat-text'
 import { CHAT_SIGN_IN_TEXT } from '../lib/quota'
@@ -47,6 +48,7 @@ export function ChatPage() {
 
   return (
     <div ref={page} className="mx-auto flex w-full max-w-2xl scroll-mb-32 flex-col gap-4">
+      <PageTitle name="Chat" />
       {chat.signInNeeded && <SignInPrompt message={CHAT_SIGN_IN_TEXT} onClose={chat.closeSignIn} />}
       <h1 className="font-bold tracking-tight text-3xl">Ask about the catalogue</h1>
       {chat.turns.length === 0 && <ChatExamples onPick={pick} />}
@@ -64,7 +66,7 @@ export function ChatPage() {
           {chat.error}
         </p>
       )}
-      <form onSubmit={submit} className="sticky bottom-0 bg-bg py-2">
+      <form onSubmit={submit} className="sticky bottom-0 bg-bg py-2 unstuck:static">
         <div className="flex items-center gap-1 rounded-card border border-line bg-surface p-1">
           <label className="min-w-0 flex-1">
             <span className="sr-only">Message</span>

@@ -16,7 +16,7 @@ export function Pager({ offset, total, pageSize, onOffset }: PagerProps) {
         onClick={() => {
           onOffset(Math.max(0, offset - pageSize))
         }}
-        className={buttonClass('secondary', 'sm')}
+        className={`max-sm:min-h-11 ${buttonClass('secondary', 'sm')}`}
       >
         Previous
       </button>
@@ -29,7 +29,7 @@ export function Pager({ offset, total, pageSize, onOffset }: PagerProps) {
         onClick={() => {
           onOffset(offset + pageSize)
         }}
-        className={buttonClass('secondary', 'sm')}
+        className={`max-sm:min-h-11 ${buttonClass('secondary', 'sm')}`}
       >
         Next
       </button>

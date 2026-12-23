@@ -1,26 +1,21 @@
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useDepartments } from '../api/departments'
 import { useProducts } from '../api/products'
-import type { DepartmentList, DepartmentSlug } from '../api/types'
+import type { DepartmentSlug } from '../api/types'
+import { NotFound } from '../components/not-found'
+import { PageTitle } from '../components/page-title'
 import { Pager } from '../components/pager'
 import { ProductGrid } from '../components/product-grid'
 import { GridSkeleton, ListingSkeleton } from '../components/skeletons'
 import { ViewState } from '../components/view-state'
-import { buttonClass, LISTING_CLASS } from '../lib/ui-classes'
+import { findDepartment } from '../lib/find-department'
+import { LISTING_CLASS } from '../lib/ui-classes'
 
 const PAGE_SIZE = 24
 const PAGE_NUMBER = /^[1-9]\d*$/
 const HEADING_CLASS = 'font-bold tracking-tight text-3xl'
 const EMPTY_STATUSES = [404, 422]
-
-function departmentOf(list: DepartmentList, slug: string | undefined) {
-  for (const department of list.departments) {
-    if (department.slug === slug) {
-      return department
-    }
-  }
-  return undefined
-}
+const NOT_FOUND = 'Department not found'
 
 function ProductListing({ heading, department }: { heading: string; department?: DepartmentSlug }) {
   const [params, setParams] = useSearchParams()
@@ -39,6 +34,7 @@ function ProductListing({ heading, department }: { heading: string; department?:
       <h1 className={HEADING_CLASS}>{heading}</h1>
       <ViewState
         query={products}
+        onRetry={products.refetch}
         empty={page === 1 ? 'No products yet' : 'No products on this page'}
         emptyStatuses={EMPTY_STATUSES}
         emptyHint={
@@ -54,7 +50,7 @@ function ProductListing({ heading, department }: { heading: string; department?:
         {(data) => (
           <>
             <ProductGrid products={data.items} />
-            <Pager offset={offset} total={data.total} pageSize={PAGE_SIZE} onOffset={showOffset} />
+            <Pager key={offset} offset={offset} total={data.total} pageSize={PAGE_SIZE} onOffset={showOffset} />
           </>
         )}
       </ViewState>
@@ -63,35 +59,38 @@ function ProductListing({ heading, department }: { heading: string; department?:
 }
 
 export function AllProductsPage() {
-  return <ProductListing heading="All products" />
+  return (
+    <>
+      <PageTitle name="All products" />
+      <ProductListing heading="All products" />
+    </>
+  )
 }
 
 export function DepartmentPage() {
   const { slug } = useParams()
   const departments = useDepartments()
+  const known = departments.data && findDepartment(departments.data, slug)
 
   return (
-    <ViewState
-      query={departments}
-      empty=""
-      emptyStatuses={[]}
-      isEmpty={() => false}
-      loading={<ListingSkeleton count={PAGE_SIZE} />}
-    >
-      {(list) => {
-        const department = departmentOf(list, slug)
-        if (department) {
-          return <ProductListing heading={department.name} department={department.slug} />
-        }
-        return (
-          <div className="flex flex-col items-start gap-gutter py-12">
-            <h1 className={HEADING_CLASS}>Department not found</h1>
-            <Link to="/" className={buttonClass('quiet')}>
-              Back to home
-            </Link>
-          </div>
-        )
-      }}
-    </ViewState>
+    <>
+      <PageTitle name={known?.name ?? (departments.data && NOT_FOUND)} />
+      <ViewState
+        query={departments}
+        onRetry={departments.refetch}
+        empty=""
+        emptyStatuses={[]}
+        isEmpty={() => false}
+        loading={<ListingSkeleton count={PAGE_SIZE} />}
+      >
+        {(list) => {
+          const department = findDepartment(list, slug)
+          if (department) {
+            return <ProductListing heading={department.name} department={department.slug} />
+          }
+          return <NotFound heading={NOT_FOUND} />
+        }}
+      </ViewState>
+    </>
   )
 }

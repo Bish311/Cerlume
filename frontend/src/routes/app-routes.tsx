@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router'
 import { AnalyticsPage } from './dashboard/analytics-page'
 import { BrowsePage } from './browse-page'
 import { ChatPage } from './chat-page'
+import { CrashPage } from './crash-page'
 import { AllProductsPage, DepartmentPage } from './department-page'
 import { DashboardLayout } from './dashboard/dashboard-layout'
 import { EditPage } from './dashboard/edit-page'
@@ -9,6 +10,7 @@ import { ProductsPage as DashboardProductsPage } from './dashboard/products-page
 import { UploadPage } from './dashboard/upload-page'
 import { WaitlistPage } from './dashboard/waitlist-page'
 import { LoginPage } from './login-page'
+import { NotFoundPage } from './not-found-page'
 import { ProductPage } from './product-page'
 import { RequireAdmin } from './require-admin'
 import { RequireAuth } from './require-auth'
@@ -17,6 +19,7 @@ import { RootLayout } from './root-layout'
 export const APP_ROUTES: RouteObject[] = [
   {
     element: <RootLayout />,
+    errorElement: <CrashPage />,
     children: [
       { path: '/', element: <BrowsePage /> },
       { path: '/d/:slug', element: <DepartmentPage /> },
@@ -45,6 +48,7 @@ export const APP_ROUTES: RouteObject[] = [
           },
         ],
       },
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ]

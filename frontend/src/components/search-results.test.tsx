@@ -114,7 +114,9 @@ describe('search results', () => {
     await results(late.answer)
     open()
     choose('material', 'wood')
-    await screen.findByRole('status')
+    await waitFor(() => {
+      expect(searchCount()).toBe(2)
+    })
     expect(item('grey')).toBeTruthy()
     expect(item('wood')).toBeTruthy()
     expect(select('material')?.value).toBe('wood')
@@ -128,7 +130,7 @@ describe('search results', () => {
   it('keeps the readout and Filters when nothing matched', async () => {
     start(null, reply({ ...FOUND, hits: [], relaxed: ['colour'] }))
     submit('grey sofa')
-    await screen.findByText('No products matched your search')
+    await screen.findByText('No products matched your search', { ignore: '[role=status]' })
     expect(item('grey (relaxed)')).toBeTruthy()
     expect(filtersButton()).toBeTruthy()
   })

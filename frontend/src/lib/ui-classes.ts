@@ -34,13 +34,14 @@ export const LISTING_CLASS = 'flex flex-col gap-gutter'
 
 export const SECTIONS_CLASS = 'flex flex-col gap-section'
 
-export const TILE_ROW_CLASS = 'grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-5 sm:gap-x-4 lg:grid-cols-9'
+export const TILE_ROW_CLASS =
+  'grid grid-cols-[repeat(auto-fill,minmax(max(4.5rem,30%),1fr))] gap-x-3 gap-y-4 sm:grid-cols-5 sm:gap-x-4 lg:grid-cols-9'
 
 export const TILE_COLUMN_CLASS = 'flex flex-col gap-2'
 
 export const SHELF_HEADER_CLASS = 'mb-1 flex items-center justify-between gap-gutter'
 
 export const SHELF_CLASS =
-  '-mx-1 flex snap-x scroll-px-1 gap-3 overflow-x-auto p-1 scrollbar-thin scrollbar-thumb-line scrollbar-track-transparent sm:gap-4'
+  '-mx-1 flex snap-x scroll-px-1 gap-3 overflow-x-auto p-1 scrollbar-thin scrollbar-thumb-transparent scrollbar-track-transparent hover:scrollbar-thumb-line focus-within:scrollbar-thumb-line sm:gap-4'
 
 export const SHELF_ITEM_CLASS = 'w-2/5 shrink-0 snap-start sm:w-[21%] lg:w-[14.6%]'

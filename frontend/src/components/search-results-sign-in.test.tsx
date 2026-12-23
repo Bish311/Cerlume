@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { VOCAB_FIELDS } from '../lib/vocab'
 import { FOUND, SIGN_IN_REQUIRED, TITLE, follow, inTurn, reply, searchCount, start, submit } from '../test/search-app'
@@ -15,6 +15,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
 })
@@ -64,6 +65,25 @@ describe('search results after a search rejected for sign-in', () => {
     await screen.findByRole('dialog')
   }
 
+  it('drops a waiting filter change when an earlier search is rejected', async () => {
+    let reject: (response: Response) => void = () => undefined
+    const late = new Promise<Response>((done) => (reject = done))
+    start(null, inTurn(reply(FOUND), () => late, reply(SIGN_IN_REQUIRED, 401)))
+    submit('grey sofa')
+    await screen.findByText(TITLE)
+    vi.useFakeTimers()
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'material' }), { target: { value: 'wood' } })
+    await act(() => vi.advanceTimersByTimeAsync(500))
+    fireEvent.change(screen.getByRole('combobox', { name: 'colour' }), { target: { value: 'black' } })
+    reject(Response.json(SIGN_IN_REQUIRED, { status: 401 }))
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    const prompt = screen.getByRole('dialog')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(searchCount()).toBe(2)
+    expect(screen.getByRole('dialog')).toBe(prompt)
+  })
+
   it.each([
     ['Not now', () => fireEvent.click(screen.getByRole('button', { name: 'Not now' }))],
     ['Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
@@ -74,10 +94,10 @@ describe('search results after a search rejected for sign-in', () => {
     expect(document.activeElement).toBe(document.getElementById('content'))
   })
 
-  it('leaves focus alone when the prompt is followed to the sign-in page', async () => {
+  it('gives focus to the content of the sign-in page when the prompt is followed', async () => {
     await rejectedSelectChange()
     follow('Sign in')
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeTruthy()
-    expect(document.activeElement).not.toBe(document.getElementById('content'))
+    expect(document.activeElement).toBe(document.getElementById('content'))
   })
 })

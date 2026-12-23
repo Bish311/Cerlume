@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useAnalyticsSummary } from '../../api/analytics'
 import type { AnalyticsSummary } from '../../api/types'
+import { PageTitle } from '../../components/page-title'
 import { ViewState } from '../../components/view-state'
 import { peakOf } from '../../lib/analytics'
 import { formatDate, formatMillis, formatPercent } from '../../lib/format'
@@ -66,6 +67,7 @@ export function AnalyticsPage() {
   const query = useAnalyticsSummary()
   return (
     <div className="flex flex-col gap-8">
+      <PageTitle name="Analytics" />
       <h1 className="font-bold tracking-tight text-3xl">Analytics</h1>
       <ViewState
         query={query}

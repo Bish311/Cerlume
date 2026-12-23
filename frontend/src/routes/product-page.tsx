@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router'
 import { useProduct } from '../api/products'
 import { AttributeList } from '../components/attribute-list'
+import { PageTitle } from '../components/page-title'
 import { ProductPhoto } from '../components/product-photo'
 import { ViewState } from '../components/view-state'
 import { formatPrice } from '../lib/format'
@@ -15,10 +16,17 @@ export function ProductPage() {
 
   return (
     <div className="flex flex-col gap-gutter">
+      <PageTitle name={query.data?.title ?? 'Product'} />
       <Link to="/" className="inline-flex min-h-11 items-center self-start text-accent">
         Back to browsing
       </Link>
-      <ViewState query={query} empty="Product not found" emptyStatuses={MISSING_STATUSES} isEmpty={() => false}>
+      <ViewState
+        query={query}
+        onRetry={query.refetch}
+        empty="Product not found"
+        emptyStatuses={MISSING_STATUSES}
+        isEmpty={() => false}
+      >
         {(product) => (
           <article className="grid gap-section md:grid-cols-2">
             <ProductPhoto src={product.image_url} alt={product.title} loading="eager" />

@@ -14,7 +14,7 @@ export function FilterChips({ chips, onRemove }: FilterChipsProps) {
     return null
   }
   return (
-    <div role="group" className="flex min-w-0 flex-1 flex-wrap items-center gap-2" aria-label="Applied filters">
+    <div role="group" className="flex min-w-0 grow basis-48 flex-wrap items-center gap-2" aria-label="Applied filters">
       <span>Showing</span>
       {chips.map((chip) => (
         <button

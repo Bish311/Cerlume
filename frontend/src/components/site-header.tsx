@@ -1,6 +1,7 @@
 import type { MouseEvent } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { useBrowse } from '../lib/browse-context'
+import { FROM_HEADER_SEARCH } from '../lib/use-focus-on-navigate'
 import { SearchBar } from './search-bar'
 
 const NAV_LINK_CLASS = 'inline-flex min-h-11 items-center text-fg'
@@ -12,8 +13,13 @@ export function SiteHeader() {
 
   function submit() {
     browse.submit()
-    if (pathname !== '/' && (browse.query.text.trim() || browse.query.image)) {
-      void navigate('/')
+    if (!browse.query.text.trim() && !browse.query.image) {
+      return
+    }
+    if (pathname === '/') {
+      window.scrollTo(0, 0)
+    } else {
+      void navigate('/', { state: FROM_HEADER_SEARCH })
     }
   }
 
@@ -25,8 +31,8 @@ export function SiteHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-10 bg-bg">
-      <a href="#content" className="sr-only focus:not-sr-only focus:absolute focus:bg-bg focus:p-2 focus:text-accent">
+    <header className="sticky top-0 z-10 bg-bg unstuck:static">
+      <a href="#content" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:bg-bg focus:p-2 focus:text-accent">
         Skip to content
       </a>
       <div className="mx-auto flex max-w-page flex-wrap items-center gap-x-6 gap-y-2 p-gutter">

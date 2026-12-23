@@ -9,7 +9,7 @@ const base = { isPending: false, isError: false, error: null, data: undefined }
 
 type Props = Parameters<typeof ViewState<string[]>>[0]
 
-function show(query: Props['query'], extra: Pick<Props, 'loading' | 'emptyHint'> = {}) {
+function show(query: Props['query'], extra: Pick<Props, 'loading' | 'emptyHint' | 'onRetry'> = {}) {
   render(
     <ViewState query={query} empty="Nothing here" {...extra} isEmpty={(rows) => rows.length === 0}>
       {(rows) => <p>{rows.join(',')}</p>}
@@ -27,6 +27,19 @@ describe('ViewState', () => {
     show({ ...base, isPending: true }, { loading: <p>Bish1 placeholder</p> })
     expect(screen.getByText('Bish1 placeholder')).toBeTruthy()
     expect(screen.queryByText('Loading...')).toBeNull()
+  })
+
+  it.each([
+    [false, false],
+    [true, true],
+  ])('disables Try again while a retry is fetching: %s', (isFetching, disabled) => {
+    show({ ...base, isError: true, error: new Error('Down'), isFetching }, { onRetry: () => undefined })
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(disabled)
+  })
+
+  it('offers no retry unless one is given', () => {
+    show({ ...base, isError: true, error: new Error('Down') })
+    expect(screen.queryByRole('button')).toBeNull()
   })
 
   it('shows the message and trace id on error', () => {

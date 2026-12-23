@@ -9,6 +9,10 @@ export interface Chip {
 
 const TEXT_FIELDS = ['category', 'colour', 'material', 'style', 'shape'] as const
 
+export function spaced(value: string): string {
+  return value.replaceAll('-', ' ')
+}
+
 function isRelaxed(field: string, relaxed: readonly string[]): boolean {
   return relaxed.includes(field)
 }
@@ -28,7 +32,7 @@ export function chipsFromResponse(parsed: SearchFilters, relaxed: readonly strin
   for (const field of TEXT_FIELDS) {
     const value = parsed[field]
     if (value) {
-      chips.push({ field, label: value, relaxed: isRelaxed(field, relaxed) })
+      chips.push({ field, label: spaced(value), relaxed: isRelaxed(field, relaxed) })
     }
   }
   if (parsed.price_min_cents != null) {

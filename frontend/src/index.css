@@ -3,6 +3,12 @@
 @import "./theme/tokens.css";
 @import "./theme/swatches.css";
 
+@custom-variant unstuck {
+  @media (max-height: 20rem), (max-width: 15rem) {
+    @slot;
+  }
+}
+
 @layer base {
   body {
     background-color: var(--color-bg);

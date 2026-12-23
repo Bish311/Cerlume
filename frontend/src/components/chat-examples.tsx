@@ -12,7 +12,7 @@ export function ChatExamples({ onPick }: { onPick: (text: string) => void }) {
           onClick={() => {
             onPick(example)
           }}
-          className={buttonClass('secondary', 'sm')}
+          className={`max-sm:min-h-11 ${buttonClass('secondary', 'sm')}`}
         >
           {example}
         </button>

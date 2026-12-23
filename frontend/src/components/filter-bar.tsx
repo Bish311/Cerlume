@@ -1,4 +1,5 @@
 import type { SearchFilters } from '../api/types'
+import { spaced } from '../lib/filter-chips'
 import { FIELD_CLASS } from '../lib/ui-classes'
 import { VOCAB, VOCAB_FIELDS, type VocabField } from '../lib/vocab'
 
@@ -23,7 +24,7 @@ export function FilterBar({ filters, onChange }: FilterBarProps) {
             <option value="">Any</option>
             {VOCAB[field].map((option) => (
               <option key={option} value={option}>
-                {option}
+                {spaced(option)}
               </option>
             ))}
           </select>
