@@ -676,3 +676,50 @@ async def test_direct_search_shares_one_trace_id_with_llm_calls_and_event(
     assert set(llm.traces) == {response.trace_id}
     assert rows[0]["trace_id"] == response.trace_id
     assert trace_id_var.get() == ""
+
+
+async def test_failed_parse_still_applies_the_written_price(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    await seed_lamps(pool)
+    cheap_id = await insert_fixture_product(
+        pool, title="Bish7 Paper Lamp", price_cents=CHEAP_CENTS - 1, image_key="paper.webp"
+    )
+    llm = parse_script(LlmTimeout("slow"), LlmTimeout("slow"))
+    async with api_client(settings, pool, llm) as api:
+        first = (await post_search(api, {"text": "lamp under $50"})).json()
+        stored = await redis.get(cache_key(settings, SearchRequest(text="lamp under $50"), None))
+        second = (await post_search(api, {"text": "lamp under $50"})).json()
+    assert hit_ids(first) == hit_ids(second) == [str(cheap_id)]
+    assert first["parsed"] == {**UNSET_FILTERS, "price_max_cents": CHEAP_CENTS}
+    assert stored is None
+    assert llm.calls == [PARSER_TASK, "embed", PARSER_TASK, "embed"]
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"cleared": '["price_max_cents"]'},
+        {"filters": '{"price_min_cents": 100}'},
+    ],
+)
+async def test_shopper_price_choice_beats_the_written_price(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient, extra: dict[str, str]
+) -> None:
+    await seed_lamps(pool)
+    async with api_client(settings, pool, parse_script(LlmTimeout("slow"))) as api:
+        body = (await post_search(api, {"text": "lamp under $50", **extra})).json()
+    assert body["parsed"]["price_max_cents"] is None
+    assert len(body["hits"]) == len(LAMP_TITLES)
+
+
+async def test_failed_parse_with_an_image_is_not_cached(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    await seed_lamps(pool)
+    llm = parse_script(LlmTimeout("slow"), LlmTimeout("slow"))
+    image = make_image(IMAGE_COLOUR)
+    async with api_client(settings, pool, llm) as api:
+        await post_search(api, {"text": "lamp under $200"}, image)
+        await post_search(api, {"text": "lamp under $200"}, image)
+    assert llm.calls == [PARSER_TASK, "embed", PARSER_TASK, "embed"]

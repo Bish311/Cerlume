@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     judge_model: str = "openai/gpt-6.1-terra"
     embed_model: str = "google/gemini-embedding-2"
     embed_dim: int = 1024
-    parser_reasoning: Literal["low", "medium"] = "low"
+    parser_reasoning: Literal["none", "low", "medium"] = "none"
     judge_reasoning: Literal["low", "medium"] = "medium"
     enrich_reasoning: Literal["low", "medium"] = "medium"
     chat_reasoning: Literal["low", "medium"] = "low"

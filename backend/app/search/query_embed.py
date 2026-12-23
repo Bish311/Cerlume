@@ -11,6 +11,7 @@ from app.core.llm import EMBED_PROMPT_VERSION
 from app.core.llm_types import LlmClient
 from app.core.logging import get_logger
 from app.ingestion.images import sha256_hex
+from app.search.price_text import price_only_query
 from app.search.prompts import PROMPT_VERSION
 from app.search.query_parser import parse_query
 from app.search.schemas import ParsedQuery, SearchRequest
@@ -91,10 +92,13 @@ async def resolve_query(deps: AppDeps, req: SearchRequest, preview: bytes | None
         if cached is not None:
             return cached
     parsed = None
+    cacheable = True
     if should_parse(req) and req.text is not None:
         parsed = await parse_query(deps.llm, deps.settings, req.text)
+        cacheable = parsed is not None
+        if parsed is None:
+            parsed = price_only_query(req.text)
     embedding = await embed_query(deps, req, parsed, preview)
-    cacheable = parsed is not None or not should_parse(req)
     if embedding is not None and req.use_cache and cacheable:
         dumped = None if parsed is None else parsed.model_dump()
         await deps.cache.put(key, CachedQuery(parsed=dumped, embedding=embedding))
