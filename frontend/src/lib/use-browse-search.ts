@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { EMPTY_QUERY, loadSaved, save } from './browse-storage'
-import { imageProblem } from './image-limit'
+import { IMAGE_LOST_HINT, imageProblem } from './image-limit'
+import { nextSearch } from './next-search'
 import { isSignInRequired } from './quota'
 import { useLater } from './use-later'
 import { useSearchRun } from './use-search-run'
@@ -8,7 +9,6 @@ import type { FilterField } from '../api/types'
 import type { Query } from './browse-storage'
 import type { VocabField } from './vocab'
 
-const IMAGE_LOST_HINT = 'Add the image again to apply filters'
 const FILTER_WAIT_MS = 500
 
 export function useBrowseSearch() {
@@ -38,16 +38,17 @@ export function useBrowseSearch() {
   }
 
   function setText(text: string) {
-    const cleared = text === query.text ? query.cleared : []
-    setQuery({ ...query, text, cleared })
+    setQuery({ ...query, text, cleared: text === query.text ? query.cleared : [] })
   }
 
   function submit() {
     later(undefined)
     setImageError(null)
-    setSubmitted(query)
+    const next = nextSearch(query, submitted)
+    setQuery(next)
+    setSubmitted(next)
     forget()
-    send(query)
+    send(next)
   }
 
   function setImage(image: File | undefined) {
@@ -70,7 +71,7 @@ export function useBrowseSearch() {
         return
       }
       adjust(field, value)
-      go({ ...submitted, filters, cleared, imageLost: false })
+      go({ ...submitted, filters, cleared })
       if (submitted.imageLost) {
         setImageError(IMAGE_LOST_HINT)
       }

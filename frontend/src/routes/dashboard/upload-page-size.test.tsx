@@ -47,11 +47,25 @@ describe('UploadPage image size', () => {
     expect(stub).not.toHaveBeenCalled()
   })
 
+  it('offers only JPEG, PNG and WebP in the file picker', () => {
+    vi.stubGlobal('fetch', vi.fn())
+    submitWithImageOfSize(MAX_IMAGE_BYTES + 1)
+    expect(screen.getByLabelText('Photo').getAttribute('accept')).toBe('image/jpeg,image/png,image/webp')
+  })
+
+  it('blocks an image of another type before sending anything', () => {
+    const stub = vi.fn()
+    vi.stubGlobal('fetch', stub)
+    submitWithImageOfSize(5, 'image/gif')
+    expect(screen.getByRole('alert').textContent).toBe('Choose a JPEG, PNG or WebP photo.')
+    expect(stub).not.toHaveBeenCalled()
+  })
+
   it('blocks a file that is not an image before sending anything', () => {
     const stub = vi.fn()
     vi.stubGlobal('fetch', stub)
     submitWithImageOfSize(5, 'text/plain')
-    expect(screen.getByRole('alert').textContent).toBe('Choose an image file.')
+    expect(screen.getByRole('alert').textContent).toBe('Choose a JPEG, PNG or WebP photo.')
     expect(stub).not.toHaveBeenCalled()
   })
 

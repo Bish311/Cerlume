@@ -81,7 +81,7 @@ describe('ProductsPage table', () => {
   it('caps the title narrowly on phones so that Edit shows', async () => {
     renderPage()
     const title = await screen.findByRole('link', { name: 'Bish1 own chair' })
-    expect(title.parentElement?.classList.contains('max-w-24')).toBe(true)
+    expect(title.parentElement?.classList.contains('max-w-26')).toBe(true)
     expect(screen.getByText('Private').classList.contains('whitespace-nowrap')).toBe(true)
   })
 

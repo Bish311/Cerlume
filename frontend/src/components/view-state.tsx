@@ -40,7 +40,7 @@ export function ViewState<T>(props: ViewStateProps<T>) {
   if (error instanceof ApiError && emptyStatuses.includes(error.status)) {
     return emptyView
   }
-  if (query.isError) {
+  if (query.isError && !(onRetry && data !== undefined)) {
     const traceId = error instanceof ApiError ? error.traceId : ''
     const text = error instanceof ApiError ? quotaText(error.code) : undefined
     return (

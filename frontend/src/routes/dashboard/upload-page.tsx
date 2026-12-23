@@ -4,7 +4,7 @@ import { uploadProduct } from '../../api/dashboard'
 import { PageTitle } from '../../components/page-title'
 import { ProductFields } from '../../components/product-fields'
 import { RunStatus } from '../../components/run-status'
-import { imageProblem } from '../../lib/image-limit'
+import { IMAGE_ACCEPT, imageProblem } from '../../lib/image-limit'
 import { isAdmin } from '../../lib/ownership'
 import { PRIVATE_UPLOAD_NOTICE } from '../../lib/private-notice'
 import { EMPTY_VALUES, uploadFormData, validateValues, type FormValues } from '../../lib/product-form'
@@ -39,7 +39,7 @@ export function UploadPage() {
           <span>Photo</span>
           <input
             type="file"
-            accept="image/*"
+            accept={IMAGE_ACCEPT}
             onChange={(event) => {
               setImage(event.target.files?.[0])
             }}

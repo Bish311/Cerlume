@@ -42,6 +42,18 @@ describe('ViewState', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
+  it('keeps data on screen when a refresh fails and a retry is given', () => {
+    show({ ...base, isError: true, error: new Error('Down'), data: ['a', 'b'] }, { onRetry: () => undefined })
+    expect(screen.getByText('a,b')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('shows the error over data when no retry is given', () => {
+    show({ ...base, isError: true, error: new Error('Down'), data: ['a', 'b'] })
+    expect(screen.getByRole('alert').textContent).toBe('Down')
+    expect(screen.queryByText('a,b')).toBeNull()
+  })
+
   it('shows the message and trace id on error', () => {
     show({ ...base, isError: true, error: new ApiError(500, 'internal_error', 'boom', 'trace-bish1') })
     expect(screen.getByRole('alert').textContent).toContain('boom')

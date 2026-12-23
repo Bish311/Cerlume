@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-type IconName = 'search' | 'camera' | 'close' | 'filter'
+type IconName = 'search' | 'camera' | 'close'
 
 const SHAPES: Record<IconName, ReactNode> = {
   search: (
@@ -16,7 +16,6 @@ const SHAPES: Record<IconName, ReactNode> = {
     </>
   ),
   close: <path d="m6 6 12 12M18 6 6 18" />,
-  filter: <path d="M4 7h16M7 12h10M10 17h4" />,
 }
 
 export function Icon({ name }: { name: IconName }) {

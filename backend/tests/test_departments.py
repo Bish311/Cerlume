@@ -59,8 +59,10 @@ def listed_ids(response: Response) -> set[str]:
     return ids
 
 
-async def add_dated(pool: asyncpg.Pool, category: str, key: str, day: int) -> str:
-    product_id = await add_product(pool, category, key)
+async def add_dated(
+    pool: asyncpg.Pool, category: str, key: str, day: int, visibility: str = "public"
+) -> str:
+    product_id = await add_product(pool, category, key, visibility=visibility)
     await pool.execute(SET_CREATED_SQL, UUID(product_id), BASE_TIME + timedelta(days=day))
     return product_id
 
@@ -222,7 +224,7 @@ async def test_home_hides_private_products_from_every_viewer(
     headers: dict[str, str], settings: Settings, pool: asyncpg.Pool, redis: RedisClient
 ) -> None:
     public = await add_dated(pool, "sofa", "public", 1)
-    await add_product(pool, "sofa", "private", visibility="private")
+    await add_dated(pool, "sofa", "private", 2, visibility="private")
     async with api_client(settings, pool, FakeLlm()) as api:
         response = await api.client.get(HOME_PATH, headers=headers)
     shelf = shelves_by_slug(response)["furniture"]

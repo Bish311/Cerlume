@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { isAnalyticsSummary, isDepartmentList, isProduct, isProductPage, isSearchResponse, isWaitlistEntry } from './guards'
+import { isAnalyticsSummary } from './analytics-guards'
+import { isDepartmentList, isProduct, isProductPage, isSearchResponse, isWaitlistEntry } from './guards'
 
 const product = {
   id: 'p1',

@@ -42,17 +42,17 @@ export function ProductsPage() {
               <table className="w-full text-left">
                 <thead className="bg-raised text-sm text-muted">
                   <tr>
-                    <th scope="col" className="px-3 py-2">Product</th>
-                    <th scope="col" className="px-3 py-2 text-right">Price</th>
-                    <th scope="col" className="px-3 py-2 text-right">Stock</th>
-                    <th scope="col" className="px-3 py-2">Actions</th>
+                    <th scope="col" className="px-2 py-2 sm:px-3">Product</th>
+                    <th scope="col" className="px-2 py-2 sm:px-3 text-right">Price</th>
+                    <th scope="col" className="px-2 py-2 sm:px-3 text-right">Stock</th>
+                    <th scope="col" className="px-2 py-2 sm:px-3">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {page.items.map((product) => (
                     <tr key={product.id} className="border-t border-line">
-                      <td className="px-3 py-2">
-                        <div className="w-max max-w-24 wrap-anywhere sm:max-w-xs lg:max-w-md">
+                      <td className="px-2 py-2 sm:px-3">
+                        <div className="w-max max-w-26 wrap-anywhere sm:max-w-xs lg:max-w-md">
                           <Link to={`/p/${product.id}`} className="text-accent">
                             {product.title}
                           </Link>
@@ -63,9 +63,9 @@ export function ProductsPage() {
                           )}
                         </div>
                       </td>
-                      <td className="px-3 py-2 text-right tabular-nums">{formatPrice(product.price_cents)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{product.inventory_count}</td>
-                      <td className="px-3 py-2">
+                      <td className="px-2 py-2 sm:px-3 text-right tabular-nums">{formatPrice(product.price_cents)}</td>
+                      <td className="px-2 py-2 sm:px-3 text-right tabular-nums">{product.inventory_count}</td>
+                      <td className="px-2 py-2 sm:px-3">
                         {session && canModify(session.user, product) && (
                           <ProductActions
                             product={product}

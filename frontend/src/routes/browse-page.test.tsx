@@ -121,7 +121,7 @@ describe('BrowsePage image size', () => {
     const shown = screen.getByRole('img', { name: 'Your photo' }).getAttribute('src')
     const notes = new File(['bish1'], 'notes.txt', { type: 'text/plain' })
     fireEvent.drop(screen.getByRole('search'), { dataTransfer: { files: [notes] } })
-    expect(screen.getByRole('alert').textContent).toBe('Choose an image file.')
+    expect(screen.getByRole('alert').textContent).toBe('Choose a JPEG, PNG or WebP photo.')
     expect(screen.getByRole('img', { name: 'Your photo' }).getAttribute('src')).toBe(shown)
     expect(searchCalls()).toBe(0)
   })

@@ -7,7 +7,7 @@ import { buttonClass, FIELD_CLASS, ICON_BUTTON_CLASS, type ButtonVariant } from 
 afterEach(cleanup)
 
 const VARIANTS: ButtonVariant[] = ['primary', 'secondary', 'quiet', 'danger']
-const ICONS = ['search', 'camera', 'close', 'filter'] as const
+const ICONS = ['search', 'camera', 'close'] as const
 
 function classes(value: string) {
   return value.split(' ')

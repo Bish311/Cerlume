@@ -1,3 +1,4 @@
+import { IMAGE_ACCEPT } from '../lib/image-limit'
 import { ICON_BUTTON_CLASS } from '../lib/ui-classes'
 import { useObjectUrl } from '../lib/use-object-url'
 import { Icon } from './icon'
@@ -32,7 +33,7 @@ export function PhotoButton({ image, onImage }: PhotoButtonProps) {
         <span className="sr-only">Search with a photo</span>
         <input
           type="file"
-          accept="image/*"
+          accept={IMAGE_ACCEPT}
           className="sr-only"
           onChange={(event) => {
             onImage(event.target.files?.[0])

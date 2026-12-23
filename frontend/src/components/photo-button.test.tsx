@@ -21,6 +21,7 @@ describe('PhotoButton', () => {
     const input = screen.getByLabelText('Search with a photo')
     expect(input.getAttribute('type')).toBe('file')
     expect(input.className).toBe('sr-only')
+    expect(input.getAttribute('accept')).toBe('image/jpeg,image/png,image/webp')
     expect(screen.queryByRole('img')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Remove photo' })).toBeNull()
   })
