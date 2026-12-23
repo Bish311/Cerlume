@@ -195,16 +195,70 @@ async def test_shelf_holds_the_newest_twelve_with_ties_broken_by_id(
     assert item_ids(shelves_by_slug(response)["shoes"]) == expected
 
 
+async def test_shelf_takes_turns_between_categories(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    older = await add_dated(pool, "headphones", "older", 1)
+    newer = await add_dated(pool, "headphones", "newer", 2)
+    third = await add_dated(pool, "tripod", "third", 3)
+    second = await add_dated(pool, "tripod", "second", 4)
+    first = await add_dated(pool, "tripod", "first", 5)
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await api.client.get(HOME_PATH)
+    shelf = shelves_by_slug(response)["electronics"]
+    assert item_ids(shelf) == [first, newer, second, older, third]
+
+
+async def test_shelf_with_one_filled_category_holds_its_newest_twelve(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    added: list[str] = []
+    for day in range(OVERFULL):
+        added.append(await add_dated(pool, "shoes", f"day{day}", day))
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await api.client.get(HOME_PATH)
+    expected = list(reversed(added))[:SHELF_LIMIT]
+    assert item_ids(shelves_by_slug(response)["shoes"]) == expected
+
+
+async def test_shelf_breaks_ties_inside_one_turn_by_id(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    sofas: list[str] = []
+    benches: list[str] = []
+    for index in range(ALL_SHOES):
+        sofas.append(await add_dated(pool, "sofa", f"sofa{index}", 1))
+        benches.append(await add_dated(pool, "bench", f"bench{index}", 1))
+    expected: list[str] = []
+    for turn in zip(sorted(sofas), sorted(benches), strict=True):
+        expected.extend(sorted(turn))
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await api.client.get(HOME_PATH)
+    assert item_ids(shelves_by_slug(response)["furniture"]) == expected
+
+
+async def test_private_product_takes_no_turn_on_the_shelf(
+    settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    older = await add_dated(pool, "headphones", "older", 1)
+    newer = await add_dated(pool, "headphones", "newer", 2)
+    public = await add_dated(pool, "tripod", "public", 3)
+    await add_dated(pool, "tripod", "private", 9, visibility="private")
+    async with api_client(settings, pool, FakeLlm()) as api:
+        response = await api.client.get(HOME_PATH, headers=admin_headers())
+    assert item_ids(shelves_by_slug(response)["electronics"]) == [public, newer, older]
+
+
 async def test_cover_is_the_newest_cover_category_product_even_off_the_shelf(
     settings: Settings, pool: asyncpg.Pool, redis: RedisClient
 ) -> None:
-    await add_dated(pool, "mirror", "older", 1)
-    tied = [await add_dated(pool, "mirror", "a", 2), await add_dated(pool, "mirror", "b", 2)]
-    for index in range(SHELF_LIMIT):
-        await add_dated(pool, "lamp", f"lamp{index}", 3)
+    await add_dated(pool, "sofa", "older", 1)
+    tied = [await add_dated(pool, "sofa", "a", 2), await add_dated(pool, "sofa", "b", 2)]
+    for category in department_categories("furniture")[1 : SHELF_LIMIT + 1]:
+        await add_dated(pool, category, category, 3)
     async with api_client(settings, pool, FakeLlm()) as api:
         response = await api.client.get(HOME_PATH)
-    shelf = shelves_by_slug(response)["decor"]
+    shelf = shelves_by_slug(response)["furniture"]
     assert shelf["cover"]["id"] == min(tied)
     assert min(tied) not in item_ids(shelf)
 

@@ -6,12 +6,14 @@ from app.catalog.schemas import Product
 
 COLUMNS_SQL = ", ".join(PRODUCT_COLUMNS)
 SHELF_ITEMS_SQL = (
-    "select * from (select "
+    "select * from (select *, row_number() over"
+    " (partition by department order by turn, created_at desc, id) as position"
+    " from (select "
     + COLUMNS_SQL
-    + ", department, row_number() over (partition by department order by created_at desc, id)"
-    " as position from products"
+    + ", department, row_number() over (partition by category order by created_at desc, id) as turn"
+    " from products"
     " join unnest($1::text[], $2::text[]) as pairs(department, member) on category = member"
-    " where visibility = 'public') as ranked"
+    " where visibility = 'public') as turns) as ranked"
     " where position <= $3 order by department, position"
 )
 COVERS_SQL = (
