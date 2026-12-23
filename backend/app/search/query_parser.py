@@ -45,11 +45,15 @@ def valid_bound(value: int | None) -> int | None:
     return value
 
 
-def sanitize_prices(wire: ParsedQueryWire) -> ParsedQueryWire:
-    low = valid_bound(wire.price_min_cents)
-    high = valid_bound(wire.price_max_cents)
+def ordered_bounds(low: int | None, high: int | None) -> tuple[int | None, int | None]:
+    low, high = valid_bound(low), valid_bound(high)
     if low is not None and high is not None and low > high:
-        low, high = high, low
+        return high, low
+    return low, high
+
+
+def sanitize_prices(wire: ParsedQueryWire) -> ParsedQueryWire:
+    low, high = ordered_bounds(wire.price_min_cents, wire.price_max_cents)
     return wire.model_copy(update={"price_min_cents": low, "price_max_cents": high})
 
 

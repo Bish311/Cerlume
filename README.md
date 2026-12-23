@@ -57,7 +57,7 @@ flowchart LR
 How a text search runs:
 
 1. The request hits `POST /api/search`. A Redis lookup checks for a cached parse and embedding for this query.
-2. On a miss, the parser (timeout 2.5 s) and the query embedding run. If the parser fails or times out, the search falls back to unparsed hybrid.
+2. On a miss, the parser (timeout 2.5 s) and the query embedding run. If the parser fails or times out, the search falls back to unparsed hybrid. A price written with `$` or `dollars`, such as "under $50", is still read from the text and applied as a filter, and that result is not cached.
 3. Postgres runs the keyword leg and the vector leg (50 candidates each) with the filters applied, and the two rankings are merged with reciprocal rank fusion (k = 60) into 20 results.
 4. The search is logged to `search_events`. Every LLM call is logged to `llm_calls` with its cost. Both tables are append-only.
 
@@ -275,7 +275,7 @@ cd backend
 uv run python -m eval.run_eval --config hybrid_parser --split test
 ```
 
-Options: `--config {vector_only,hybrid,hybrid_parser}`, `--split {dev,test}`, `--parser-reasoning {low,medium}`, `--cache {on,off}`, `--replay N`, `--slice ...`. Each run appends rows to `backend/eval/results.md`.
+Options: `--config {vector_only,hybrid,hybrid_parser}`, `--split {dev,test}`, `--parser-reasoning {none,low,medium}`, `--cache {on,off}`, `--replay N`, `--slice ...`. Each run appends rows to `backend/eval/results.md`.
 
 ## Deployment
 

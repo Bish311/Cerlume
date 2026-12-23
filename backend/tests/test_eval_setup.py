@@ -46,6 +46,11 @@ def test_run_arguments_parse_choices_and_defaults() -> None:
         parse_args(["--config", "rerank", "--split", "test"])
 
 
+def test_parser_reasoning_can_be_switched_off() -> None:
+    argv = ["--config", "hybrid_parser", "--split", "test", "--parser-reasoning", "none"]
+    assert parse_args(argv).parser_reasoning == "none"
+
+
 def test_terra_parser_baseline_swaps_the_live_model(settings: Settings) -> None:
     tuned = tuned_settings(settings, "terra", "medium")
     assert tuned.live_model == settings.judge_model

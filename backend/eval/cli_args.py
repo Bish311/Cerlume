@@ -16,7 +16,7 @@ SPLITS = get_args(QuerySplit)
 PARSER_LUNA = "luna"
 PARSER_TERRA = "terra"
 PARSER_MODELS = (PARSER_LUNA, PARSER_TERRA)
-REASONING_LEVELS = ("low", "medium")
+REASONING_LEVELS = ("none", "low", "medium")
 CACHE_MODES = ("on", "off")
 CACHE_ON = "on"
 
