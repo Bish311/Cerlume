@@ -18,8 +18,8 @@ export function RequireAuth() {
   }
   if (role.failed) {
     return (
-      <div role="alert" className="flex flex-col items-center gap-3 py-12 text-danger">
-        <p>Couldn&apos;t check your access.</p>
+      <div role="alert" className="flex flex-col items-start gap-3 py-12">
+        <p className="text-xl font-bold text-danger">Couldn&apos;t check your access.</p>
         <button
           type="button"
           onClick={role.retry}

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AnalyticsSummary } from "../../api/types";
 import { AnalyticsPage } from "./analytics-page";
@@ -61,6 +61,14 @@ describe("AnalyticsPage", () => {
     expect(new Headers(init?.headers).get("Authorization")).toBe(
       "Bearer jwt-admin",
     );
+  });
+
+  it("puts the zero-result table in a named region with column headers", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(SUMMARY)));
+    renderPage();
+    const region = await screen.findByRole("region", { name: "Searches with no results" });
+    const headers = within(region).getAllByRole("columnheader");
+    expect(headers.map((header) => header.getAttribute("scope"))).toEqual(["col", "col"]);
   });
 
   it("shows the empty state when nothing was logged", async () => {

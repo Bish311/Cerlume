@@ -41,7 +41,7 @@ export function UploadPage() {
             onChange={(event) => {
               setImage(event.target.files?.[0])
             }}
-            className="text-muted"
+            className="text-muted file:mr-3 file:min-h-11 file:rounded-control file:border file:border-line file:px-3 file:text-fg"
           />
         </label>
         <ProductFields

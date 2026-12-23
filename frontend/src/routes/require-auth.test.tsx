@@ -126,6 +126,8 @@ describe('RequireAuth', () => {
     arrange()
     renderGuard()
     expect((await screen.findByRole('alert')).textContent).toContain("Couldn't check your access.")
+    expect(screen.getByText("Couldn't check your access.").classList.contains('font-bold')).toBe(true)
+    expect(screen.getByRole('alert').classList.contains('items-center')).toBe(false)
     expect(refreshSession).toHaveBeenCalledTimes(1)
     refreshSession.mockResolvedValue({ data: { session: APPROVED }, error: null })
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))

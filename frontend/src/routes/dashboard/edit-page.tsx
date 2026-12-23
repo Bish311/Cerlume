@@ -32,7 +32,7 @@ function EditForm({ product }: { product: Product }) {
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
-      <h1 className="font-bold tracking-tight text-3xl">Edit {product.title}</h1>
+      <h1 className="font-bold tracking-tight text-3xl wrap-anywhere">Edit {product.title}</h1>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <ProductFields
           values={values}
@@ -70,7 +70,7 @@ export function EditPage() {
           return <p role="status" className="py-12 text-center text-muted">Loading...</p>
         }
         if (!session || !canModify(session.user, product)) {
-          return <p role="alert" className="py-12 text-center text-muted">{NOT_OWNER}</p>
+          return <p role="alert" className="py-12 text-xl font-bold">{NOT_OWNER}</p>
         }
         return <EditForm product={product} />
       }}

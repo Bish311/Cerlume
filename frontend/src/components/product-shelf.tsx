@@ -1,13 +1,12 @@
 import type { FocusEvent } from 'react'
 import { Link } from 'react-router'
 import type { DepartmentShelf } from '../api/types'
+import { revealOnKeyboardFocus } from '../lib/reveal'
 import { SHELF_CLASS, SHELF_HEADER_CLASS, SHELF_ITEM_CLASS } from '../lib/ui-classes'
 import { ProductCard } from './product-card'
 
 function reveal(event: FocusEvent<HTMLLIElement>) {
-  if (event.target.matches(':focus-visible')) {
-    event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }
+  revealOnKeyboardFocus(event.target, event.currentTarget)
 }
 
 export function ProductShelf({ department }: { department: DepartmentShelf }) {

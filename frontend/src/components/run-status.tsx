@@ -25,7 +25,7 @@ export function RunStatus({ steps, productId, error }: RunStatusProps) {
       {finished && (
         <div ref={result} tabIndex={-1} className="flex flex-col gap-2">
           {error && (
-            <p role="alert" className="text-danger">
+            <p role="alert" className="wrap-anywhere text-danger">
               {error}
             </p>
           )}

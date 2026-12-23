@@ -58,6 +58,22 @@ describe('DashboardLayout', () => {
     expect(screen.getByRole('link', { name: 'Waitlist' }).getAttribute('href')).toBe('/dashboard/waitlist')
   })
 
+  it('lets the links wrap and marks the current page without relying on colour', () => {
+    session = ADMIN_SESSION
+    renderLayout()
+    expect(screen.getByRole('navigation', { name: 'Dashboard' }).classList.contains('flex-wrap')).toBe(true)
+    const current = screen.getByRole('link', { name: 'Products' })
+    expect(current.getAttribute('aria-current')).toBe('page')
+    expect(current.className).toContain('font-semibold underline')
+    expect(screen.getByRole('link', { name: 'Upload' }).className).not.toContain('underline')
+  })
+
+  it('gives Sign out the height of the links on phones', () => {
+    session = ADMIN_SESSION
+    renderLayout()
+    expect(screen.getByRole('button', { name: 'Sign out' }).classList.contains('max-sm:min-h-11')).toBe(true)
+  })
+
   it('offers Analytics to an admin', () => {
     session = ADMIN_SESSION
     renderLayout()
