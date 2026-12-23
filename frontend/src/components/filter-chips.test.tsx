@@ -5,7 +5,7 @@ import { FilterChips } from './filter-chips'
 afterEach(cleanup)
 
 describe('FilterChips', () => {
-  it('groups the chips and names relaxed ones in their label', () => {
+  it('groups the chips and marks relaxed ones as optional on the chip and in its name', () => {
     render(
       <FilterChips
         chips={[
@@ -16,7 +16,7 @@ describe('FilterChips', () => {
       />,
     )
     expect(screen.getByRole('group', { name: 'Applied filters' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Remove filter black (relaxed)' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Remove filter black (optional)' }).textContent).toBe('black (optional)')
     expect(screen.getByRole('button', { name: 'Remove filter sofa' })).toBeTruthy()
   })
 

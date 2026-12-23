@@ -131,7 +131,7 @@ describe('search results', () => {
     start(null, reply({ ...FOUND, hits: [], relaxed: ['colour'] }))
     submit('grey sofa')
     await screen.findByText('No products matched your search', { ignore: '[role=status]' })
-    expect(item('grey (relaxed)')).toBeTruthy()
+    expect(item('grey (optional)')).toBeTruthy()
     expect(filtersButton()).toBeTruthy()
   })
 

@@ -25,14 +25,14 @@ export function FilterChips({ chips, onRemove }: FilterChipsProps) {
               onRemove(chip.field)
             }
           }}
-          aria-label={`Remove filter ${chip.label}${chip.relaxed ? ' (relaxed)' : ''}`}
+          aria-label={`Remove filter ${chip.label}${chip.relaxed ? ' (optional)' : ''}`}
           className={`${ITEM_CLASS} ${chip.relaxed ? 'border-dashed border-muted' : 'border-transparent'}`}
         >
           {chip.field === 'colour' && chip.label !== 'other' && (
             <span aria-hidden="true" data-colour={chip.label} className="size-4 shrink-0 rounded-full border border-muted" />
           )}
           {chip.label}
-          {chip.relaxed ? ' (relaxed)' : ''}
+          {chip.relaxed ? ' (optional)' : ''}
           <Icon name="close" />
         </button>
       ))}
