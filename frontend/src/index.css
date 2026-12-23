@@ -14,4 +14,28 @@
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
+
+  meter::-webkit-meter-bar {
+    background: var(--color-raised);
+  }
+
+  meter::-webkit-meter-optimum-value {
+    background: var(--color-accent);
+  }
+
+  meter::-moz-meter-bar {
+    background: var(--color-accent);
+  }
+
+  @supports selector(::-moz-meter-bar) {
+    meter {
+      background: var(--color-raised);
+    }
+  }
+
+  @media (forced-colors: active) {
+    meter::-webkit-meter-bar {
+      border: 1px solid CanvasText;
+    }
+  }
 }
