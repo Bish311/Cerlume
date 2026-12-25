@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,7 +13,10 @@ const APPROVED = {
 const useSession = vi.fn()
 const refreshSession = vi.fn()
 
-vi.mock('../api/auth', () => ({ useSession: () => useSession() as unknown }))
+vi.mock('../api/auth', async (actual) => ({
+  ...(await actual<typeof import('../api/auth')>()),
+  useSession: () => useSession() as unknown,
+}))
 vi.mock('../lib/supabase', () => ({ getSupabase: () => ({ auth: { refreshSession } }) }))
 
 function Where() {
@@ -20,16 +24,20 @@ function Where() {
   return <p>{`at ${location.pathname}${location.search}`}</p>
 }
 
+const client = new QueryClient()
+
 function guard() {
   return (
-    <MemoryRouter initialEntries={['/dashboard/upload?x=1']}>
-      <Routes>
-        <Route element={<RequireAuth />}>
-          <Route path="/dashboard/upload" element={<p>secret page</p>} />
-        </Route>
-        <Route path="/login" element={<Where />} />
-      </Routes>
-    </MemoryRouter>
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/dashboard/upload?x=1']}>
+        <Routes>
+          <Route element={<RequireAuth />}>
+            <Route path="/dashboard/upload" element={<p>secret page</p>} />
+          </Route>
+          <Route path="/login" element={<Where />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
   )
 }
 
@@ -76,15 +84,12 @@ describe('RequireAuth', () => {
     expect(refreshSession).toHaveBeenCalledTimes(1)
   })
 
-  it('renders nothing when the refreshed token is still waitlisted', async () => {
+  it('keeps the page hidden when the refreshed token is still waitlisted', async () => {
     useSession.mockReturnValue({ session: WAITLISTED_SESSION, loading: false })
     refreshSession.mockResolvedValue({ data: { session: WAITLISTED_SESSION }, error: null })
-    const view = renderGuard()
-    await vi.waitFor(() => {
-      expect(screen.queryByRole('status')).toBeNull()
-    })
+    renderGuard()
+    expect(await screen.findByRole('heading', { name: 'Account' })).toBeTruthy()
     expect(screen.queryByText('secret page')).toBeNull()
-    expect(view.container.textContent).toBe('')
     expect(refreshSession).toHaveBeenCalledTimes(1)
   })
 
