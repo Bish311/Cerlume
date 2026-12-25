@@ -84,6 +84,24 @@ async def test_unreadable_image_is_counted_and_the_rest_still_made(tmp_path: Pat
     assert (report.made, report.failed) == (1, 1)
 
 
+async def test_image_removed_during_the_run_is_counted_and_the_rest_still_made(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed(tmp_path, {"bish1.webp": webp(LARGE), "bish2.webp": webp(LARGE)})
+    storage = await opened(tmp_path)
+    get = storage.get
+
+    async def vanishing(key: str) -> bytes:
+        if key == "catalog/bish1.webp":
+            (tmp_path / key).unlink()
+        return await get(key)
+
+    monkeypatch.setattr(storage, "get", vanishing)
+    report = await make_card_images.make_card_images(storage, False)
+    assert (report.made, report.failed) == (1, 1)
+    assert await all_keys(storage, PREFIX) == ["catalog/bish2-card.webp", "catalog/bish2.webp"]
+
+
 @pytest.mark.parametrize(("data", "code"), [(webp(LARGE), 0), (b"broken", 1)])
 def test_main_runs_against_local_target(
     data: bytes, code: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

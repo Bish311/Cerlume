@@ -20,7 +20,7 @@ PAYLOAD = b"bish1-image-bytes"
 WEBP = "image/webp"
 OK_STATUS = 200
 ONE_MINUTE = timedelta(minutes=1)
-FOREVER = "public, max-age=31536000, immutable"
+ONE_DAY = "public, max-age=86400"
 
 
 def build_local(tmp_path: Path) -> LocalDiskStorage:
@@ -236,7 +236,7 @@ async def test_local_files_are_served_under_images(settings: Settings) -> None:
     assert response.status_code == OK_STATUS
     assert response.content == PAYLOAD
     assert response.headers["content-type"] == WEBP
-    assert response.headers["cache-control"] == FOREVER
+    assert response.headers["cache-control"] == ONE_DAY
 
 
 async def test_local_mount_creates_missing_directory(settings: Settings, tmp_path: Path) -> None:
@@ -264,7 +264,7 @@ async def test_r2_put_returns_public_url(settings: Settings) -> None:
     url = await build_r2(settings, client).put("catalog/a.webp", PAYLOAD, WEBP)
     assert url == f"{BASE_URL}/catalog/a.webp"
     assert client.objects == {"catalog/a.webp": PAYLOAD}
-    assert client.cache_control == {"catalog/a.webp": FOREVER}
+    assert client.cache_control == {"catalog/a.webp": ONE_DAY}
 
 
 async def test_r2_get_round_trip(settings: Settings) -> None:

@@ -286,7 +286,7 @@ Before the first public deploy:
 
 - **Proxy hops.** Set `TRUSTED_PROXY_HOPS=1` on the Cloud Run service. With 0, every anonymous visitor and every waitlisted account shares one rate-limit bucket, because the backend sees only the proxy address.
 - **Email templates.** In the cloud Supabase project, put `{{ .Token }}` in both the "Magic Link" and the "Confirm signup" templates. New users get "Confirm signup" while Confirm email is on, and it should stay on. Hosted Supabase's built-in mailer is heavily limited, so public sign-in needs custom SMTP.
-- **Order.** Deploy the backend first. Check that `GET /api/departments` returns 200. Then deploy the frontend. To roll back, do it in reverse: frontend first, then backend.
+- **Order.** Deploy the backend first. Check that `GET /api/departments` returns 200. Then run `uv run python -m scripts.make_card_images --target cloud` in `backend/`, and only then deploy the frontend: cards need the small copies, and the old backend's nightly sweep would delete them. To roll back, do it in reverse: frontend first, then backend.
 - **Spend cap.** Set a credit limit on the OpenRouter key. `DAILY_BUDGET_MICROUSD` is a soft cap in the app, and the key limit is the hard stop.
 - **Admin.** After you promote yourself with the SQL line from the local setup, sign out and in again so the token carries the role.
 - **Old demo rows.** Rows uploaded under the old shared demo account are public. Copy that account's id before you delete it. After the new code is live, run `update products set visibility = 'private' where created_by = '<old demo user id>';`, then delete the old demo account promptly.

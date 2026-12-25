@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from botocore.exceptions import BotoCoreError, ClientError
 from pydantic import ValidationError
 
-from app.core.errors import CerlumeError, UnsupportedImage
+from app.core.errors import CerlumeError, NotFound, UnsupportedImage
 from app.core.logging import get_logger
 from app.core.storage import Storage, build_storage
 from app.core.storage_key import IMAGE_SUFFIX, card_name, is_card
@@ -31,7 +31,7 @@ class CardReport:
 async def make_card(storage: Storage, key: str, report: CardReport) -> None:
     try:
         card = compress_card(await storage.get(key))
-    except UnsupportedImage:
+    except (NotFound, UnsupportedImage):
         logger.exception("could not read stored image %s", key)
         report.failed += 1
         return

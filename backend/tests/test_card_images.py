@@ -74,6 +74,23 @@ async def test_ingest_stores_a_card_copy_and_embeds_the_full_image(
     assert llm.embedded == await deps.storage.get(key)
 
 
+async def test_a_failed_card_write_leaves_no_product(
+    settings: Settings, pool: asyncpg.Pool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    deps = build_deps(settings, pool, FakeLlm(enrich_script(enrichment())))
+    put = deps.storage.put
+
+    async def refuse_cards(key: str, data: bytes, content_type: str) -> str:
+        if key.endswith("-card.webp"):
+            raise StorageFailure(key)
+        return await put(key, data, content_type)
+
+    monkeypatch.setattr(deps.storage, "put", refuse_cards)
+    with pytest.raises(StorageFailure):
+        await collect(deps, ingest_input(encode_png((900, 900))))
+    assert await pool.fetchval("select count(*) from products") == 0
+
+
 async def test_uploaded_product_reports_its_card_url(
     settings: Settings, pool: asyncpg.Pool, redis: object
 ) -> None:

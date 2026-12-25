@@ -6,7 +6,7 @@ FORBIDDEN_CHARS = ("\\", ":")
 PARENT_PART = ".."
 IMAGE_SUFFIX = ".webp"
 CARD_SUFFIX = "-card.webp"
-IMAGE_CACHE_CONTROL = "public, max-age=31536000, immutable"
+IMAGE_CACHE_CONTROL = "public, max-age=86400"
 
 
 def card_name(name: str) -> str:
