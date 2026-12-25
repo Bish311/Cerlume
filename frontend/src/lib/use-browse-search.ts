@@ -32,7 +32,7 @@ export function useBrowseSearch() {
   }
 
   function setText(text: string) {
-    setQuery({ ...query, text, cleared: text === query.text ? query.cleared : [] })
+    setQuery({ ...query, text })
   }
 
   function submit() {
@@ -55,7 +55,7 @@ export function useBrowseSearch() {
 
   function refilter(field: FilterField, value: string | null, go: (next: Query) => void) {
     const filters = { ...query.filters, [field]: value }
-    const cleared = [...new Set([...(submitted?.cleared ?? []), ...query.cleared, ...(value ? [] : [field])])]
+    const cleared = [...new Set([...query.cleared, ...(value ? [] : [field])])]
     setQuery({ ...query, filters, cleared })
     if (submitted) {
       setImageError(null)

@@ -74,6 +74,45 @@ describe('useBrowseSearch', () => {
     expect(lastForm(fetchStub).get('cleared')).toBe('["colour"]')
   })
 
+  it.each([
+    ['a trailing space', ['grey sofa ']],
+    ['a letter typed and deleted', ['grey sofax', 'grey sofa']],
+  ])('keeps removed chips removed after %s', async (_name, typed) => {
+    const hook = await searched()
+    act(() => {
+      hook.result.current.removeChip('colour')
+    })
+    for (const text of typed) {
+      act(() => {
+        hook.result.current.setText(text)
+      })
+    }
+    act(() => {
+      hook.result.current.submit()
+    })
+    await waitFor(() => {
+      expect(fetchStub).toHaveBeenCalledTimes(3)
+    })
+    expect(lastForm(fetchStub).get('cleared')).toBe('["colour"]')
+  })
+
+  it('keeps a waiting removal when a letter is typed before the next menu change', async () => {
+    const hook = await searched()
+    act(() => {
+      hook.result.current.setFilter('colour', '')
+    })
+    act(() => {
+      hook.result.current.setText('grey sofax')
+    })
+    act(() => {
+      hook.result.current.setFilter('material', 'wood')
+    })
+    await waitFor(() => {
+      expect(fetchStub).toHaveBeenCalledTimes(2)
+    })
+    expect(lastForm(fetchStub).get('cleared')).toBe('["colour"]')
+  })
+
   it('resets removed chips once the text changes', async () => {
     const hook = await searched()
     act(() => {
@@ -82,7 +121,6 @@ describe('useBrowseSearch', () => {
     act(() => {
       hook.result.current.setText('blue sofa')
     })
-    expect(hook.result.current.query.cleared).toEqual([])
     act(() => {
       hook.result.current.submit()
     })

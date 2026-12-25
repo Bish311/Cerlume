@@ -30,7 +30,7 @@ export function withFilter(response: SearchResponse, field: FilterField, value: 
 export function menuFilters(chosen: SearchFilters, understood: SearchFilters | undefined): SearchFilters {
   const shown = { ...understood }
   for (const field of TEXT_FIELDS) {
-    shown[field] = chosen[field] ?? shown[field]
+    shown[field] = chosen[field] === undefined ? shown[field] : chosen[field]
   }
   return shown
 }

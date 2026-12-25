@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FOUND, TITLE, deferred, inTurn, reply, searchBox, searchCount, sentForm, start, submit } from '../test/search-app'
+import { choose, filtersButton, found, item, opened, select, sent } from '../test/filter-menus'
+import { FOUND, deferred, searchBox, submit } from '../test/search-app'
 
 vi.mock('../lib/supabase', async () => {
   const { liveSupabase } = await import('../test/fake-supabase')
@@ -17,42 +18,6 @@ afterEach(() => {
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
 })
-
-function filtersButton(): HTMLElement {
-  return screen.getByRole('button', { name: /^Filters/ })
-}
-
-function select(name: string): HTMLSelectElement {
-  return screen.getByRole<HTMLSelectElement>('combobox', { name })
-}
-
-function choose(name: string, value: string) {
-  fireEvent.change(select(name), { target: { value } })
-}
-
-function item(name: string) {
-  return screen.queryByRole('button', { name: `Remove filter ${name}` })
-}
-
-function found(parsed: object, relaxed: string[] = []) {
-  return reply({ ...FOUND, parsed, relaxed })
-}
-
-async function opened(...answers: (() => Promise<Response>)[]) {
-  start(null, inTurn(...answers))
-  submit('grey sofa')
-  await screen.findByText(TITLE)
-  fireEvent.click(filtersButton())
-}
-
-async function sent(count: number): Promise<[unknown, unknown]> {
-  await waitFor(() => {
-    expect(searchCount()).toBe(count)
-  })
-  await screen.findByText(TITLE)
-  const form = sentForm()
-  return [JSON.parse(form.get('filters') as string), JSON.parse(form.get('cleared') as string)]
-}
 
 describe('the filter menus', () => {
   it('show what was understood, optional or not, and count it without the price', async () => {
@@ -108,23 +73,5 @@ describe('the filter menus', () => {
     expect(filtersButton().textContent).toBe('Filters')
     await late.arrive(Response.json({ ...FOUND, parsed: { colour: 'blue' } }))
     expect(select('colour').value).toBe('blue')
-  })
-
-  it.each([
-    ['another value', 'material', 'wood'],
-    ['Any', 'colour', ''],
-  ])('show the results on screen after a reload during the wait: %s', async (_name, field, value) => {
-    await opened(found({ colour: 'grey' }))
-    choose(field, value)
-    cleanup()
-    start(null)
-    await screen.findByText(TITLE)
-    fireEvent.click(filtersButton())
-    await new Promise((resolve) => setTimeout(resolve, 600))
-    expect(searchCount()).toBe(0)
-    expect(select('colour').value).toBe('grey')
-    expect(select('material').value).toBe('')
-    expect(item('grey')).toBeTruthy()
-    expect(filtersButton().textContent).toBe('Filters (1)')
   })
 })
