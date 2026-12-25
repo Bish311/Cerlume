@@ -4,15 +4,15 @@ from app.catalog.repo import get_image_key, get_product, insert_product, update_
 from app.catalog.schemas import NewProduct, TextUpdate
 from app.core.deps import AppDeps
 from app.core.errors import InvalidProductData
+from app.core.storage_key import IMAGE_SUFFIX
 from app.ingestion.embed_text import build_embed_text
 from app.ingestion.nodes_shared import NodeUpdate, current_deps, emit
 from app.ingestion.schemas import Attributes, IngestInput, IngestState
+from app.ingestion.store_image import store_image
 from app.ingestion.vocab import OTHER
 
 IMAGE_PREFIX = "catalog/"
 SHARED_OWNER = "shared"
-IMAGE_SUFFIX = ".webp"
-IMAGE_TYPE = "image/webp"
 PRODUCT_ID_MESSAGE = "product_id is required to edit a product"
 
 
@@ -59,7 +59,7 @@ async def create_row(deps: AppDeps, state: IngestState) -> UUID:
     data, attributes = state.data, state.attributes
     owner = str(data.created_by) if data.created_by else SHARED_OWNER
     key = f"{IMAGE_PREFIX}{owner}/{state.sha}{IMAGE_SUFFIX}"
-    url = await deps.storage.put(key, state.full_webp, IMAGE_TYPE)
+    url = await store_image(deps.storage, key, state.full_webp)
     product = NewProduct(
         source=data.source,
         source_id=data.source_id,

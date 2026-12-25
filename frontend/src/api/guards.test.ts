@@ -6,6 +6,7 @@ const product = {
   id: 'p1',
   title: 'Oak shelf',
   image_url: 'https://img.test/p1.jpg',
+  card_image_url: 'https://img.test/p1-card.jpg',
   price_cents: 4999,
   inventory_count: 3,
   is_mine: false,
@@ -61,6 +62,9 @@ describe('guards reject malformed bodies', () => {
     expect(isProduct({ ...product, id: undefined })).toBe(false)
     expect(isProduct({ ...product, price_cents: '4999' })).toBe(false)
     expect(isProduct(null)).toBe(false)
+  })
+  it('product without a card image', () => {
+    expect(isProduct({ ...product, card_image_url: undefined })).toBe(false)
   })
   it('product page with a bad item or no total', () => {
     expect(isProductPage({ items: [{}], total: 1 })).toBe(false)

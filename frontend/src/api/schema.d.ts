@@ -306,6 +306,8 @@ export interface components {
         Product: {
             /** Brand */
             brand: string | null;
+            /** Card Image Url */
+            readonly card_image_url: string;
             /** Category */
             category: string | null;
             /** Colour */

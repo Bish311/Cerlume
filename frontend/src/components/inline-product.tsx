@@ -19,7 +19,7 @@ export function InlineProduct({ id }: { id: string }) {
       className="group relative my-2 flex max-w-sm items-center gap-3 rounded-card bg-surface p-2"
     >
       <div className="w-16 shrink-0">
-        <ProductPhoto src={data.image_url} alt={data.title} />
+        <ProductPhoto src={data.card_image_url} alt={data.title} />
       </div>
       <span className="flex min-w-0 flex-col">
         <span aria-hidden="true" className="line-clamp-2 break-words text-sm font-medium group-hover:underline">

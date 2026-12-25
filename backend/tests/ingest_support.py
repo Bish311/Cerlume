@@ -62,10 +62,14 @@ class SlowEmbedLlm(FakeLlm):
         return await super().embed(text, image_webp)
 
 
-def make_image(colour: tuple[int, int, int]) -> bytes:
+def encode_png(size: tuple[int, int], colour: tuple[int, int, int] = (200, 30, 30)) -> bytes:
     buffer = io.BytesIO()
-    Image.new("RGB", IMAGE_SIZE, colour).save(buffer, format="PNG")
+    Image.new("RGB", size, colour).save(buffer, format="PNG")
     return buffer.getvalue()
+
+
+def make_image(colour: tuple[int, int, int]) -> bytes:
+    return encode_png(IMAGE_SIZE, colour)
 
 
 def enrichment(**overrides: object) -> Enrichment:

@@ -2,9 +2,10 @@ from datetime import datetime
 from typing import Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
 
 from app.catalog.departments import DepartmentSlug
+from app.core.storage_key import card_name
 from app.core.text import reject_nul
 
 ProductSource = Literal["abo", "upload"]
@@ -44,6 +45,11 @@ class ProductFields(BaseModel):
 
 class Product(ProductFields):
     is_mine: bool
+
+    @computed_field
+    @property
+    def card_image_url(self) -> str:
+        return card_name(self.image_url)
 
 
 class ProductRow(ProductFields):

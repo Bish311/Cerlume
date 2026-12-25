@@ -10,7 +10,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from app.core.config import Settings
 from app.core.errors import NotFound, StorageFailure
-from app.core.storage_key import validate_key
+from app.core.storage_key import IMAGE_CACHE_CONTROL, validate_key
 
 if TYPE_CHECKING:
     from types_aiobotocore_s3 import S3Client
@@ -55,7 +55,11 @@ class R2Storage:
     async def put(self, key: str, data: bytes, content_type: str) -> str:
         client = await self._s3()
         await client.put_object(
-            Bucket=self._bucket, Key=validate_key(key), Body=data, ContentType=content_type
+            Bucket=self._bucket,
+            Key=validate_key(key),
+            Body=data,
+            ContentType=content_type,
+            CacheControl=IMAGE_CACHE_CONTROL,
         )
         return f"{self._base_url}/{key}"
 
