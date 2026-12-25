@@ -10,6 +10,18 @@
     <meta property="og:type" content="website" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>Cerlume</title>
+    <script>
+      try {
+        const choice = localStorage.getItem('cerlume-theme-choice')
+        if (choice === 'light' || choice === 'dark') {
+          document.documentElement.dataset.theme = choice
+        }
+      } catch (error) {
+        if (!(error instanceof DOMException)) {
+          throw error
+        }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

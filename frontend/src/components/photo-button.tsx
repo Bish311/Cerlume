@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { IMAGE_ACCEPT } from '../lib/image-limit'
 import { ICON_BUTTON_CLASS } from '../lib/ui-classes'
 import { useObjectUrl } from '../lib/use-object-url'
@@ -10,6 +11,7 @@ interface PhotoButtonProps {
 
 export function PhotoButton({ image, onImage }: PhotoButtonProps) {
   const url = useObjectUrl(image)
+  const input = useRef<HTMLInputElement>(null)
   return (
     <div className="flex shrink-0 items-center gap-1">
       {image && (
@@ -19,6 +21,7 @@ export function PhotoButton({ image, onImage }: PhotoButtonProps) {
             type="button"
             aria-label="Remove photo"
             onClick={() => {
+              input.current?.focus()
               onImage(undefined)
             }}
             className={`${ICON_BUTTON_CLASS} text-muted`}
@@ -32,6 +35,7 @@ export function PhotoButton({ image, onImage }: PhotoButtonProps) {
       >
         <span className="sr-only">Search with a photo</span>
         <input
+          ref={input}
           type="file"
           accept={IMAGE_ACCEPT}
           className="sr-only"

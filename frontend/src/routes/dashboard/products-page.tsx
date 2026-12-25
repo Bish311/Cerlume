@@ -29,6 +29,7 @@ export function ProductsPage() {
   return (
     <>
       <PageTitle name="Products" />
+      <h1 className="font-bold tracking-tight text-3xl">Products</h1>
       <ViewState query={query} empty="No products yet" isEmpty={(page) => page.items.length === 0}>
         {(page) => (
           <>

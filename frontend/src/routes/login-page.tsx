@@ -9,13 +9,14 @@ export function LoginPage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const [email, setEmail] = useState<string | null>(null)
+  const [changing, setChanging] = useState(false)
 
   return (
     <div className="mx-auto flex max-w-sm flex-col gap-6">
       <PageTitle name="Sign in" />
       <h1 className="font-bold tracking-tight text-3xl">Sign in</h1>
       {email === null ? (
-        <EmailForm onSent={setEmail} />
+        <EmailForm autoFocus={changing} onSent={setEmail} />
       ) : (
         <CodeForm
           email={email}
@@ -23,6 +24,7 @@ export function LoginPage() {
             void navigate(safeNext(params.get('next')), { replace: true })
           }}
           onBack={() => {
+            setChanging(true)
             setEmail(null)
           }}
         />

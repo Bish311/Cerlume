@@ -30,6 +30,7 @@ export function CostPerDay({ rows }: { rows: AnalyticsSummary['cost_per_day'] })
                   min={0}
                   max={peak}
                   value={row.cost_microusd}
+                  aria-valuetext={formatMicroUsd(row.cost_microusd)}
                   className="h-2 w-full accent-accent"
                 />
               </td>

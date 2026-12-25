@@ -4,10 +4,11 @@ import { buttonClass } from '../lib/ui-classes'
 import { TextField } from './text-field'
 
 interface EmailFormProps {
+  autoFocus: boolean
   onSent: (email: string) => void
 }
 
-export function EmailForm({ onSent }: EmailFormProps) {
+export function EmailForm({ autoFocus, onSent }: EmailFormProps) {
   const [email, setEmail] = useState('')
   const sendCode = useSendCode()
 
@@ -28,6 +29,7 @@ export function EmailForm({ onSent }: EmailFormProps) {
         type="email"
         required
         autoComplete="email"
+        autoFocus={autoFocus}
         value={email}
         onChange={(event) => {
           setEmail(event.target.value)

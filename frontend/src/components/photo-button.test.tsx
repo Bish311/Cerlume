@@ -41,5 +41,11 @@ describe('PhotoButton', () => {
     expect(screen.getByRole('img', { name: 'Your photo' }).getAttribute('src')).toBe('blob:bish-1')
     fireEvent.click(screen.getByRole('button', { name: 'Remove photo' }))
     expect(onImage).toHaveBeenCalledWith(undefined)
+    expect(document.activeElement).toBe(screen.getByLabelText('Search with a photo'))
+  })
+
+  it('takes no focus when it appears', () => {
+    render(<PhotoButton image={FILE} onImage={() => undefined} />)
+    expect(document.activeElement).toBe(document.body)
   })
 })
