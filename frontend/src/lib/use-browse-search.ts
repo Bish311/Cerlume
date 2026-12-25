@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
-import { EMPTY_QUERY, loadSaved, save } from './browse-storage'
+import { useState } from 'react'
+import { EMPTY_QUERY } from './browse-storage'
 import { IMAGE_LOST_HINT, imageProblem } from './image-limit'
 import { nextSearch } from './next-search'
 import { isSignInRequired } from './quota'
 import { useLater } from './use-later'
-import { useSearchRun } from './use-search-run'
+import { useSavedSearch } from './use-saved-search'
 import type { FilterField } from '../api/types'
 import type { Query } from './browse-storage'
 import type { VocabField } from './vocab'
@@ -12,12 +12,10 @@ import type { VocabField } from './vocab'
 const FILTER_WAIT_MS = 500
 
 export function useBrowseSearch() {
-  const [saved] = useState(loadSaved)
+  const { query, setQuery, submitted, setSubmitted, restoring, claim, ...searchRun } = useSavedSearch()
+  const { search, response, readout, send, adjust, forget, drop } = searchRun
   const [dismissed, setDismissed] = useState<Error | null>(null)
   const [imageError, setImageError] = useState<string | null>(null)
-  const [query, setQuery] = useState<Query>(saved?.query ?? EMPTY_QUERY)
-  const [submitted, setSubmitted] = useState<Query | undefined>(saved?.submitted)
-  const { search, response, readout, send, adjust, forget, drop } = useSearchRun(saved?.response)
 
   const later = useLater(run, FILTER_WAIT_MS)
 
@@ -28,10 +26,6 @@ export function useBrowseSearch() {
     setSubmitted(next)
     send(next)
   }
-
-  useEffect(() => {
-    save({ query, submitted, response })
-  }, [query, submitted, response])
 
   function closeSignIn() {
     setDismissed(search.error)
@@ -96,5 +90,5 @@ export function useBrowseSearch() {
     drop()
   }
 
-  return { search: { ...search, data: response, isIdle: search.isIdle && !response }, readout, query, submitted, imageError, signInNeeded: isSignInRequired(search.error) && search.error !== dismissed, closeSignIn, setText, submit, setImage, setFilter, removeChip, reset }
+  return { search: { ...search, data: response, isIdle: search.isIdle && !response }, readout, query, submitted, imageError, signInNeeded: isSignInRequired(search.error) && search.error !== dismissed, closeSignIn, setText, submit, setImage, setFilter, removeChip, reset, restoring, claim }
 }

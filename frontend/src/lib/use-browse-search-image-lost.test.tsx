@@ -33,7 +33,7 @@ describe('useBrowseSearch restored without its image', () => {
     sessionStorage.setItem(
       KEY,
       JSON.stringify({
-        v: 2,
+        v: 3,
         query: { text: '', filters: {}, cleared: [] },
         submitted: { text: '', filters: {}, cleared: [], hadImage: true },
         response: RESPONSE,
@@ -55,7 +55,7 @@ describe('useBrowseSearch restored without its image', () => {
     sessionStorage.setItem(
       KEY,
       JSON.stringify({
-        v: 2,
+        v: 3,
         query: { text: 'grey sofa', filters: {}, cleared: [] },
         submitted: { text: 'grey sofa', filters: {}, cleared: [], hadImage: true },
         response: RESPONSE,
@@ -86,7 +86,7 @@ describe('useBrowseSearch waiting without its image', () => {
   function changeTwoMenus(text: string) {
     const submitted = { text, filters: {}, cleared: [], hadImage: true }
     const query = { text, filters: {}, cleared: [] }
-    sessionStorage.setItem(KEY, JSON.stringify({ v: 2, query, submitted, response: RESPONSE }))
+    sessionStorage.setItem(KEY, JSON.stringify({ v: 3, query, submitted, response: RESPONSE }))
     const hook = renderHook(() => useBrowseSearch(), { wrapper })
     act(() => {
       hook.result.current.setFilter('material', 'wood')

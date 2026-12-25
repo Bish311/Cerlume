@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { useSession } from '../api/auth'
@@ -9,12 +10,14 @@ import { SignInPrompt } from './sign-in-prompt'
 
 export function BrowseProvider({ children }: { children: ReactNode }) {
   const browse = useBrowseSearch()
+  const queryClient = useQueryClient()
   const { session, loading } = useSession()
   const location = useLocation()
   const userId = session?.user.id
   const knownUser = useRef<string>(undefined)
   const clearSearch = useEffectEvent(browse.reset)
   const closePrompt = useEffectEvent(browse.closeSignIn)
+  const claimSearch = useEffectEvent(browse.claim)
   const dropRejected = useEffectEvent(() => {
     if (isSignInRequired(browse.search.error)) {
       browse.search.reset()
@@ -27,11 +30,13 @@ export function BrowseProvider({ children }: { children: ReactNode }) {
     }
     if (knownUser.current && knownUser.current !== userId) {
       clearSearch()
+      void queryClient.resetQueries()
     } else if (userId) {
       dropRejected()
     }
+    claimSearch(userId)
     knownUser.current = userId
-  }, [loading, userId])
+  }, [loading, userId, queryClient])
 
   useEffect(() => {
     closePrompt()

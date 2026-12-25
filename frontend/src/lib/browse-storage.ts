@@ -15,10 +15,11 @@ export interface Saved {
   query: Query
   submitted: Query | undefined
   response: SearchResponse | undefined
+  owner?: string
 }
 
 const STORAGE_KEY = 'cerlume.browse'
-const STORAGE_VERSION = 2
+const STORAGE_VERSION = 3
 
 // a File cannot go in sessionStorage: it survives in-app navigation only, not a reload
 let keptImages: { query?: File; submitted?: File } = {}
@@ -51,11 +52,12 @@ export function loadSaved(): Saved | undefined {
     if (!isRecord(data) || data.v !== STORAGE_VERSION) {
       return undefined
     }
-    const { query, submitted, response } = data
+    const { query, submitted, response, owner } = data
     const valid =
       isSavedQuery(query) &&
       (submitted === undefined || isSavedQuery(submitted)) &&
-      (response === undefined || isSearchResponse(response))
+      (response === undefined || isSearchResponse(response)) &&
+      (owner === undefined || typeof owner === 'string')
     if (!valid) {
       return undefined
     }
@@ -67,13 +69,14 @@ export function loadSaved(): Saved | undefined {
         imageLost: submitted.hadImage === true && !keptImages.submitted,
       },
       response,
+      owner,
     }
   } catch {
     return undefined
   }
 }
 
-export function save({ query, submitted, response }: Saved) {
+export function save({ query, submitted, response, owner }: Saved) {
   keptImages = { query: query.image, submitted: submitted?.image }
   try {
     if (query === EMPTY_QUERY && !submitted && !response) {
@@ -81,7 +84,7 @@ export function save({ query, submitted, response }: Saved) {
       return
     }
     const kept = response && submitted ? { ...strip(submitted), hadImage: !!submitted.image || !!submitted.imageLost } : undefined
-    const body = { v: STORAGE_VERSION, query: strip(query), submitted: kept, response }
+    const body = { v: STORAGE_VERSION, query: strip(query), submitted: kept, response, owner }
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(body))
   } catch {
     // storage full or blocked: browsing still works, just without restore

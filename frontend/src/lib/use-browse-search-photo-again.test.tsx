@@ -41,7 +41,7 @@ async function addPhoto(hook: BrowseHook) {
 async function addLostPhoto(text: string) {
   const query = { text, filters: {}, cleared: [] }
   const submitted = { ...query, hadImage: true }
-  sessionStorage.setItem(KEY, JSON.stringify({ v: 2, query, submitted, response: RESPONSE }))
+  sessionStorage.setItem(KEY, JSON.stringify({ v: 3, query, submitted, response: RESPONSE }))
   const hook = renderBrowse()
   await chooseCategory(hook)
   act(() => {

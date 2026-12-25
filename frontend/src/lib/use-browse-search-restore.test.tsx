@@ -105,8 +105,9 @@ describe('useBrowseSearch restore', () => {
     ['not json', '{oops'],
     ['an old version', JSON.stringify({ v: 0, query: { text: 'x', filters: {}, cleared: [] } })],
     ['a version 1 value', JSON.stringify({ v: 1, query: { text: 'x', filters: {}, cleared: [] }, offset: 0 })],
-    ['a bad shape', JSON.stringify({ v: 2, query: { text: 5 } })],
-    ['a bad response', JSON.stringify({ v: 2, query: { text: 'x', filters: {}, cleared: [] }, response: { hits: 1 } })],
+    ['a version 2 value', JSON.stringify({ v: 2, query: { text: 'x', filters: {}, cleared: [] } })],
+    ['a bad shape', JSON.stringify({ v: 3, query: { text: 5 } })],
+    ['a bad response', JSON.stringify({ v: 3, query: { text: 'x', filters: {}, cleared: [] }, response: { hits: 1 } })],
   ])('ignores a corrupt saved value: %s', (_name, value) => {
     sessionStorage.setItem(KEY, value)
     const hook = renderHook(() => useBrowseSearch(), { wrapper })
