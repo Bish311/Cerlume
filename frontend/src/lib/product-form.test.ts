@@ -22,6 +22,15 @@ describe('buildPatch', () => {
     expect(buildPatch(PRODUCT, values)).toEqual({ title: 'Bish1 oak chair', inventory_count: 8 })
   })
 
+  it.each(['', '   '])('sends an empty brand when a set brand is cleared to "%s"', (brand) => {
+    expect(buildPatch(PRODUCT, { ...valuesFromProduct(PRODUCT), brand })).toEqual({ brand: '' })
+  })
+
+  it('sends no brand when there was none and it stays empty', () => {
+    const bare = makeProduct({ brand: null })
+    expect(buildPatch(bare, { ...valuesFromProduct(bare), brand: '  ' })).toEqual({})
+  })
+
   it('is empty when nothing changed', () => {
     expect(buildPatch(PRODUCT, valuesFromProduct(PRODUCT))).toEqual({})
   })

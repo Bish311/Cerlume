@@ -100,14 +100,14 @@ describe('EditPage', () => {
     expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull()
   })
 
-  it('lets a demo user edit their own product and hints that brand sticks', async () => {
+  it('lets a demo user edit their own product and clear its brand', async () => {
     session = DEMO_SESSION
     respond('')
     stub = vi.fn(() => Promise.resolve(Response.json({ ...PRODUCT, is_mine: true })))
     vi.stubGlobal('fetch', stub)
     renderPage()
     expect(await screen.findByRole('button', { name: 'Save changes' })).toBeTruthy()
-    expect(screen.getByText(/brand cannot be cleared/i)).toBeTruthy()
+    expect(screen.queryByText(/brand cannot be cleared/i)).toBeNull()
     expect(screen.getByLabelText('Price (USD)').getAttribute('inputmode')).toBe('decimal')
   })
 

@@ -128,8 +128,10 @@ class ProductPatch(BaseModel):
 
     @field_validator("brand")
     @classmethod
-    def blank_brand_is_not_given(cls, value: str | None) -> str | None:
-        return value or None
+    def blank_brand_clears(cls, value: str | None) -> str | None:
+        if value is None or value.strip():
+            return value
+        return ""
 
     @model_validator(mode="after")
     def require_a_field(self) -> Self:

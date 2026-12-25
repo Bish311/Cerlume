@@ -5,9 +5,14 @@ from app.catalog.schemas import NewProduct, ProductPatch
 from app.core.storage_key import card_name
 
 
-def test_empty_brand_is_treated_as_not_given() -> None:
-    patch = ProductPatch(brand="", price_cents=100)
-    assert patch.brand is None
+@pytest.mark.parametrize("brand", ["", "   "])
+def test_blank_brand_alone_is_a_request_to_clear_it(brand: str) -> None:
+    assert ProductPatch(brand=brand).brand == ""
+
+
+def test_missing_or_null_brand_is_not_given() -> None:
+    assert ProductPatch(price_cents=100).brand is None
+    assert ProductPatch(brand=None, price_cents=100).brand is None
 
 
 def test_named_brand_is_kept() -> None:

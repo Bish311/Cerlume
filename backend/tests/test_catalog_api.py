@@ -563,6 +563,46 @@ async def test_patch_to_empty_string_clears_the_field(
     assert stored == ""
 
 
+class TextRecordingLlm(FakeLlm):
+    embedded: str | None = None
+
+    async def embed(self, text: str, image_webp: bytes | None) -> list[float]:
+        self.embedded = text
+        return await super().embed(text, image_webp)
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+async def test_patch_with_a_blank_brand_clears_it_and_the_embedding_text(
+    blank: str, settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    llm = TextRecordingLlm()
+    async with api_client(settings, pool, llm) as api:
+        product_id = await seed_stored(api, DEMO_ID, pool, brand=NEW_BRAND)
+        response = await api.client.patch(
+            f"/api/products/{product_id}", json={"brand": blank}, headers=demo_headers()
+        )
+    assert parse_sse(response.text)[-1].event == "done"
+    assert (await get_product(pool, product_id)).brand is None
+    assert llm.embedded == "Bish1 Walnut Side Table"
+
+
+@pytest.mark.parametrize("extra", [{}, {"brand": None}])
+async def test_patch_without_a_brand_keeps_it(
+    extra: dict[str, object], settings: Settings, pool: asyncpg.Pool, redis: RedisClient
+) -> None:
+    llm = TextRecordingLlm()
+    async with api_client(settings, pool, llm) as api:
+        product_id = await seed_stored(api, DEMO_ID, pool, brand=NEW_BRAND)
+        response = await api.client.patch(
+            f"/api/products/{product_id}",
+            json={"title": NEW_TITLE, **extra},
+            headers=demo_headers(),
+        )
+    assert parse_sse(response.text)[-1].event == "done"
+    assert (await get_product(pool, product_id)).brand == NEW_BRAND
+    assert llm.embedded == f"{NEW_TITLE}, {NEW_BRAND}"
+
+
 async def test_text_edits_from_the_same_stale_copy_both_survive(
     settings: Settings, pool: asyncpg.Pool, redis: RedisClient
 ) -> None:
@@ -602,7 +642,7 @@ async def test_admin_can_patch_anything(
         {"inventory_count": -1},
         {"price_cents": MAX_INT4 + 1},
         {"inventory_count": MAX_INT4 + 1},
-        {"brand": ""},
+        {"brand": None},
     ],
 )
 async def test_invalid_patch_is_422(

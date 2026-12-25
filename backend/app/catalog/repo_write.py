@@ -10,7 +10,7 @@ from app.core.errors import NotFound
 UPDATE_TEXT_SQL = """
 update products
 set title = coalesce($2, title),
-    brand = coalesce($3, brand),
+    brand = nullif(coalesce($3, brand), ''),
     details = coalesce($4, details),
     description = coalesce($5, description),
     embedding = $6,

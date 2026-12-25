@@ -13,12 +13,9 @@ interface FieldProps {
   props: ProductFieldsProps
   multiline?: boolean
   inputMode?: 'decimal' | 'numeric'
-  hint?: string
 }
 
-const BRAND_HINT_ID = 'brand-hint'
-
-function Field({ label, field, props, multiline = false, inputMode, hint }: FieldProps) {
+function Field({ label, field, props, multiline = false, inputMode }: FieldProps) {
   const shared = {
     value: props.values[field],
     className: FIELD_CLASS,
@@ -27,26 +24,14 @@ function Field({ label, field, props, multiline = false, inputMode, hint }: Fiel
     },
   }
   return (
-    <div className="flex flex-col gap-1">
-      <label className="flex flex-col gap-1">
-        <span>{label}</span>
-        {multiline ? (
-          <textarea rows={3} {...shared} />
-        ) : (
-          <input
-            type="text"
-            inputMode={inputMode}
-            aria-describedby={hint ? BRAND_HINT_ID : undefined}
-            {...shared}
-          />
-        )}
-      </label>
-      {hint && (
-        <p id={BRAND_HINT_ID} className="text-sm text-muted">
-          {hint}
-        </p>
+    <label className="flex flex-col gap-1">
+      <span>{label}</span>
+      {multiline ? (
+        <textarea rows={3} {...shared} />
+      ) : (
+        <input type="text" inputMode={inputMode} {...shared} />
       )}
-    </div>
+    </label>
   )
 }
 
@@ -54,12 +39,7 @@ export function ProductFields(props: ProductFieldsProps) {
   return (
     <>
       <Field label="Title" field="title" props={props} />
-      <Field
-        label="Brand"
-        field="brand"
-        props={props}
-        hint={props.withText ? 'A brand cannot be cleared once it is set.' : undefined}
-      />
+      <Field label="Brand" field="brand" props={props} />
       <div className="grid grid-cols-2 gap-4">
         <Field label="Price (USD)" field="price" props={props} inputMode="decimal" />
         <Field label="Stock" field="inventory" props={props} inputMode="numeric" />
