@@ -133,7 +133,6 @@ describe('UploadPage', () => {
     vi.stubGlobal('fetch', vi.fn())
     renderPage()
     expect(screen.getByLabelText('Price (USD)').getAttribute('inputmode')).toBe('decimal')
-    expect(screen.queryByText(/brand cannot be cleared/i)).toBeNull()
   })
 
   it('blocks a submit without a photo', () => {

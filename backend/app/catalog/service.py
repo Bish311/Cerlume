@@ -24,6 +24,7 @@ from app.core.errors import (
 )
 from app.core.logging import get_logger
 from app.core.sse import sse_event
+from app.core.storage_key import card_name
 from app.ingestion.graph import run_ingest
 from app.ingestion.schemas import IngestInput, StepEvent
 
@@ -53,10 +54,11 @@ async def ensure_demo_capacity(deps: AppDeps, user: AuthUser) -> None:
 async def delete_product(deps: AppDeps, user: AuthUser, id: UUID) -> None:
     ensure_can_modify(user, await get_product(deps.pool, id))
     key = await delete_row(deps.pool, id)
-    try:
-        await deps.storage.delete(key)
-    except (StorageFailure, InvalidKey):
-        logger.exception("stored image %s left for the orphan sweep", key)
+    for name in (key, card_name(key)):
+        try:
+            await deps.storage.delete(name)
+        except (StorageFailure, InvalidKey):
+            logger.exception("stored image %s left for the orphan sweep", name)
 
 
 def edit_input(product: ProductRow, patch: ProductPatch) -> IngestInput:

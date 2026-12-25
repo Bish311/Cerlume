@@ -11,6 +11,7 @@ MAX_SOURCE_PIXELS = 50_000_000
 MAX_QUERY_PIXELS = 12_000_000
 FULL_LONGEST_SIDE = 800
 PREVIEW_LONGEST_SIDE = 512
+CARD_LONGEST_SIDE = 400
 WEBP_QUALITY = 82
 ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
 ALPHA_MODES = {"P", "LA", "PA"}
@@ -101,6 +102,10 @@ def render_webps(data: bytes, max_pixels: int, longest_sides: tuple[int, ...]) -
 def compress_image(data: bytes) -> CompressedImage:
     full, preview = render_webps(data, MAX_SOURCE_PIXELS, (FULL_LONGEST_SIDE, PREVIEW_LONGEST_SIDE))
     return CompressedImage(full_webp=full, preview_webp=preview)
+
+
+def compress_card(data: bytes) -> bytes:
+    return render_webps(data, MAX_SOURCE_PIXELS, (CARD_LONGEST_SIDE,))[0]
 
 
 def compress_preview(data: bytes, max_pixels: int = MAX_QUERY_PIXELS) -> bytes:

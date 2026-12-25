@@ -1,9 +1,24 @@
-import { useState } from 'react'
-import { isThemeChoice, readTheme, saveTheme } from '../lib/theme'
+import { useEffect, useState } from 'react'
+import { isThemeChoice, readTheme, saveTheme, showTheme, THEME_KEY } from '../lib/theme'
 import { FIELD_CLASS } from '../lib/ui-classes'
 
 export function ThemeSelect() {
   const [choice, setChoice] = useState(readTheme)
+
+  useEffect(() => {
+    function follow(event: StorageEvent) {
+      if (event.key === THEME_KEY || event.key === null) {
+        const stored = readTheme()
+        showTheme(stored)
+        setChoice(stored)
+      }
+    }
+    window.addEventListener('storage', follow)
+    return () => {
+      window.removeEventListener('storage', follow)
+    }
+  }, [])
+
   return (
     <label className="flex flex-col gap-1 text-sm text-muted">
       <span>Theme</span>

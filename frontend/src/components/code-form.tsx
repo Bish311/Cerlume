@@ -26,6 +26,7 @@ export function CodeForm({ email, onVerified, onBack }: CodeFormProps) {
         required
         inputMode="numeric"
         autoComplete="one-time-code"
+        autoFocus
         maxLength={6}
         pattern="[0-9]{6}"
         className="text-2xl tracking-widest"

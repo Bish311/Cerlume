@@ -26,6 +26,7 @@ from tests.storage_support import all_keys
 ITEM_COUNT = 3
 PROGRESS_ITEMS = 25
 SINGLE = 1
+FILES_PER_PRODUCT = 2
 COUNT_SQL = "select count(*) from products where source = 'abo'"
 TRACE_PREFIX = "import-"
 JPEG_HEAD = b"\xff\xd8\xff\xe0 rest"
@@ -113,7 +114,7 @@ async def test_import_counts_enrich_timeout_as_failed(
     report = await import_items(deps, items, FakeDownloader(items), concurrency=1)
     assert report == ImportReport(1, 0, ["B0Bish1"])
     assert await abo_rows(pool) == SINGLE
-    assert len(await all_keys(deps.storage, "catalog/")) == SINGLE
+    assert len(await all_keys(deps.storage, "catalog/")) == SINGLE * FILES_PER_PRODUCT
 
 
 async def test_unsafe_image_is_rejected_not_failed(settings: Settings, pool: asyncpg.Pool) -> None:

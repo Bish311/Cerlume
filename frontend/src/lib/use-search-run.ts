@@ -45,5 +45,10 @@ export function useSearchRun(saved: SearchResponse | undefined) {
     setReadout(undefined)
   }
 
-  return { search, response: search.data ?? restored, readout, send, adjust, forget, drop }
+  function restore(kept: SearchResponse | undefined) {
+    setRestored(kept)
+    setReadout(kept)
+  }
+
+  return { restore, search, response: search.data ?? restored, readout, send, adjust, forget, drop }
 }

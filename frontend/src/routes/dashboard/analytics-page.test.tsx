@@ -57,6 +57,8 @@ describe("AnalyticsPage", () => {
     expect(screen.getByText("bish1 teak bench")).toBeTruthy();
     expect(screen.getByText("$0.0007")).toBeTruthy();
     expect(screen.getAllByRole("meter")).toHaveLength(3);
+    const spend = screen.getByRole("meter", { name: "enrich spend on Dec 10, 2026" });
+    expect(spend.getAttribute("aria-valuetext")).toBe("$0.0007");
     const init = fetchMock.mock.calls[0]?.[1];
     expect(new Headers(init?.headers).get("Authorization")).toBe(
       "Bearer jwt-admin",

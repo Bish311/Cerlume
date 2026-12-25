@@ -78,6 +78,13 @@ describe('ProductsPage table', () => {
     scroll.mockRestore()
   })
 
+  it('has one level 1 heading', async () => {
+    renderPage()
+    await screen.findByRole('link', { name: 'Bish1 own chair' })
+    const headings = screen.getAllByRole('heading', { level: 1 })
+    expect(headings.map((heading) => heading.textContent)).toEqual(['Products'])
+  })
+
   it('caps the title narrowly on phones so that Edit shows', async () => {
     renderPage()
     const title = await screen.findByRole('link', { name: 'Bish1 own chair' })

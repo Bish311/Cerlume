@@ -5,10 +5,16 @@ import { BrowseProvider } from '../components/browse-provider'
 import { SiteHeader } from '../components/site-header'
 import { ThemeSelect } from '../components/theme-select'
 import { WaitlistBanner } from '../components/waitlist-banner'
+import { useBrowse } from '../lib/browse-context'
 import { useFocusOnNavigate } from '../lib/use-focus-on-navigate'
 
 function scrollKey(location: Location) {
   return location.key === 'default' ? `${location.pathname}${location.search}${location.hash}` : location.key
+}
+
+function RestoreScroll() {
+  const { restoring } = useBrowse()
+  return restoring ? null : <ScrollRestoration getKey={scrollKey} />
 }
 
 export function RootLayout() {
@@ -32,7 +38,7 @@ export function RootLayout() {
             See all products
           </Link>
         </footer>
-        <ScrollRestoration getKey={scrollKey} />
+        <RestoreScroll />
       </div>
     </BrowseProvider>
   )

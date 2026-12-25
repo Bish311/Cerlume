@@ -74,7 +74,7 @@ describe('BrowsePage restore', () => {
     sessionStorage.setItem(
       'cerlume.browse',
       JSON.stringify({
-        v: 2,
+        v: 3,
         query: { text: 'grey sofa', filters: {}, cleared: [] },
         submitted: { text: 'grey sofa', filters: {}, cleared: [] },
         response: { hits: [hit], parsed: { colour: 'grey' }, relaxed: [], trace_id: 't1' },

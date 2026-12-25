@@ -15,7 +15,7 @@ function shelf(slug: string, name: string) {
   return {
     slug,
     name,
-    cover: makeProduct({ id: `${slug}-cover`, image_url: `${image}-cover.jpg` }),
+    cover: makeProduct({ id: `${slug}-cover`, image_url: `${image}-cover.jpg`, card_image_url: `${image}-cover-card.jpg` }),
     items: [
       makeProduct({ id: `${slug}-1`, title: `Bish1 ${name} one`, image_url: `${image}-1.jpg` }),
       makeProduct({ id: `${slug}-2`, title: `Bish1 ${name} two`, image_url: `${image}-2.jpg` }),
@@ -56,7 +56,7 @@ describe('home page', () => {
     ])
     const photo = links[0]?.querySelector('img')
     expect(photo?.getAttribute('alt')).toBe('')
-    expect(photo?.getAttribute('src')).toBe('http://localhost:8000/images/shoes-cover.jpg')
+    expect(photo?.getAttribute('src')).toBe('http://localhost:8000/images/shoes-cover-card.jpg')
     expect(photo?.getAttribute('loading')).toBe('eager')
   })
 
@@ -115,7 +115,7 @@ describe('home page', () => {
     expect(screen.queryByRole('navigation', { name: 'Departments' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Shoes' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Browse Cerlume' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
     expect(screen.getByRole('combobox', { name: 'colour' })).toBeTruthy()
     fireEvent.click(screen.getByRole('link', { name: 'Cerlume' }))
     expect(await screen.findByRole('navigation', { name: 'Departments' })).toBeTruthy()

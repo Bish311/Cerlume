@@ -131,7 +131,7 @@ describe('an old filter and a new search', () => {
 
   it('does not restore filters of a search that has no saved results', () => {
     const query = { text: 'grey sofa', filters: { category: 'lamp' }, cleared: ['colour'] }
-    sessionStorage.setItem(KEY, JSON.stringify({ v: 2, query }))
+    sessionStorage.setItem(KEY, JSON.stringify({ v: 3, query }))
     const hook = renderBrowse()
     expect(hook.result.current.query.text).toBe('grey sofa')
     expectNoFilters(hook)

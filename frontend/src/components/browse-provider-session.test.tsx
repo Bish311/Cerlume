@@ -49,7 +49,7 @@ describe('BrowseProvider when the user changes', () => {
     expectCleared()
     fireEvent.change(searchBox(), { target: { value: 'blue lamp' } })
     expect(JSON.parse(sessionStorage.getItem(KEY) ?? 'null')).toEqual({
-      v: 2,
+      v: 3,
       query: { text: 'blue lamp', filters: {}, cleared: [] },
     })
   })
@@ -65,7 +65,7 @@ describe('BrowseProvider when the user changes', () => {
     expectCleared()
     expect(screen.queryByRole('img', { name: 'Your photo' })).toBeNull()
     const query = { text: 'grey sofa', filters: {}, cleared: [] }
-    sessionStorage.setItem(KEY, JSON.stringify({ v: 2, query, submitted: { ...query, hadImage: true }, response: FOUND }))
+    sessionStorage.setItem(KEY, JSON.stringify({ v: 3, query, submitted: { ...query, hadImage: true }, response: FOUND }))
     expect(loadSaved()?.query.image).toBeUndefined()
     expect(loadSaved()?.submitted?.imageLost).toBe(true)
   })

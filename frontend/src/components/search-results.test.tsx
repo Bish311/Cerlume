@@ -56,12 +56,12 @@ async function results(...later: (() => Promise<Response>)[]) {
 }
 
 describe('search results', () => {
-  it('has one hidden heading and no count of what was only understood', async () => {
+  it('has one hidden heading and counts what was only understood', async () => {
     await searched(null)
     const headings = screen.getAllByRole('heading', { level: 1 })
     expect(headings.map((heading) => [heading.textContent, heading.className])).toEqual([['Search results', 'sr-only']])
     expect(item('grey')).toBeTruthy()
-    expect(filtersButton().textContent).toBe('Filters')
+    expect(filtersButton().textContent).toBe('Filters (1)')
     expect(screen.queryByRole('button', { name: 'Back to all products' })).toBeNull()
   })
 
@@ -72,7 +72,7 @@ describe('search results', () => {
     open()
     expect(searchCount()).toBe(1)
     choose('material', 'wood')
-    expect(filtersButton().textContent).toBe('Filters (1)')
+    expect(filtersButton().textContent).toBe('Filters (2)')
     await waitFor(() => {
       expect(searchCount()).toBe(2)
     })
@@ -124,7 +124,7 @@ describe('search results', () => {
     expect(screen.getByRole('alert').textContent).toContain('Search is down')
     expect(item('grey')).toBeTruthy()
     expect(item('wood')).toBeTruthy()
-    expect(filtersButton().textContent).toBe('Filters (1)')
+    expect(filtersButton().textContent).toBe('Filters (2)')
   })
 
   it('keeps the readout and Filters when nothing matched', async () => {

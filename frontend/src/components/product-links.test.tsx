@@ -14,6 +14,7 @@ const PRODUCT: Product = {
   price_cents: 129900,
   inventory_count: 3,
   image_url: 'http://localhost:8000/images/chair.jpg',
+  card_image_url: 'http://localhost:8000/images/chair-card.jpg',
   category: 'armchair',
   colour: 'brown',
   material: 'wood',
@@ -57,6 +58,20 @@ afterEach(() => {
 })
 
 describe('product links', () => {
+  it('loads the small copy lazily on a card', () => {
+    renderCard(PRODUCT)
+    const photo = screen.getByRole('img')
+    expect(photo.getAttribute('src')).toBe(PRODUCT.card_image_url)
+    expect(photo.getAttribute('loading')).toBe('lazy')
+  })
+
+  it('loads the small copy lazily in chat', async () => {
+    renderInline()
+    const photo = await screen.findByRole('img')
+    expect(photo.getAttribute('src')).toBe(PRODUCT.card_image_url)
+    expect(photo.getAttribute('loading')).toBe('lazy')
+  })
+
   it('opens a product card in a new tab', () => {
     renderCard(PRODUCT)
     const link = screen.getByRole('link')

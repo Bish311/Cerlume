@@ -41,6 +41,7 @@ export function isProduct(value: unknown): value is Product {
     typeof value.id === 'string' &&
     typeof value.title === 'string' &&
     typeof value.image_url === 'string' &&
+    typeof value.card_image_url === 'string' &&
     typeof value.price_cents === 'number' &&
     typeof value.inventory_count === 'number' &&
     typeof value.created_at === 'string' &&

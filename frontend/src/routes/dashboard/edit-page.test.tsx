@@ -23,9 +23,9 @@ const PRODUCT = makeProduct({
 
 let stub = vi.fn<typeof fetch>()
 
-function respond(patchBody: string) {
+function respond(patchBody: string, product = PRODUCT) {
   stub = vi.fn<typeof fetch>((_url, init) =>
-    Promise.resolve(init?.method === 'PATCH' ? new Response(patchBody) : Response.json(PRODUCT)),
+    Promise.resolve(init?.method === 'PATCH' ? new Response(patchBody) : Response.json(product)),
   )
   vi.stubGlobal('fetch', stub)
 }
@@ -100,14 +100,14 @@ describe('EditPage', () => {
     expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull()
   })
 
-  it('lets a demo user edit their own product and hints that brand sticks', async () => {
+  it('lets a demo user edit their own product and clear its brand', async () => {
     session = DEMO_SESSION
-    respond('')
-    stub = vi.fn(() => Promise.resolve(Response.json({ ...PRODUCT, is_mine: true })))
-    vi.stubGlobal('fetch', stub)
+    respond('event: done\ndata: {"product_id":"p1"}\n\n', { ...PRODUCT, is_mine: true, brand: 'Bish1 Works' })
     renderPage()
-    expect(await screen.findByRole('button', { name: 'Save changes' })).toBeTruthy()
-    expect(screen.getByText(/brand cannot be cleared/i)).toBeTruthy()
+    fireEvent.change(await screen.findByLabelText(/^Brand/), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(await screen.findByRole('link', { name: 'View product' })).toBeTruthy()
+    expect(patchBody()).toEqual({ brand: '' })
     expect(screen.getByLabelText('Price (USD)').getAttribute('inputmode')).toBe('decimal')
   })
 

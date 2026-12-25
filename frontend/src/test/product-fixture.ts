@@ -5,6 +5,7 @@ export function makeProduct(overrides: Partial<Product> = {}): Product {
     id: 'p1',
     title: 'Bish1 walnut lamp',
     image_url: 'http://localhost:8000/images/lamp.jpg',
+    card_image_url: 'http://localhost:8000/images/lamp-card.jpg',
     price_cents: 4500,
     inventory_count: 3,
     is_mine: false,

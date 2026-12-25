@@ -5,6 +5,7 @@ import { loginPath } from '../lib/redirect'
 import { hasRole } from '../lib/ownership'
 import { buttonClass } from '../lib/ui-classes'
 import { useRoleRefresh } from '../lib/use-role-refresh'
+import { WaitlistedAccount } from './waitlisted-account'
 
 export function RequireAuth() {
   const { session, loading } = useSession()
@@ -30,5 +31,5 @@ export function RequireAuth() {
       </div>
     )
   }
-  return hasRole(role.session.user) ? <Outlet /> : null
+  return hasRole(role.session.user) ? <Outlet /> : <WaitlistedAccount email={role.session.user.email} />
 }

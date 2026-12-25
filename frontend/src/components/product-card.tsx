@@ -12,7 +12,7 @@ export function ProductCard({ product }: { product: Product }) {
       rel="noopener noreferrer"
       className={`group relative ${CARD_CLASS}`}
     >
-      <ProductPhoto src={product.image_url} alt={product.title} />
+      <ProductPhoto src={product.card_image_url} alt={product.title} />
       <p aria-hidden="true" className="mt-2 line-clamp-2 min-h-10 break-words text-sm font-medium group-hover:underline">
         {shortTitle(product.title, product.brand)}
       </p>

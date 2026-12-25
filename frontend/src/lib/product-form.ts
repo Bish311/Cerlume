@@ -75,7 +75,7 @@ export function buildPatch(product: Product, values: FormValues): ProductPatch {
     description: changedText(values.description, product.description),
   }
   if (text.title !== undefined) patch.title = text.title
-  if (text.brand) patch.brand = text.brand
+  if (text.brand !== undefined) patch.brand = text.brand
   if (text.details !== undefined) patch.details = text.details
   if (text.description !== undefined) patch.description = text.description
   if (price !== null && price !== product.price_cents) patch.price_cents = price

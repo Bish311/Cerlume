@@ -1,6 +1,5 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 
 from app.admin.router import router as admin_router
 from app.admin.waitlist_router import router as waitlist_router
@@ -12,6 +11,7 @@ from app.core.body_limit import BodyLimitMiddleware
 from app.core.config import Settings, get_settings
 from app.core.db import build_lifespan
 from app.core.error_handlers import register_error_handlers
+from app.core.image_mount import ImageFiles
 from app.core.logging import TRACE_ID_HEADER, TraceIdMiddleware
 from app.core.security_headers import SecurityHeadersMiddleware
 from app.ingestion.router import router as ingestion_router
@@ -48,7 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     if resolved.storage_driver == "local":
         resolved.local_storage_dir.mkdir(parents=True, exist_ok=True)
-        app.mount(IMAGES_MOUNT, StaticFiles(directory=resolved.local_storage_dir), name="images")
+        app.mount(IMAGES_MOUNT, ImageFiles(directory=resolved.local_storage_dir), name="images")
 
     @app.get("/api/health")
     async def health() -> dict[str, str]:

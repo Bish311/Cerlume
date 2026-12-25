@@ -330,6 +330,11 @@
             ],
             "title": "Brand"
           },
+          "card_image_url": {
+            "readOnly": true,
+            "title": "Card Image Url",
+            "type": "string"
+          },
           "category": {
             "anyOf": [
               {
@@ -484,7 +489,8 @@
           "visibility",
           "created_at",
           "updated_at",
-          "is_mine"
+          "is_mine",
+          "card_image_url"
         ],
         "title": "Product",
         "type": "object"

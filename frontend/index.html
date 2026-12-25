@@ -4,7 +4,24 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Cerlume is a shop-catalogue search app. Browse departments, search furniture, decor and more by text or photo, and ask a shopping assistant questions." />
+    <meta property="og:title" content="Cerlume" />
+    <meta property="og:description" content="Cerlume is a shop-catalogue search app. Browse departments, search furniture, decor and more by text or photo, and ask a shopping assistant questions." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>Cerlume</title>
+    <script>
+      try {
+        const choice = localStorage.getItem('cerlume-theme-choice')
+        if (choice === 'light' || choice === 'dark') {
+          document.documentElement.dataset.theme = choice
+        }
+      } catch (error) {
+        if (!(error instanceof DOMException)) {
+          throw error
+        }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

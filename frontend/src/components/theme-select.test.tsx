@@ -39,4 +39,17 @@ describe('ThemeSelect', () => {
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false)
     expect(localStorage.getItem(THEME_KEY)).toBe('system')
   })
+
+  it('follows a choice made in another tab', () => {
+    render(<ThemeSelect />)
+    localStorage.setItem(THEME_KEY, 'dark')
+    fireEvent(window, new StorageEvent('storage', { key: THEME_KEY }))
+    expect(themeSelect().value).toBe('dark')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+
+    localStorage.clear()
+    fireEvent(window, new StorageEvent('storage', { key: null }))
+    expect(themeSelect().value).toBe('system')
+    expect(document.documentElement.hasAttribute('data-theme')).toBe(false)
+  })
 })

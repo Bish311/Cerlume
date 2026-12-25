@@ -13,6 +13,7 @@ const PRODUCT: Product = {
   price_cents: 129900,
   inventory_count: 3,
   image_url: 'http://localhost:8000/images/chair.jpg',
+  card_image_url: 'http://localhost:8000/images/chair-card.jpg',
   category: 'armchair',
   colour: 'brown',
   material: 'wood',

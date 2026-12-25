@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
-import { EMPTY_QUERY, loadSaved, save } from './browse-storage'
+import { useState } from 'react'
+import { EMPTY_QUERY } from './browse-storage'
 import { IMAGE_LOST_HINT, imageProblem } from './image-limit'
 import { nextSearch } from './next-search'
 import { isSignInRequired } from './quota'
 import { useLater } from './use-later'
-import { useSearchRun } from './use-search-run'
+import { useSavedSearch } from './use-saved-search'
 import type { FilterField } from '../api/types'
 import type { Query } from './browse-storage'
 import type { VocabField } from './vocab'
@@ -12,12 +12,10 @@ import type { VocabField } from './vocab'
 const FILTER_WAIT_MS = 500
 
 export function useBrowseSearch() {
-  const [saved] = useState(loadSaved)
+  const { query, setQuery, submitted, setSubmitted, restoring, claim, ...searchRun } = useSavedSearch()
+  const { search, response, readout, send, adjust, forget, drop } = searchRun
   const [dismissed, setDismissed] = useState<Error | null>(null)
   const [imageError, setImageError] = useState<string | null>(null)
-  const [query, setQuery] = useState<Query>(saved?.query ?? EMPTY_QUERY)
-  const [submitted, setSubmitted] = useState<Query | undefined>(saved?.submitted)
-  const { search, response, readout, send, adjust, forget, drop } = useSearchRun(saved?.response)
 
   const later = useLater(run, FILTER_WAIT_MS)
 
@@ -29,16 +27,12 @@ export function useBrowseSearch() {
     send(next)
   }
 
-  useEffect(() => {
-    save({ query, submitted, response })
-  }, [query, submitted, response])
-
   function closeSignIn() {
     setDismissed(search.error)
   }
 
   function setText(text: string) {
-    setQuery({ ...query, text, cleared: text === query.text ? query.cleared : [] })
+    setQuery({ ...query, text })
   }
 
   function submit() {
@@ -59,10 +53,10 @@ export function useBrowseSearch() {
     }
   }
 
-  function refilter(field: FilterField, value: string | null, cleared: FilterField[], go: (next: Query) => void) {
+  function refilter(field: FilterField, value: string | null, go: (next: Query) => void) {
     const filters = { ...query.filters, [field]: value }
-    const sameText = !submitted || query.text === submitted.text
-    setQuery({ ...query, filters, cleared: sameText ? cleared : query.cleared })
+    const cleared = [...new Set([...query.cleared, ...(value ? [] : [field])])]
+    setQuery({ ...query, filters, cleared })
     if (submitted) {
       setImageError(null)
       if (submitted.imageLost && !submitted.text.trim()) {
@@ -79,13 +73,12 @@ export function useBrowseSearch() {
   }
 
   function setFilter(field: VocabField, value: string) {
-    refilter(field, value || null, submitted?.cleared ?? query.cleared, later)
+    refilter(field, value || null, later)
   }
 
   function removeChip(field: FilterField) {
-    const base = submitted?.cleared ?? query.cleared
     later(undefined)
-    refilter(field, null, [...base, field], run)
+    refilter(field, null, run)
   }
 
   function reset() {
@@ -96,5 +89,5 @@ export function useBrowseSearch() {
     drop()
   }
 
-  return { search: { ...search, data: response, isIdle: search.isIdle && !response }, readout, query, submitted, imageError, signInNeeded: isSignInRequired(search.error) && search.error !== dismissed, closeSignIn, setText, submit, setImage, setFilter, removeChip, reset }
+  return { search: { ...search, data: response, isIdle: search.isIdle && !response }, readout, query, submitted, imageError, signInNeeded: isSignInRequired(search.error) && search.error !== dismissed, closeSignIn, setText, submit, setImage, setFilter, removeChip, reset, restoring, claim }
 }

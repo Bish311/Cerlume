@@ -1,7 +1,7 @@
 import { NavLink, Outlet } from 'react-router'
 import { useSession, useSignOut } from '../../api/auth'
+import { SignOutButton, SignOutError } from '../../components/sign-out'
 import { hasRole, isAdmin } from '../../lib/ownership'
-import { buttonClass } from '../../lib/ui-classes'
 
 const LINK_BASE = 'inline-flex min-h-11 items-center'
 const ACTIVE_LINK = 'text-fg font-semibold underline decoration-accent decoration-2 underline-offset-8'
@@ -32,21 +32,9 @@ export function DashboardLayout() {
             </NavLink>
           </>
         )}
-        <button
-          type="button"
-          onClick={() => {
-            signOut.mutate()
-          }}
-          className={`ml-auto max-sm:min-h-11 ${buttonClass('secondary', 'sm')}`}
-        >
-          Sign out
-        </button>
+        <SignOutButton signOut={signOut} className="ml-auto" />
       </nav>
-      {signOut.isError && (
-        <p role="alert" className="text-danger">
-          Could not sign out: {signOut.error.message}
-        </p>
-      )}
+      <SignOutError signOut={signOut} />
       <Outlet />
     </div>
   )
