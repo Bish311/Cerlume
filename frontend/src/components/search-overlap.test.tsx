@@ -58,7 +58,7 @@ describe('a choice made while an earlier search is still out', () => {
     submit('grey sofa')
     await screen.findByText(TITLE)
     vi.useFakeTimers()
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
     choose('material', 'wood')
     await pass(500)
     choose('colour', 'black')

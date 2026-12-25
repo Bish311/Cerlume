@@ -62,7 +62,7 @@ export function loadSaved(): Saved | undefined {
       return undefined
     }
     return {
-      query: { ...query, ...(!submitted && { filters: {}, cleared: [] }), image: keptImages.query },
+      query: { ...query, filters: submitted?.filters ?? {}, cleared: submitted?.cleared ?? [], image: keptImages.query },
       submitted: submitted && {
         ...submitted,
         image: keptImages.submitted,

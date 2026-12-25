@@ -115,7 +115,7 @@ describe('home page', () => {
     expect(screen.queryByRole('navigation', { name: 'Departments' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Shoes' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Browse Cerlume' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
     expect(screen.getByRole('combobox', { name: 'colour' })).toBeTruthy()
     fireEvent.click(screen.getByRole('link', { name: 'Cerlume' }))
     expect(await screen.findByRole('navigation', { name: 'Departments' })).toBeTruthy()

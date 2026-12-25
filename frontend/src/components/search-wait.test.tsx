@@ -27,7 +27,7 @@ describe('leaving the results while a filter change waits', () => {
   it('still sends the one search, and Back shows it', async () => {
     await searched(null)
     vi.useFakeTimers()
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
     fireEvent.change(screen.getByRole('combobox', { name: 'material' }), { target: { value: 'wood' } })
     await go('/chat')
     await pass(500)

@@ -56,7 +56,7 @@ describe('search loading and empty results', () => {
   it('mentions the filters above when one is set by hand', async () => {
     start(null, reply(NOTHING))
     await hintAfter('grey sofa')
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
     fireEvent.change(screen.getByRole('combobox', { name: 'material' }), { target: { value: 'wood' } })
     expect(await screen.findByText(WITH_FILTERS, { exact: false })).toBeTruthy()
   })

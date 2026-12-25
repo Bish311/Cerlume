@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { Link } from 'react-router'
 import { useBrowse } from '../lib/browse-context'
-import { chipsFromResponse, type Chip } from '../lib/filter-chips'
+import { chipsFromResponse, menuFilters, type Chip } from '../lib/filter-chips'
 import { formatFound } from '../lib/format'
 import { isSignInRequired } from '../lib/quota'
 import { productsOf } from '../lib/search-products'
@@ -49,7 +49,7 @@ export function SearchResults() {
         {!rejected && (
           <>
             <FilterChips chips={chips} onRemove={remove} />
-            <FilterPanel filters={query.filters} onChange={browse.setFilter} />
+            <FilterPanel filters={menuFilters(query.filters, readout?.parsed)} onChange={browse.setFilter} />
           </>
         )}
       </div>

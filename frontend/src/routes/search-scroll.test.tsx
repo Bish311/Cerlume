@@ -31,7 +31,7 @@ describe('scroll position and search', () => {
   it('does not move the page when a filter changes', async () => {
     await searched(null)
     const scrollTo = vi.spyOn(window, 'scrollTo')
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
     fireEvent.change(screen.getByRole('combobox', { name: 'material' }), { target: { value: 'wood' } })
     await waitFor(() => {
       expect(searchCount()).toBe(2)

@@ -53,10 +53,10 @@ export function useBrowseSearch() {
     }
   }
 
-  function refilter(field: FilterField, value: string | null, cleared: FilterField[], go: (next: Query) => void) {
+  function refilter(field: FilterField, value: string | null, go: (next: Query) => void) {
     const filters = { ...query.filters, [field]: value }
-    const sameText = !submitted || query.text === submitted.text
-    setQuery({ ...query, filters, cleared: sameText ? cleared : query.cleared })
+    const cleared = [...new Set([...(submitted?.cleared ?? []), ...query.cleared, ...(value ? [] : [field])])]
+    setQuery({ ...query, filters, cleared })
     if (submitted) {
       setImageError(null)
       if (submitted.imageLost && !submitted.text.trim()) {
@@ -73,13 +73,12 @@ export function useBrowseSearch() {
   }
 
   function setFilter(field: VocabField, value: string) {
-    refilter(field, value || null, submitted?.cleared ?? query.cleared, later)
+    refilter(field, value || null, later)
   }
 
   function removeChip(field: FilterField) {
-    const base = submitted?.cleared ?? query.cleared
     later(undefined)
-    refilter(field, null, [...base, field], run)
+    refilter(field, null, run)
   }
 
   function reset() {

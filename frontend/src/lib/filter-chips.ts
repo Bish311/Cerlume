@@ -27,6 +27,14 @@ export function withFilter(response: SearchResponse, field: FilterField, value: 
   return { ...response, relaxed, parsed: { ...response.parsed, [field]: value } }
 }
 
+export function menuFilters(chosen: SearchFilters, understood: SearchFilters | undefined): SearchFilters {
+  const shown = { ...understood }
+  for (const field of TEXT_FIELDS) {
+    shown[field] = chosen[field] ?? shown[field]
+  }
+  return shown
+}
+
 export function chipsFromResponse(parsed: SearchFilters, relaxed: readonly string[]): Chip[] {
   const chips: Chip[] = []
   for (const field of TEXT_FIELDS) {

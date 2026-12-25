@@ -58,7 +58,7 @@ describe('search results after a search rejected for sign-in', () => {
 
   async function rejectedSelectChange() {
     await results(reply(SIGN_IN_REQUIRED, 401))
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
     const material = screen.getByRole('combobox', { name: 'material' })
     material.focus()
     fireEvent.change(material, { target: { value: 'wood' } })
@@ -72,7 +72,7 @@ describe('search results after a search rejected for sign-in', () => {
     submit('grey sofa')
     await screen.findByText(TITLE)
     vi.useFakeTimers()
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
     fireEvent.change(screen.getByRole('combobox', { name: 'material' }), { target: { value: 'wood' } })
     await act(() => vi.advanceTimersByTimeAsync(500))
     fireEvent.change(screen.getByRole('combobox', { name: 'colour' }), { target: { value: 'black' } })
