@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react'
+import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { useSession } from '../api/auth'
 import { BrowseContext } from '../lib/browse-context'
@@ -15,6 +15,7 @@ export function BrowseProvider({ children }: { children: ReactNode }) {
   const location = useLocation()
   const userId = session?.user.id
   const knownUser = useRef<string>(undefined)
+  const [visit, setVisit] = useState(0)
   const clearSearch = useEffectEvent(browse.reset)
   const closePrompt = useEffectEvent(browse.closeSignIn)
   const claimSearch = useEffectEvent(browse.claim)
@@ -31,6 +32,7 @@ export function BrowseProvider({ children }: { children: ReactNode }) {
     if (knownUser.current && knownUser.current !== userId) {
       clearSearch()
       void queryClient.resetQueries()
+      setVisit((count) => count + 1)
     } else if (userId) {
       dropRejected()
     }
@@ -47,7 +49,7 @@ export function BrowseProvider({ children }: { children: ReactNode }) {
       {browse.signInNeeded && location.pathname !== LOGIN_PATH && (
         <SignInPrompt message={SEARCH_SIGN_IN_TEXT} onClose={browse.closeSignIn} />
       )}
-      {children}
+      <Fragment key={visit}>{children}</Fragment>
     </BrowseContext>
   )
 }

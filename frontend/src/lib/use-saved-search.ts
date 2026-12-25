@@ -28,5 +28,10 @@ export function useSavedSearch() {
     }
   }
 
-  return { ...run, query, setQuery, submitted, setSubmitted, restoring: !!held, claim }
+  function drop() {
+    setHeld(undefined)
+    run.drop()
+  }
+
+  return { ...run, drop, query, setQuery, submitted, setSubmitted, restoring: !!held, claim }
 }

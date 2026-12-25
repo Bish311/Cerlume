@@ -16,6 +16,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
 })
@@ -37,12 +38,14 @@ function reloadStillLoading() {
       }
     })
   liveSupabase.current = supabase
-  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json({ departments: [] }))))
+  const requests = vi.fn((url: string) => Promise.resolve(Response.json(url ? { departments: [] } : {})))
+  vi.stubGlobal('fetch', requests)
   renderApp('/')
-  return (session: unknown) => {
+  function arrive(session: unknown) {
     ready = true
     emit('INITIAL_SESSION', session)
   }
+  return { arrive, requests }
 }
 
 describe('a saved search after a reload', () => {
@@ -65,7 +68,9 @@ describe('a saved search after a reload', () => {
   it('stays hidden until the session is known, then comes back', async () => {
     await searched(DEMO_SESSION)
     const before = sessionStorage.getItem(KEY)
-    const arrive = reloadStillLoading()
+    const { arrive, requests } = reloadStillLoading()
+    expect(screen.getByText('Loading...')).toBeTruthy()
+    expect(requests).not.toHaveBeenCalledWith(expect.stringContaining('/api/departments'), expect.anything())
     expect(searchBox().value).toBe('')
     expect(screen.queryByText(TITLE)).toBeNull()
     expect(sessionStorage.getItem(KEY)).toBe(before)
@@ -75,11 +80,34 @@ describe('a saved search after a reload', () => {
 
   it('does not overwrite what is typed while the session loads', async () => {
     await searched(DEMO_SESSION)
-    const arrive = reloadStillLoading()
+    const { arrive } = reloadStillLoading()
     fireEvent.change(searchBox(), { target: { value: 'blue lamp' } })
     arrive(DEMO_SESSION)
     expect(searchBox().value).toBe('blue lamp')
     expect(screen.queryByText(TITLE)).toBeNull()
+  })
+
+  it('does not come back after the logo is clicked while the session loads', async () => {
+    await searched(DEMO_SESSION)
+    const { arrive } = reloadStillLoading()
+    fireEvent.click(screen.getByRole('link', { name: 'Cerlume' }))
+    arrive(DEMO_SESSION)
+    expectCleared()
+  })
+
+  it('returns to the scroll position once the results are on screen', async () => {
+    await searched(DEMO_SESSION)
+    cleanup()
+    sessionStorage.setItem('react-router-scroll-positions', JSON.stringify({ '/': 900 }))
+    const restored: boolean[] = []
+    vi.spyOn(window, 'scrollTo').mockImplementation((_x, y) => {
+      if (y === 900) {
+        restored.push(screen.queryByText(TITLE) !== null)
+      }
+    })
+    const { arrive } = reloadStillLoading()
+    arrive(DEMO_SESSION)
+    expect(restored).toEqual([true])
   })
 
   it('is restored signed out, and kept on sign in', async () => {
